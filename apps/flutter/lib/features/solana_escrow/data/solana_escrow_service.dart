@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 
 class SolanaEscrowService {
@@ -10,12 +11,14 @@ class SolanaEscrowService {
     required this.tokenProvider,
     http.Client? client,
     this.signingTimeout = const Duration(seconds: 60),
+    this.unlockGuard,
   }) : _client = client ?? http.Client();
 
   final Uri baseUri;
   final Future<String?> Function() tokenProvider;
   final http.Client _client;
   final Duration signingTimeout;
+  final BiometricUnlockGuard? unlockGuard;
 
   Uri get _endpoint => baseUri.replace(path: '/api/pay/solana');
 
@@ -36,6 +39,7 @@ class SolanaEscrowService {
     required double amount,
     required SolanaCurrency currency,
   }) async {
+    await unlockGuard?.requireUnlock();
     final response = await _client.post(
       _endpoint,
       headers: await _headers(),
@@ -77,6 +81,7 @@ class SolanaEscrowService {
     required SolanaCurrency currency,
     required String signature,
   }) async {
+    await unlockGuard?.requireUnlock();
     final response = await _client.post(
       _endpoint,
       headers: await _headers(),

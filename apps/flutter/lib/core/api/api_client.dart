@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:worksphere_app/core/auth/session_manager.dart';
 
 class ApiResponse<T> {
   const ApiResponse({
@@ -38,7 +39,9 @@ class ApiClient {
     http.Client? client,
     String? baseUrl,
     String? appVersion,
-  })  : _client = client ?? http.Client(),
+    SecureSessionManager? sessionManager,
+  })  : _sessionManager = sessionManager,
+        _client = client ?? http.Client(),
         baseUrl = baseUrl ??
             const String.fromEnvironment(
               'WORKSPHERE_API_BASE_URL',
@@ -49,7 +52,8 @@ class ApiClient {
               'WORKSPHERE_APP_VERSION',
               defaultValue: '0.1.0',
             );
-
+  
+  final SecureSessionManager? _sessionManager;
   final http.Client _client;
   final String baseUrl;
   final String appVersion;
@@ -81,13 +85,15 @@ class ApiClient {
     );
   }
 
-  Map<String, String> _headers(Map<String, String>? headers) {
+  Future<Map<String, String>> _headers(Map<String, String>? headers) async {
+    final token = await _sessionManager?.getAccessToken();
     return <String, String>{
       'Accept': 'application/json',
       if (headers != null) ...headers,
       'Content-Type': 'application/json',
       platformHeader: 'flutter',
       appVersionHeader: appVersion,
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
 
@@ -185,23 +191,23 @@ class ApiClient {
 
     switch (method) {
       case 'GET':
-        response = await _client.get(uri, headers: _headers(headers));
+        response = await _client.get(uri, headers: await _headers(headers));
         break;
       case 'POST':
         response =
-            await _client.post(uri, headers: _headers(headers), body: encodedBody);
+            await _client.post(uri, headers: await _headers(headers), body: encodedBody);
         break;
       case 'PUT':
         response =
-            await _client.put(uri, headers: _headers(headers), body: encodedBody);
+            await _client.put(uri, headers: await _headers(headers), body: encodedBody);
         break;
       case 'PATCH':
         response =
-            await _client.patch(uri, headers: _headers(headers), body: encodedBody);
+            await _client.patch(uri, headers: await _headers(headers), body: encodedBody);
         break;
       case 'DELETE':
         response =
-            await _client.delete(uri, headers: _headers(headers), body: encodedBody);
+            await _client.delete(uri, headers: await _headers(headers), body: encodedBody);
         break;
       default:
         throw UnsupportedError('Unsupported HTTP method: $method');

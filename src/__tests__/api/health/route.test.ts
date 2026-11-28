@@ -1,6 +1,7 @@
 import { GET } from "@/app/api/health/route";
 import { prisma } from "@/lib/prisma";
 import { getRedisPingLatency, pingRedis } from "@/lib/redis";
+import { getAppVersion } from "@/lib/appVersion";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -21,6 +22,20 @@ jest.mock("@/lib/redis", () => ({
 describe("GET /api/health", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    delete process.env.NEXT_PUBLIC_APP_VERSION;
+  });
+
+  afterAll(() => {
+    delete process.env.NEXT_PUBLIC_APP_VERSION;
+  });
+
+  it("resolves and formats the configured release version", () => {
+    process.env.NEXT_PUBLIC_APP_VERSION = "2.4.1";
+    expect(getAppVersion()).toBe("v2.4.1");
+  });
+
+  it("falls back to package.json when no version is configured", () => {
+    expect(getAppVersion()).toBe("v0.1.0");
   });
 
   it("includes Redis ping latency in diagnostics when requested", async () => {
@@ -48,5 +63,16 @@ describe("GET /api/health", () => {
     const body = await response.json();
 
     expect(body.redis).toBeUndefined();
+  });
+
+  it("includes the active version in the health response", async () => {
+    process.env.NEXT_PUBLIC_APP_VERSION = "v3.0.0";
+    (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ "?column?": 1 }]);
+    (pingRedis as jest.Mock).mockResolvedValue(12);
+
+    const response = await GET(new Request("http://localhost/api/health"));
+    const body = await response.json();
+
+    expect(body.version).toBe("v3.0.0");
   });
 });

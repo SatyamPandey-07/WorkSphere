@@ -7,6 +7,7 @@ import Image from "next/image";
 import { MessageSquare, Send, Check, Loader2 } from "lucide-react";
 import FAQAccordion from "@/components/ui/FAQAccordion";
 import { HighContrastToggle } from "@/components/HighContrastToggle";
+import { getAppVersion } from "@/lib/appVersion";
 
 function Github({ className }: { className?: string }) {
   return (
@@ -328,6 +329,12 @@ export default function SiteFooter() {
               id="footer-high-contrast-toggle"
             />
           </div>
+          <span
+            aria-label={`Application version ${getAppVersion()}`}
+            className="rounded-full border border-zinc-300/50 dark:border-white/10 px-2 py-0.5 font-mono text-[10px] tracking-wide text-zinc-500 dark:text-white/40"
+          >
+            {getAppVersion()}
+          </span>
           <p>© {new Date().getFullYear()} WorkSphere</p>
         </div>
       </div>

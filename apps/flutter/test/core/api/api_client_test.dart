@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +24,90 @@ void main() {
         '/health',
         decoder: (json) => json as Map<String, dynamic>,
       );
+    });
+
+    test('shares one refresh across three simultaneous 401 responses', () async {
+      var requestCount = 0;
+      var refreshCount = 0;
+      final refreshStarted = Completer<void>();
+      final refreshGate = Completer<String?>();
+      final retriedHeaders = <String>[];
+      final client = MockClient((request) async {
+        requestCount++;
+        if (requestCount <= 3) {
+          return http.Response('unauthorized', 401);
+        }
+        retriedHeaders.add(request.headers['authorization'] ?? '');
+        return http.Response(jsonEncode({'ok': true}), 200);
+      });
+      final api = ApiClient(
+        client: client,
+        baseUrl: 'https://api.example.com',
+        refreshAccessToken: () {
+          refreshCount++;
+          if (!refreshStarted.isCompleted) refreshStarted.complete();
+          return refreshGate.future;
+        },
+      );
+
+      final requests = <Future<ApiResponse<Map<String, dynamic>>>>[
+        api.get<Map<String, dynamic>>('/one', decoder: (json) => json as Map<String, dynamic>),
+        api.get<Map<String, dynamic>>('/two', decoder: (json) => json as Map<String, dynamic>),
+        api.get<Map<String, dynamic>>('/three', decoder: (json) => json as Map<String, dynamic>),
+      ];
+      await refreshStarted.future;
+      expect(refreshCount, 1);
+      refreshGate.complete('fresh-token');
+      final responses = await Future.wait(requests);
+
+      expect(responses, hasLength(3));
+      expect(requestCount, 6);
+      expect(retriedHeaders, everyElement('Bearer fresh-token'));
+    });
+
+    test('releases all waiters on refresh failure and allows a later refresh', () async {
+      var requestCount = 0;
+      var refreshCount = 0;
+      final refreshStarted = Completer<void>();
+      final secondRefreshStarted = Completer<void>();
+      final firstRefresh = Completer<String?>();
+      final secondRefresh = Completer<String?>();
+      final client = MockClient((request) async {
+        requestCount++;
+        if (requestCount == 1 || requestCount == 2 || requestCount == 3) {
+          return http.Response('unauthorized', 401);
+        }
+        return http.Response(jsonEncode({'ok': true}), 200);
+      });
+      final api = ApiClient(
+        client: client,
+        refreshAccessToken: () {
+          refreshCount++;
+          if (!refreshStarted.isCompleted) refreshStarted.complete();
+          if (refreshCount == 2 && !secondRefreshStarted.isCompleted) {
+            secondRefreshStarted.complete();
+          }
+          return refreshCount == 1 ? firstRefresh.future : secondRefresh.future;
+        },
+      );
+
+      final first = <Future<ApiResponse<Map<String, dynamic>>>>[
+        api.get<Map<String, dynamic>>('/one', decoder: (json) => json as Map<String, dynamic>),
+        api.get<Map<String, dynamic>>('/two', decoder: (json) => json as Map<String, dynamic>),
+      ];
+      await refreshStarted.future;
+      expect(refreshCount, 1);
+      firstRefresh.completeError(StateError('refresh failed'));
+      await expectLater(Future.wait(first), throwsA(isA<ApiException>()));
+
+      final later = api.get<Map<String, dynamic>>(
+        '/later',
+        decoder: (json) => json as Map<String, dynamic>,
+      );
+      await secondRefreshStarted.future;
+      expect(refreshCount, 2);
+      secondRefresh.complete('next-token');
+      await later;
     });
 
     test('uses configured base URL and resolves query parameters', () async {

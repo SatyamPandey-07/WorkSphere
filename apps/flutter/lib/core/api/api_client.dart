@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -38,6 +39,8 @@ class ApiClient {
     http.Client? client,
     String? baseUrl,
     String? appVersion,
+    Future<String?> Function()? accessTokenProvider,
+    Future<String?> Function()? refreshAccessToken,
   })  : _client = client ?? http.Client(),
         baseUrl = baseUrl ??
             const String.fromEnvironment(
@@ -48,11 +51,16 @@ class ApiClient {
             const String.fromEnvironment(
               'WORKSPHERE_APP_VERSION',
               defaultValue: '0.1.0',
-            );
+            ),
+        _accessTokenProvider = accessTokenProvider,
+        _refreshAccessToken = refreshAccessToken;
 
   final http.Client _client;
   final String baseUrl;
   final String appVersion;
+  final Future<String?> Function()? _accessTokenProvider;
+  final Future<String?> Function()? _refreshAccessToken;
+  Completer<String?>? _refreshCompleter;
 
   static const String platformHeader = 'X-WorkSphere-Platform';
   static const String appVersionHeader = 'X-WorkSphere-App-Version';
@@ -81,13 +89,18 @@ class ApiClient {
     );
   }
 
-  Map<String, String> _headers(Map<String, String>? headers) {
+  Future<Map<String, String>> _headers(
+    Map<String, String>? headers, {
+    String? accessToken,
+  }) async {
+    final token = accessToken ?? await _accessTokenProvider?.call();
     return <String, String>{
       'Accept': 'application/json',
       if (headers != null) ...headers,
       'Content-Type': 'application/json',
       platformHeader: 'flutter',
       appVersionHeader: appVersion,
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
 
@@ -181,38 +194,37 @@ class ApiClient {
         : body is String
             ? body
             : jsonEncode(body);
-    late http.Response response;
+    var response = await _request(
+      method: method,
+      uri: uri,
+      headers: headers,
+      body: encodedBody,
+    );
 
-    switch (method) {
-      case 'GET':
-        response = await _client.get(uri, headers: _headers(headers));
-        break;
-      case 'POST':
-        response =
-            await _client.post(uri, headers: _headers(headers), body: encodedBody);
-        break;
-      case 'PUT':
-        response =
-            await _client.put(uri, headers: _headers(headers), body: encodedBody);
-        break;
-      case 'PATCH':
-        response =
-            await _client.patch(uri, headers: _headers(headers), body: encodedBody);
-        break;
-      case 'DELETE':
-        response =
-            await _client.delete(uri, headers: _headers(headers), body: encodedBody);
-        break;
-      default:
-        throw UnsupportedError('Unsupported HTTP method: $method');
+    if (response.statusCode == 401) {
+      final String? refreshedToken;
+      try {
+        refreshedToken = await _refreshOnce();
+      } catch (_) {
+        throw const ApiException(
+          message: 'Authentication refresh failed.',
+          statusCode: 401,
+        );
+      }
+      if (refreshedToken == null || refreshedToken.isEmpty) {
+        throw _apiException(response);
+      }
+      response = await _request(
+        method: method,
+        uri: uri,
+        headers: headers,
+        body: encodedBody,
+        accessToken: refreshedToken,
+      );
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(
-        message: _errorMessage(response.body),
-        statusCode: response.statusCode,
-        responseBody: response.body,
-      );
+      throw _apiException(response);
     }
 
     dynamic json;
@@ -235,6 +247,57 @@ class ApiClient {
       data: data,
     );
   }
+
+  Future<http.Response> _request({
+    required String method,
+    required Uri uri,
+    Map<String, String>? headers,
+    String? body,
+    String? accessToken,
+  }) async {
+    final requestHeaders = await _headers(headers, accessToken: accessToken);
+    switch (method) {
+      case 'GET':
+        return _client.get(uri, headers: requestHeaders);
+      case 'POST':
+        return _client.post(uri, headers: requestHeaders, body: body);
+      case 'PUT':
+        return _client.put(uri, headers: requestHeaders, body: body);
+      case 'PATCH':
+        return _client.patch(uri, headers: requestHeaders, body: body);
+      case 'DELETE':
+        return _client.delete(uri, headers: requestHeaders, body: body);
+      default:
+        throw UnsupportedError('Unsupported HTTP method: $method');
+    }
+  }
+
+  Future<String?> _refreshOnce() {
+    final current = _refreshCompleter;
+    if (current != null) return current.future;
+
+    final completer = Completer<String?>();
+    _refreshCompleter = completer;
+    () async {
+      try {
+        final refresh = _refreshAccessToken;
+        completer.complete(refresh == null ? null : await refresh());
+      } catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      } finally {
+        if (identical(_refreshCompleter, completer)) {
+          _refreshCompleter = null;
+        }
+      }
+    }();
+    return completer.future;
+  }
+
+  ApiException _apiException(http.Response response) => ApiException(
+        message: _errorMessage(response.body),
+        statusCode: response.statusCode,
+        responseBody: response.body,
+      );
 
   String _errorMessage(String body) {
     if (body.isEmpty) {

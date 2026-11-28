@@ -426,3 +426,123 @@ export async function replayCheckinQueue(
     totalProcessed: pending.length,
   };
 }
+
+
+export interface PasscardVerificationOptions {
+  secretKey?: string;
+  maxPastSkewMs?: number;
+  maxFutureSkewMs?: number;
+  nonceTtlMs?: number;
+  nowFn?: () => number;
+}
+
+export interface PasscardVerificationInput {
+  seatId: string;
+  timestamp: number;
+  nonce: string;
+  signature: string;
+}
+
+export interface PasscardVerificationResult {
+  valid: boolean;
+  reason?:
+    | "missing_fields"
+    | "timestamp_expired"
+    | "timestamp_future_skew"
+    | "invalid_signature"
+    | "replayed_nonce";
+}
+
+function timingSafeEqualHex(expectedHex: string, actualHex: string): boolean {
+  const a = Buffer.from(expectedHex.trim().toLowerCase(), "hex");
+  const b = Buffer.from(actualHex.trim().toLowerCase(), "hex");
+  if (a.length === 0 || a.length !== b.length) {
+    return false;
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const cryptoModule = require("crypto");
+    if (cryptoModule && typeof cryptoModule.timingSafeEqual === "function") {
+      return cryptoModule.timingSafeEqual(a, b);
+    }
+  } catch {
+    // Fallback bytewise comparison below
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+/**
+ * Verifies signed offline QR passcard check-ins using constant-time HMAC-SHA256
+ * comparison, clock-skew bounds, and TTL-evicted replay-nonce tracking.
+ */
+export class PasscardReplayGuard {
+  private readonly secretKey: string;
+  private readonly maxPastSkewMs: number;
+  private readonly maxFutureSkewMs: number;
+  private readonly nonceTtlMs: number;
+  private readonly nowFn: () => number;
+  private readonly seenNonces = new Map<string, number>();
+
+  constructor(options: PasscardVerificationOptions = {}) {
+    this.secretKey = options.secretKey ?? "worksphere-nomad-secret-v1";
+    this.maxPastSkewMs = options.maxPastSkewMs ?? 5 * 60 * 1000;
+    this.maxFutureSkewMs = options.maxFutureSkewMs ?? 60 * 1000;
+    this.nonceTtlMs = options.nonceTtlMs ?? 5 * 60 * 1000;
+    this.nowFn = options.nowFn ?? Date.now;
+  }
+
+  public pruneExpiredNonces(nowMs: number = this.nowFn()): void {
+    for (const [key, expiresAtMs] of this.seenNonces.entries()) {
+      if (nowMs >= expiresAtMs) {
+        this.seenNonces.delete(key);
+      }
+    }
+  }
+
+  public verifyAndConsume(
+    input: PasscardVerificationInput,
+    nowMs: number = this.nowFn(),
+  ): PasscardVerificationResult {
+    this.pruneExpiredNonces(nowMs);
+
+    if (
+      !input.seatId ||
+      !input.nonce ||
+      !input.signature ||
+      typeof input.timestamp !== "number" ||
+      !Number.isFinite(input.timestamp)
+    ) {
+      return { valid: false, reason: "missing_fields" };
+    }
+
+    if (nowMs - input.timestamp > this.maxPastSkewMs) {
+      return { valid: false, reason: "timestamp_expired" };
+    }
+
+    if (input.timestamp - nowMs > this.maxFutureSkewMs) {
+      return { valid: false, reason: "timestamp_future_skew" };
+    }
+
+    const expectedSig = signCheckinTimestamp(
+      input.seatId,
+      input.timestamp,
+      input.nonce,
+      this.secretKey,
+    );
+    if (!timingSafeEqualHex(expectedSig, input.signature)) {
+      return { valid: false, reason: "invalid_signature" };
+    }
+
+    const nonceKey = `${input.seatId}::${input.nonce}`;
+    if (this.seenNonces.has(nonceKey)) {
+      return { valid: false, reason: "replayed_nonce" };
+    }
+
+    this.seenNonces.set(nonceKey, nowMs + this.nonceTtlMs);
+    return { valid: true };
+  }
+}

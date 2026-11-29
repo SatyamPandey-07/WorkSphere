@@ -1,265 +1,190 @@
-export interface SemanticVenueSearchParams {
-    query: string;
-    latitude?: number;
-    longitude?: number;
-    radiusMeters?: number;
-    maxNoiseDb?: number;
-    amenities?: string[];
-    limit?: number;
-}
-
 export interface SemanticVenueResult {
     id: string;
     name: string;
     address?: string | null;
-    latitude: number;
-    longitude: number;
-    score: number;
-    similarity?: number;
-    noiseDb?: number | null;
+    similarityScore: number;
     wifiSpeedMbps?: number | null;
-    outletDensity?: number | null;
-    amenities?: string[];
+    noiseDb?: number | null;
 }
 
 export interface SemanticSearchResponse {
     results: SemanticVenueResult[];
     aborted: boolean;
-    query: string;
-    latencyMs?: number;
 }
 
-export interface SemanticSearchOptions {
-    signal?: AbortSignal;
+export interface SemanticSearchClientOptions {
     endpoint?: string;
+    fetchFn?: typeof fetch;
+    onResults?: (results: SemanticVenueResult[], query: string) => void;
+    onError?: (error: Error, query: string) => void;
+    onLoadingChange?: (isLoading: boolean) => void;
 }
 
 /**
- * Type guard checking whether an unknown error originated from an AbortController cancellation.
+ * Checks whether an unknown thrown value represents an intentional request cancellation
+ * (`DOMException: AbortError`, `Error` with `name === 'AbortError'`, or custom abort reason).
  */
 export function isAbortError(error: unknown): boolean {
-    if (!error) return false;
-    if (error instanceof DOMException && error.name === 'AbortError') return true;
-    if (error instanceof Error && error.name === 'AbortError') return true;
-    if (
-        typeof error === 'object' &&
-        'name' in error &&
-        (error as { name?: unknown }).name === 'AbortError'
-    ) {
-        return true;
+    if (!error) {
+        return false;
     }
+
+    if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
+        return error.name === 'AbortError';
+    }
+
+    if (typeof error === 'object') {
+        const record = error as { name?: unknown; code?: unknown };
+        if (record.name === 'AbortError' || record.code === 'ABORT_ERR') {
+            return true;
+        }
+    }
+
     return false;
 }
 
 /**
- * Combines an optional external AbortSignal with an internal AbortController
- * so callers can cancel via either mechanism without memory leaks.
+ * Stateless helper to execute a single semantic venue search request while silently
+ * swallowing intentional `AbortError` cancellations without logging or throwing.
  */
-function linkAbortSignals(externalSignal?: AbortSignal): {
-    controller: AbortController;
-    cleanup: () => void;
-} {
-    const controller = new AbortController();
-
-    if (!externalSignal) {
-        return { controller, cleanup: () => { } };
-    }
-
-    if (externalSignal.aborted) {
-        controller.abort(externalSignal.reason);
-        return { controller, cleanup: () => { } };
-    }
-
-    const onExternalAbort = () => {
-        controller.abort(externalSignal.reason);
-    };
-
-    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-
-    return {
-        controller,
-        cleanup: () => {
-            externalSignal.removeEventListener('abort', onExternalAbort);
-        },
-    };
-}
-
-/**
- * Executes a semantic venue search against the embedding/hybrid search endpoint.
- * Immediately returns `{ results: [], aborted: true }` when cancelled via `AbortSignal`
- * so stale responses never overwrite newer client state.
- */
-export async function searchVenuesSemantic(
-    params: SemanticVenueSearchParams,
-    options: SemanticSearchOptions = {}
+export async function fetchSemanticVenues(
+    query: string,
+    options: {
+        signal?: AbortSignal;
+        endpoint?: string;
+        fetchFn?: typeof fetch;
+        limit?: number;
+    } = {}
 ): Promise<SemanticSearchResponse> {
-    const trimmedQuery = params.query.trim();
-    const endpoint = options.endpoint ?? '/api/venues/search';
-
-    if (!trimmedQuery) {
-        return {
-            results: [],
-            aborted: Boolean(options.signal?.aborted),
-            query: trimmedQuery,
-        };
+    const trimmed = query.trim();
+    if (!trimmed) {
+        return { results: [], aborted: false };
     }
 
-    if (options.signal?.aborted) {
-        return {
-            results: [],
-            aborted: true,
-            query: trimmedQuery,
-        };
-    }
-
-    const { controller, cleanup } = linkAbortSignals(options.signal);
-    const startedAt = performance.now();
+    const endpoint = options.endpoint ?? '/api/search/semantic';
+    const fetchFn = options.fetchFn ?? fetch;
 
     try {
-        const response = await fetch(endpoint, {
+        const response = await fetchFn(endpoint, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                Accept: 'application/json',
             },
             body: JSON.stringify({
-                ...params,
-                query: trimmedQuery,
+                query: trimmed,
+                limit: options.limit ?? 15,
             }),
-            signal: controller.signal,
+            signal: options.signal,
         });
 
-        // Guard against cancellation occurring right as headers arrive
-        if (controller.signal.aborted) {
-            return {
-                results: [],
-                aborted: true,
-                query: trimmedQuery,
-            };
+        if (options.signal?.aborted) {
+            return { results: [], aborted: true };
         }
 
         if (!response.ok) {
-            const errorBody = await response.text().catch(() => '');
-            throw new Error(
-                `Semantic venue search failed (${response.status}): ${errorBody || response.statusText}`
-            );
+            throw new Error(`Semantic venue search failed with HTTP ${response.status}`);
         }
 
-        const data = (await response.json()) as {
-            venues?: SemanticVenueResult[];
-            results?: SemanticVenueResult[];
-        };
-
-        // Final check after body JSON parsing so an aborted stream never resolves stale data
-        if (controller.signal.aborted) {
-            return {
-                results: [],
-                aborted: true,
-                query: trimmedQuery,
-            };
-        }
-
-        const venues = Array.isArray(data.results)
-            ? data.results
-            : Array.isArray(data.venues)
-                ? data.venues
-                : [];
-
+        const data = (await response.json()) as { results?: SemanticVenueResult[] };
         return {
-            results: venues,
+            results: Array.isArray(data.results) ? data.results : [],
             aborted: false,
-            query: trimmedQuery,
-            latencyMs: Math.round(performance.now() - startedAt),
         };
     } catch (error: unknown) {
-        if (isAbortError(error) || controller.signal.aborted) {
-            return {
-                results: [],
-                aborted: true,
-                query: trimmedQuery,
-            };
+        if (options.signal?.aborted || isAbortError(error)) {
+            return { results: [], aborted: true };
         }
         throw error;
-    } finally {
-        cleanup();
     }
 }
 
 /**
- * Stateful request coordinator that automatically aborts any prior in-flight
- * embedding/search request whenever a new search is submitted on the same channel.
+ * Stateful search client for the semantic venue search bar.
+ * Automatically aborts superseded in-flight requests on rapid typing and suppresses
+ * `AbortError` exceptions so neither console errors nor transient UI error banners fire.
  */
-export class SemanticSearchRequestManager {
-    private activeControllers = new Map<string, AbortController>();
-    private latestSequence = new Map<string, number>();
+export class SemanticSearchClient {
+    private readonly endpoint: string;
+    private readonly fetchFn: typeof fetch;
+    private readonly onResults?: (results: SemanticVenueResult[], query: string) => void;
+    private readonly onError?: (error: Error, query: string) => void;
+    private readonly onLoadingChange?: (isLoading: boolean) => void;
 
-    /**
-     * Cancels any currently pending request on `channelKey`.
-     */
-    public cancel(channelKey = 'default'): void {
-        const existing = this.activeControllers.get(channelKey);
-        if (existing && !existing.signal.aborted) {
-            existing.abort(new DOMException('Superseded by newer search query', 'AbortError'));
-        }
-        this.activeControllers.delete(channelKey);
+    private activeController: AbortController | null = null;
+    private requestGeneration = 0;
+
+    constructor(options: SemanticSearchClientOptions = {}) {
+        this.endpoint = options.endpoint ?? '/api/search/semantic';
+        this.fetchFn = options.fetchFn ?? fetch;
+        this.onResults = options.onResults;
+        this.onError = options.onError;
+        this.onLoadingChange = options.onLoadingChange;
     }
 
-    /**
-     * Cancels all pending requests across every channel.
-     */
-    public cancelAll(): void {
-        for (const [key, controller] of this.activeControllers.entries()) {
-            if (!controller.signal.aborted) {
-                controller.abort(new DOMException('All semantic searches cancelled', 'AbortError'));
-            }
-            this.activeControllers.delete(key);
+    public cancelInFlight(): void {
+        if (this.activeController) {
+            this.activeController.abort();
+            this.activeController = null;
         }
     }
 
     /**
-     * Submits a new semantic search, cancelling any prior in-flight request first
-     * and guarding against out-of-order resolution via monotonic sequence IDs.
+     * Executes a semantic search query, aborting any previous in-flight request.
+     * Intentional `AbortError` rejections return `{ results: [], aborted: true }` silently.
      */
-    public async search(
-        params: SemanticVenueSearchParams,
-        options: SemanticSearchOptions & { channelKey?: string } = {}
-    ): Promise<SemanticSearchResponse> {
-        const channelKey = options.channelKey ?? 'default';
+    public async search(query: string): Promise<SemanticSearchResponse> {
+        this.cancelInFlight();
 
-        // Abort previous pending embedding request immediately
-        this.cancel(channelKey);
+        const generation = ++this.requestGeneration;
+        const trimmed = query.trim();
 
-        const nextSeq = (this.latestSequence.get(channelKey) ?? 0) + 1;
-        this.latestSequence.set(channelKey, nextSeq);
+        if (!trimmed) {
+            this.onLoadingChange?.(false);
+            this.onResults?.([], '');
+            return { results: [], aborted: false };
+        }
 
-        const { controller, cleanup } = linkAbortSignals(options.signal);
-        this.activeControllers.set(channelKey, controller);
+        const controller = new AbortController();
+        this.activeController = controller;
+        this.onLoadingChange?.(true);
 
         try {
-            const response = await searchVenuesSemantic(params, {
-                ...options,
+            const response = await fetchSemanticVenues(trimmed, {
                 signal: controller.signal,
+                endpoint: this.endpoint,
+                fetchFn: this.fetchFn,
             });
 
-            // If a newer request started while this one was finishing, treat as aborted/stale
-            if (
-                controller.signal.aborted ||
-                this.latestSequence.get(channelKey) !== nextSeq
-            ) {
-                return {
-                    results: [],
-                    aborted: true,
-                    query: params.query.trim(),
-                };
+            if (response.aborted || generation !== this.requestGeneration) {
+                return { results: [], aborted: true };
             }
 
+            this.onResults?.(response.results, trimmed);
             return response;
+        } catch (error: unknown) {
+            // Silently ignore intentionally superseded requests without console noise or error UI
+            if (controller.signal.aborted || isAbortError(error)) {
+                return { results: [], aborted: true };
+            }
+
+            if (generation === this.requestGeneration) {
+                const normalizedError =
+                    error instanceof Error ? error : new Error('Semantic search request failed');
+                this.onError?.(normalizedError, trimmed);
+            }
+
+            return { results: [], aborted: false };
         } finally {
-            cleanup();
-            if (this.activeControllers.get(channelKey) === controller) {
-                this.activeControllers.delete(channelKey);
+            if (generation === this.requestGeneration) {
+                this.activeController = null;
+                this.onLoadingChange?.(false);
             }
         }
     }
-}
 
-export const defaultSemanticSearchManager = new SemanticSearchRequestManager();
+    public destroy(): void {
+        this.requestGeneration += 1;
+        this.cancelInFlight();
+    }
+}

@@ -428,12 +428,26 @@ export async function replayCheckinQueue(
 }
 
 
+export interface ReplayNonceStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
+}
+
 export interface PasscardVerificationOptions {
   secretKey?: string;
   maxPastSkewMs?: number;
   maxFutureSkewMs?: number;
   nonceTtlMs?: number;
   nowFn?: () => number;
+  /** Optional persistent storage adapter for surviving reloads/restarts. */
+  storage?: ReplayNonceStorage;
+  /** Key used when persisting replay nonces to `storage` / `localStorage`. */
+  storageKey?: string;
+  /** Persist consumed nonces to `localStorage` when no custom `storage` is passed. */
+  persist?: boolean;
+  /** Optional periodic pruning sweep interval in milliseconds (> 0 enables timer). */
+  pruneIntervalMs?: number;
 }
 
 export interface PasscardVerificationInput {
@@ -451,6 +465,11 @@ export interface PasscardVerificationResult {
     | "timestamp_future_skew"
     | "invalid_signature"
     | "replayed_nonce";
+}
+
+interface StoredNonceEntry {
+  expiresAtMs: number;
+  timestampMs: number;
 }
 
 function timingSafeEqualHex(expectedHex: string, actualHex: string): boolean {
@@ -485,7 +504,10 @@ export class PasscardReplayGuard {
   private readonly maxFutureSkewMs: number;
   private readonly nonceTtlMs: number;
   private readonly nowFn: () => number;
-  private readonly seenNonces = new Map<string, number>();
+  private readonly storage: ReplayNonceStorage | null;
+  private readonly storageKey: string;
+  private readonly seenNonces = new Map<string, StoredNonceEntry>();
+  private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(options: PasscardVerificationOptions = {}) {
     this.secretKey = options.secretKey ?? "worksphere-nomad-secret-v1";
@@ -493,14 +515,144 @@ export class PasscardReplayGuard {
     this.maxFutureSkewMs = options.maxFutureSkewMs ?? 60 * 1000;
     this.nonceTtlMs = options.nonceTtlMs ?? 5 * 60 * 1000;
     this.nowFn = options.nowFn ?? Date.now;
+    this.storageKey = options.storageKey ?? "worksphere:passcard:seen-nonces";
+    this.storage = this.resolveStorage(options);
+
+    this.loadPersistedNonces();
+    this.pruneExpiredNonces(this.nowFn());
+
+    if (
+      typeof options.pruneIntervalMs === "number" &&
+      Number.isFinite(options.pruneIntervalMs) &&
+      options.pruneIntervalMs > 0
+    ) {
+      this.startPruningSweep(options.pruneIntervalMs);
+    }
   }
 
-  public pruneExpiredNonces(nowMs: number = this.nowFn()): void {
-    for (const [key, expiresAtMs] of this.seenNonces.entries()) {
-      if (nowMs >= expiresAtMs) {
-        this.seenNonces.delete(key);
+  private resolveStorage(
+    options: PasscardVerificationOptions,
+  ): ReplayNonceStorage | null {
+    if (options.storage) {
+      return options.storage;
+    }
+    if (options.persist && typeof globalThis !== "undefined") {
+      try {
+        const ls = (globalThis as { localStorage?: ReplayNonceStorage })
+          .localStorage;
+        if (
+          ls &&
+          typeof ls.getItem === "function" &&
+          typeof ls.setItem === "function"
+        ) {
+          return ls;
+        }
+      } catch {
+        // Storage unavailable
       }
     }
+    return null;
+  }
+
+  private loadPersistedNonces(): void {
+    if (!this.storage) return;
+    try {
+      const raw = this.storage.getItem(this.storageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<
+        string,
+        number | Partial<StoredNonceEntry>
+      >;
+      if (!parsed || typeof parsed !== "object") return;
+
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === "number" && Number.isFinite(value)) {
+          this.seenNonces.set(key, {
+            expiresAtMs: value,
+            timestampMs: value - this.nonceTtlMs,
+          });
+        } else if (
+          value &&
+          typeof value === "object" &&
+          typeof value.expiresAtMs === "number" &&
+          Number.isFinite(value.expiresAtMs)
+        ) {
+          this.seenNonces.set(key, {
+            expiresAtMs: value.expiresAtMs,
+            timestampMs:
+              typeof value.timestampMs === "number" &&
+              Number.isFinite(value.timestampMs)
+                ? value.timestampMs
+                : value.expiresAtMs - this.nonceTtlMs,
+          });
+        }
+      }
+    } catch {
+      // Ignore corrupt persisted nonce payloads
+    }
+  }
+
+  private persistNonces(): void {
+    if (!this.storage) return;
+    try {
+      if (this.seenNonces.size === 0 && typeof this.storage.removeItem === "function") {
+        this.storage.removeItem(this.storageKey);
+        return;
+      }
+      const serialized: Record<string, StoredNonceEntry> = {};
+      for (const [key, entry] of this.seenNonces.entries()) {
+        serialized[key] = entry;
+      }
+      this.storage.setItem(this.storageKey, JSON.stringify(serialized));
+    } catch {
+      // Best-effort persistence (e.g. quota exceeded)
+    }
+  }
+
+  public getActiveNonceCount(): number {
+    return this.seenNonces.size;
+  }
+
+  public startPruningSweep(intervalMs: number = 60_000): void {
+    if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+      return;
+    }
+    this.stopPruningSweep();
+    this.sweepTimer = setInterval(() => {
+      this.pruneExpiredNonces(this.nowFn());
+    }, intervalMs);
+    if (
+      this.sweepTimer &&
+      typeof (this.sweepTimer as { unref?: () => void }).unref === "function"
+    ) {
+      (this.sweepTimer as { unref: () => void }).unref();
+    }
+  }
+
+  public stopPruningSweep(): void {
+    if (this.sweepTimer !== null) {
+      clearInterval(this.sweepTimer);
+      this.sweepTimer = null;
+    }
+  }
+
+  public destroy(): void {
+    this.stopPruningSweep();
+  }
+
+  public pruneExpiredNonces(nowMs: number = this.nowFn()): number {
+    let prunedCount = 0;
+    for (const [key, entry] of this.seenNonces.entries()) {
+      const withinSkewWindow = nowMs - entry.timestampMs <= this.maxPastSkewMs;
+      if (!withinSkewWindow && nowMs >= entry.expiresAtMs) {
+        this.seenNonces.delete(key);
+        prunedCount += 1;
+      }
+    }
+    if (prunedCount > 0) {
+      this.persistNonces();
+    }
+    return prunedCount;
   }
 
   public verifyAndConsume(
@@ -542,7 +694,14 @@ export class PasscardReplayGuard {
       return { valid: false, reason: "replayed_nonce" };
     }
 
-    this.seenNonces.set(nonceKey, nowMs + this.nonceTtlMs);
+    this.seenNonces.set(nonceKey, {
+      expiresAtMs: Math.max(
+        nowMs + this.nonceTtlMs,
+        input.timestamp + this.maxPastSkewMs + 1,
+      ),
+      timestampMs: input.timestamp,
+    });
+    this.persistNonces();
     return { valid: true };
   }
 }

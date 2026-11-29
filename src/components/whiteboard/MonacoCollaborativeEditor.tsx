@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 import * as Y from "yjs";
 
@@ -33,10 +33,23 @@ export const MonacoCollaborativeEditor: React.FC<
   partykitHost = process.env.NEXT_PUBLIC_PARTYKIT_HOST || "localhost:1999",
 }) => {
   const editorRef = useRef<any>(null);
+  const cleanupRef = useRef<(() => void) | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      cleanupRef.current?.();
+      cleanupRef.current = null;
+    };
+  }, []);
 
   const handleEditorDidMount: OnMount = (editor, _monaco) => {
     editorRef.current = editor;
+    cleanupRef.current?.();
+    cleanupRef.current = null;
+
+    const model = editor.getModel();
+    if (!model) return;
 
     // 1. Initialize Yjs document and text type
     const doc = new Y.Doc();
@@ -71,9 +84,6 @@ export const MonacoCollaborativeEditor: React.FC<
     });
 
     // 4. Bind Yjs model and Awareness to Monaco Editor instance
-    const model = editor.getModel();
-    if (!model) return;
-
     const binding = new MonacoBinding(
       yText,
       model,
@@ -125,14 +135,24 @@ export const MonacoCollaborativeEditor: React.FC<
     awareness.on("change", updateCursorStyles);
 
     // Clean up connections, bindings, and dynamic styles on unmount
-    return () => {
+    let disposed = false;
+    const cleanup = () => {
+      if (disposed) return;
+      disposed = true;
+      if (cleanupRef.current === cleanup) {
+        cleanupRef.current = null;
+      }
       awareness.off("change", updateCursorStyles);
       styleElement.remove();
       binding.destroy();
       provider.disconnect();
+      provider.destroy();
       void snapshotManager.destroy();
       doc.destroy();
     };
+
+    cleanupRef.current = cleanup;
+    return cleanup;
   };
 
   return (

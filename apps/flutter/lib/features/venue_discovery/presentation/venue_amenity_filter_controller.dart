@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 
 enum VenueAmenity {
@@ -12,14 +16,77 @@ enum VenueAmenity {
   final String label;
 }
 
+abstract interface class AmenityFilterPreferencesStore {
+  Future<List<String>> readSelectedAmenities();
+  Future<void> writeSelectedAmenities(List<String> values);
+}
+
+class SecureStorageAmenityFilterPreferencesStore
+    implements AmenityFilterPreferencesStore {
+  SecureStorageAmenityFilterPreferencesStore({
+    FlutterSecureStorage? storage,
+    this.storageKey = defaultStorageKey,
+  }) : _storage = storage ?? const FlutterSecureStorage();
+
+  static const String defaultStorageKey =
+      'worksphere.venue_discovery.selected_amenities';
+
+  final FlutterSecureStorage _storage;
+  final String storageKey;
+
+  @override
+  Future<List<String>> readSelectedAmenities() async {
+    try {
+      final raw = await _storage.read(key: storageKey);
+      if (raw == null || raw.trim().isEmpty) {
+        return const [];
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) {
+        return const [];
+      }
+      return decoded
+          .whereType<String>()
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  @override
+  Future<void> writeSelectedAmenities(List<String> values) async {
+    try {
+      if (values.isEmpty) {
+        await _storage.delete(key: storageKey);
+      } else {
+        await _storage.write(
+          key: storageKey,
+          value: jsonEncode(values),
+        );
+      }
+    } catch (_) {
+      // Best-effort local persistence; keep filter UI responsive if unavailable.
+    }
+  }
+}
+
 class VenueAmenityFilterController extends ChangeNotifier {
   VenueAmenityFilterController({
     Map<String, List<String>> queryParameters = const {},
-  }) : _selectedAmenities = _parseAmenities(queryParameters);
+    AmenityFilterPreferencesStore? preferencesStore,
+  })  : _preferencesStore = preferencesStore,
+        _hasExplicitQueryAmenities =
+            _hasExplicitAmenitiesParameter(queryParameters),
+        _selectedAmenities = _parseAmenities(queryParameters);
 
   static const String queryParameter = 'amenities';
 
+  final AmenityFilterPreferencesStore? _preferencesStore;
+  final bool _hasExplicitQueryAmenities;
   Set<VenueAmenity> _selectedAmenities;
+  bool _hasLocalMutation = false;
+  bool _disposed = false;
+  Future<void>? _pendingPersist;
 
   Set<VenueAmenity> get selectedAmenities =>
       Set<VenueAmenity>.unmodifiable(_selectedAmenities);
@@ -27,7 +94,42 @@ class VenueAmenityFilterController extends ChangeNotifier {
   bool isSelected(VenueAmenity amenity) =>
       _selectedAmenities.contains(amenity);
 
+  /// Restores persisted amenity filter selections from [_preferencesStore]
+  /// unless explicit query parameters were provided or the user has already
+  /// modified filters during startup.
+  Future<void> restorePersistedFilters() async {
+    final store = _preferencesStore;
+    if (store == null || _disposed || _hasExplicitQueryAmenities) {
+      return;
+    }
+
+    final List<String> persistedValues;
+    try {
+      persistedValues = await store.readSelectedAmenities();
+    } catch (_) {
+      return;
+    }
+
+    if (_disposed || _hasLocalMutation) {
+      return;
+    }
+
+    final restored = _parseAmenities(<String, List<String>>{
+      queryParameter: persistedValues,
+    });
+    _setSelectedAmenities(restored, persist: false);
+  }
+
+  /// Awaits any in-flight persistence write.
+  Future<void> flushPersistence() async {
+    final pending = _pendingPersist;
+    if (pending != null) {
+      await pending;
+    }
+  }
+
   void toggle(VenueAmenity amenity) {
+    _hasLocalMutation = true;
     final next = Set<VenueAmenity>.of(_selectedAmenities);
     if (!next.add(amenity)) {
       next.remove(amenity);
@@ -36,11 +138,24 @@ class VenueAmenityFilterController extends ChangeNotifier {
   }
 
   void clear() {
+    _hasLocalMutation = true;
     _setSelectedAmenities({});
   }
 
   void updateFromQueryParameters(Map<String, List<String>> queryParameters) {
-    _setSelectedAmenities(_parseAmenities(queryParameters));
+    if (_hasExplicitAmenitiesParameter(queryParameters)) {
+      _hasLocalMutation = true;
+    }
+    _setSelectedAmenities(
+      _parseAmenities(queryParameters),
+      persist: _hasExplicitAmenitiesParameter(queryParameters),
+    );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   List<VenueSummary> filterVenues(Iterable<VenueSummary> venues) {
@@ -81,12 +196,49 @@ class VenueAmenityFilterController extends ChangeNotifier {
     return result;
   }
 
-  void _setSelectedAmenities(Set<VenueAmenity> next) {
-    if (setEquals(_selectedAmenities, next)) {
+  void _setSelectedAmenities(
+    Set<VenueAmenity> next, {
+    bool persist = true,
+  }) {
+    final changed = !setEquals(_selectedAmenities, next);
+    if (changed) {
+      _selectedAmenities = next;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+    if (persist && changed) {
+      _schedulePersist(
+        VenueAmenity.values
+            .where(_selectedAmenities.contains)
+            .map((amenity) => amenity.queryValue)
+            .toList(growable: false),
+      );
+    }
+  }
+
+  void _schedulePersist(List<String> values) {
+    final store = _preferencesStore;
+    if (store == null) {
       return;
     }
-    _selectedAmenities = next;
-    notifyListeners();
+    final previous = _pendingPersist ?? Future<void>.value();
+    _pendingPersist = previous.catchError((_) {}).then((_) async {
+      try {
+        await store.writeSelectedAmenities(values);
+      } catch (_) {
+        // Best-effort persistence.
+      }
+    });
+    unawaited(_pendingPersist!);
+  }
+
+  static bool _hasExplicitAmenitiesParameter(
+    Map<String, List<String>> queryParameters,
+  ) {
+    final values = queryParameters[queryParameter];
+    return values != null &&
+        values.any((value) => value.trim().isNotEmpty);
   }
 
   static Set<VenueAmenity> _parseAmenities(

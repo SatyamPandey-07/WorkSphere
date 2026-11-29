@@ -354,4 +354,59 @@ describe("WhatsNewDialog", () => {
       }
     }
   });
+
+  it("shows a manual-copy notice when clipboard and fallback copying fail", async () => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
+    );
+    const originalExecCommand = Object.getOwnPropertyDescriptor(
+      document,
+      "execCommand",
+    );
+    const writeText = jest.fn().mockRejectedValue(new Error("Permission denied"));
+    const execCommandMock = jest.fn().mockReturnValue(false);
+
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    Object.defineProperty(document, "execCommand", {
+      value: execCommandMock,
+      configurable: true,
+    });
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => releasePayload,
+    } as Response);
+
+    try {
+      render(<WhatsNewDialog />);
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Copy release tag v2.5.0",
+        }),
+      );
+
+      expect(
+        await screen.findByRole("status"),
+      ).toHaveTextContent(
+        "Unable to copy automatically. Please copy the text manually.",
+      );
+      expect(writeText).toHaveBeenCalledWith("v2.5.0");
+      expect(execCommandMock).toHaveBeenCalledWith("copy");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(navigator, "clipboard", originalClipboard);
+      } else {
+        delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+      }
+      if (originalExecCommand) {
+        Object.defineProperty(document, "execCommand", originalExecCommand);
+      } else {
+        delete (document as unknown as { execCommand?: unknown }).execCommand;
+      }
+    }
+  });
 });

@@ -1,167 +1,123 @@
-name: Flutter Release
+name: Release Flutter Companion App
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release version tag (e.g. v1.4.0)'
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_CHANNEL: 'stable'
 
 jobs:
-  android:
-    name: Build signed Android release
+  quality-gate:
+    name: Pre-Build Quality Gate (Analyze & Test)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
     steps:
-      - name: Check out source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
+      - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Install locked dependencies
-        working-directory: apps/flutter
-        run: flutter pub get --enforce-lockfile
+      - name: Install Flutter dependencies
+        run: flutter pub get
 
-      - name: Configure Android signing
-        working-directory: apps/flutter
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
-        run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$KEY_PROPERTIES" ]; then
-            echo "::error::Android release signing is required. Configure ANDROID_KEYSTORE_BASE64 and KEY_PROPERTIES repository or environment secrets."
-            exit 1
-          fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          chmod 600 android/app/upload-keystore.jks
-          printf '%s' "$KEY_PROPERTIES" > android/key.properties
-          chmod 600 android/key.properties
+      - name: Verify Dart formatting
+        run: dart format --output=none --set-exit-if-changed .
 
-      - name: Build release APK and AAB
-        working-directory: apps/flutter
-        run: |
-          flutter build apk --release --no-pub
-          flutter build appbundle --release --no-pub
+      - name: Run static analysis (flutter analyze)
+        run: flutter analyze --fatal-infos
 
-      - name: Prepare Android release artifacts
-        working-directory: apps/flutter
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          mkdir -p release-artifacts
-          cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/worksphere-${RELEASE_TAG}-android.apk"
-          cp build/app/outputs/bundle/release/app-release.aab "release-artifacts/worksphere-${RELEASE_TAG}-android.aab"
+      - name: Run unit & widget test suite (flutter test)
+        run: flutter test --reporter expanded --coverage
 
-      - name: Upload Android artifacts
+      - name: Upload coverage report artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-${{ github.ref_name }}
-          path: apps/flutter/release-artifacts/*
-          if-no-files-found: error
+          name: flutter-test-coverage
+          path: mobile/coverage/lcov.info
+          if-no-files-found: ignore
 
-  desktop:
-    name: Build ${{ matrix.platform }} release
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows
-            os: windows-latest
-          - platform: linux
-            os: ubuntu-latest
-          - platform: macos
-            os: macos-latest
+  build-android-release:
+    name: Build Android Release Binaries (APK & AAB)
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
     steps:
-      - name: Check out source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Linux desktop dependencies
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
 
-      - name: Set up Flutter
+      - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Install locked dependencies
-        working-directory: apps/flutter
-        run: flutter pub get --enforce-lockfile
+      - name: Install Flutter dependencies
+        run: flutter pub get
 
-      - name: Build desktop release
-        working-directory: apps/flutter
-        run: flutter build ${{ matrix.platform }} --release --no-pub
+      - name: Build release APK
+        run: flutter build apk --release --split-per-abi
 
-      - name: Package Windows release
-        if: matrix.platform == 'windows'
-        working-directory: apps/flutter
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force release-artifacts | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "release-artifacts/worksphere-$env:RELEASE_TAG-windows-x64.zip"
+      - name: Build release App Bundle (AAB)
+        run: flutter build appbundle --release
 
-      - name: Package Linux release
-        if: matrix.platform == 'linux'
-        working-directory: apps/flutter
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          mkdir -p release-artifacts
-          tar -czf "release-artifacts/worksphere-${RELEASE_TAG}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
-
-      - name: Package macOS release
-        if: matrix.platform == 'macos'
-        working-directory: apps/flutter
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          mkdir -p release-artifacts
-          tar -czf "release-artifacts/worksphere-${RELEASE_TAG}-macos.tar.gz" -C build/macos/Build/Products/Release .
-
-      - name: Upload desktop artifact
+      - name: Upload Android release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-${{ matrix.platform }}-${{ github.ref_name }}
-          path: apps/flutter/release-artifacts/*
-          if-no-files-found: error
+          name: worksphere-android-release
+          path: |
+            mobile/build/app/outputs/flutter-apk/*.apk
+            mobile/build/app/outputs/bundle/release/*.aab
 
-  publish:
-    name: Attach artifacts to GitHub Release
+  publish-release:
+    name: Publish GitHub Release
     needs:
-      - android
-      - desktop
+      - quality-gate
+      - build-android-release
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download built release artifacts
+      - name: Download Android release artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release-assets
-          merge-multiple: true
+          name: worksphere-android-release
+          path: dist/android
 
-      - name: Generate SHA-256 checksums
-        working-directory: release-assets
-        run: sha256sum * > SHA256SUMS.txt
-
-      - name: Report unavailable iOS signing configuration
-        run: echo "::notice title=iOS IPA not built::This workflow has no configured Apple signing secret names or provisioning profile, so it does not produce or label an unsigned build as an IPA."
-
-      - name: Publish release assets
+      - name: Create GitHub Release with release binaries
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
           generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-alpha') || contains(github.ref_name, '-beta') }}
-          files: |
-            release-assets/*
+          files: dist/android/**/*

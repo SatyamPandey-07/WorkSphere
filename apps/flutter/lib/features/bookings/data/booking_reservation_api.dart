@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
+import 'package:worksphere_app/core/auth/session_manager.dart';
 
 class BookingReservationApiException implements Exception {
   const BookingReservationApiException({
@@ -26,22 +28,29 @@ class HttpBookingReservationApi implements BookingReservationApi {
   HttpBookingReservationApi({
     required this.baseUri,
     required http.Client client,
+    this.unlockGuard,
+    this.sessionManager,
   }) : _client = client;
 
   final Uri baseUri;
   final http.Client _client;
+  final BiometricUnlockGuard? unlockGuard;
+  final SecureSessionManager? sessionManager;
 
   @override
   Future<void> createReservation({
     required Map<String, dynamic> payload,
     required String idempotencyKey,
   }) async {
+    await unlockGuard?.requireUnlock();
+    final token = await sessionManager?.getAccessToken();
     final response = await _client.post(
       baseUri.replace(path: '/api/bookings'),
       headers: <String, String>{
         'Accept': 'application/json',
         'Content-Type': 'application/json',
         'Idempotency-Key': idempotencyKey,
+        if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
       },
       body: jsonEncode(payload),
     );

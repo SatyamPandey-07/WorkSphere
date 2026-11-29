@@ -7,6 +7,7 @@
 import { DraftStore, BookingDraft } from "./DraftStore";
 import { ConflictResolver, ServerState } from "./ConflictResolver";
 import { calculateBackoff } from "../../lib/offlineSyncQueue";
+import { trackEvent } from "../../lib/analytics";
 
 export interface DraftRetryMetadata {
   draftId: string;
@@ -23,7 +24,10 @@ export class SyncQueue {
   private readonly retryState = new Map<string, DraftRetryMetadata>();
   private readonly maxRetries: number;
 
-  constructor(localNodeId: string = "booking-sync-worker", maxRetries: number = 5) {
+  constructor(
+    localNodeId: string = "booking-sync-worker",
+    maxRetries: number = 5,
+  ) {
     this.draftStore = new DraftStore();
     this.conflictResolver = new ConflictResolver(localNodeId);
     this.maxRetries = maxRetries;
@@ -90,6 +94,10 @@ export class SyncQueue {
         } else {
           const current = this.retryState.get(draft.id);
           if (current?.status === "conflict") continue;
+          trackEvent("offline_dtn_conflict_retried", {
+            draftId: draft.id,
+            outcome: "retried",
+          });
           const nextAttempts = (current?.attempts ?? 0) + 1;
           if (nextAttempts >= this.maxRetries) {
             this.retryState.set(draft.id, {
@@ -159,6 +167,11 @@ export class SyncQueue {
       const mergeResult = this.conflictResolver.resolve(draft, serverState);
 
       if (mergeResult.requiresUserInput) {
+        trackEvent("offline_dtn_conflict_rejected", {
+          draftId: draft.id,
+          outcome: "rejected",
+          causalOrder: mergeResult.causalOrder,
+        });
         this.retryState.set(draft.id, {
           draftId: draft.id,
           attempts: this.retryState.get(draft.id)?.attempts ?? 0,
@@ -190,6 +203,14 @@ export class SyncQueue {
         }),
       });
 
+      if (updateResponse.ok && mergeResult.fieldConflicts.length > 0) {
+        trackEvent("offline_dtn_conflict_resolved", {
+          draftId: draft.id,
+          outcome: "resolved",
+          action: mergeResult.action,
+          causalOrder: mergeResult.causalOrder,
+        });
+      }
       return updateResponse.ok;
     } catch (error) {
       console.error(`Failed to sync draft ${draft.id}:`, error);

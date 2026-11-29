@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 
 class SolanaEscrowService {
@@ -10,14 +11,37 @@ class SolanaEscrowService {
     required this.tokenProvider,
     http.Client? client,
     this.signingTimeout = const Duration(seconds: 60),
+    this.pollInterval = const Duration(seconds: 2),
+    this.pollingTimeout = const Duration(seconds: 60),
+    this.maxPollAttempts = 30,
+    this.unlockGuard,
   }) : _client = client ?? http.Client();
 
   final Uri baseUri;
   final Future<String?> Function() tokenProvider;
   final http.Client _client;
   final Duration signingTimeout;
+  final Duration pollInterval;
+  final Duration pollingTimeout;
+  final int maxPollAttempts;
+  final BiometricUnlockGuard? unlockGuard;
 
   Uri get _endpoint => baseUri.replace(path: '/api/pay/solana');
+
+  Uri _statusEndpoint({
+    required String reference,
+    String? signature,
+  }) {
+    final normalizedSignature = signature?.trim();
+    return baseUri.replace(
+      path: '/api/payments/solana/status',
+      queryParameters: <String, String>{
+        'reference': reference,
+        if (normalizedSignature != null && normalizedSignature.isNotEmpty)
+          'signature': normalizedSignature,
+      },
+    );
+  }
 
   Future<Map<String, String>> _headers() async {
     final token = await tokenProvider();
@@ -36,6 +60,7 @@ class SolanaEscrowService {
     required double amount,
     required SolanaCurrency currency,
   }) async {
+    await unlockGuard?.requireUnlock();
     final response = await _client.post(
       _endpoint,
       headers: await _headers(),
@@ -77,6 +102,7 @@ class SolanaEscrowService {
     required SolanaCurrency currency,
     required String signature,
   }) async {
+    await unlockGuard?.requireUnlock();
     final response = await _client.post(
       _endpoint,
       headers: await _headers(),
@@ -166,6 +192,257 @@ class SolanaEscrowService {
       currency: currency,
       signature: signature.trim(),
     );
+  }
+
+  /// Polls `GET /api/payments/solana/status` within bounded [timeout] and
+  /// [maxAttempts] limits, emitting `pending`, `confirmed`, and `expired`
+  /// [EscrowTransactionStatus] states.
+  Stream<EscrowTransactionStatus> pollTransactionStatus({
+    required String reference,
+    String? signature,
+    Duration? pollInterval,
+    Duration? timeout,
+    int? maxAttempts,
+  }) {
+    final trimmedReference = reference.trim();
+    if (trimmedReference.isEmpty) {
+      throw ArgumentError.value(
+        reference,
+        'reference',
+        'Transaction reference must not be empty.',
+      );
+    }
+
+    final effectiveInterval = pollInterval ?? this.pollInterval;
+    final effectiveTimeout = timeout ?? pollingTimeout;
+    final effectiveMaxAttempts = maxAttempts ?? maxPollAttempts;
+
+    late final StreamController<EscrowTransactionStatus> controller;
+    var cancelled = false;
+    Timer? waitTimer;
+    Completer<void>? waitCompleter;
+
+    void cancelWait() {
+      waitTimer?.cancel();
+      waitTimer = null;
+      if (waitCompleter != null && !waitCompleter!.isCompleted) {
+        waitCompleter!.complete();
+      }
+      waitCompleter = null;
+    }
+
+    Future<void> waitForNextPoll(Duration duration) async {
+      if (cancelled || duration <= Duration.zero) return;
+      final completer = Completer<void>();
+      waitCompleter = completer;
+      waitTimer = Timer(duration, () {
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      });
+      await completer.future;
+      waitTimer = null;
+      waitCompleter = null;
+    }
+
+    void emitStatus(EscrowTransactionStatus status) {
+      if (!cancelled && !controller.isClosed) {
+        controller.add(status);
+      }
+    }
+
+    Future<void> run() async {
+      final stopwatch = Stopwatch()..start();
+      var attempt = 0;
+      var lastSignature =
+          signature != null && signature.trim().isNotEmpty ? signature.trim() : null;
+
+      try {
+        while (!cancelled && !controller.isClosed) {
+          final elapsed = stopwatch.elapsed;
+          if (elapsed >= effectiveTimeout || attempt >= effectiveMaxAttempts) {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.expired,
+                reference: trimmedReference,
+                signature: lastSignature,
+                message: elapsed >= effectiveTimeout
+                    ? 'Transaction confirmation polling timed out.'
+                    : 'Transaction confirmation polling reached maximum attempts.',
+                attempt: attempt,
+              ),
+            );
+            break;
+          }
+
+          final remaining = effectiveTimeout - elapsed;
+          final requestTimeout = remaining > Duration.zero
+              ? remaining
+              : const Duration(milliseconds: 1);
+          attempt += 1;
+
+          final http.Response response;
+          try {
+            response = await _client
+                .get(
+                  _statusEndpoint(
+                    reference: trimmedReference,
+                    signature: lastSignature,
+                  ),
+                  headers: await _headers(),
+                )
+                .timeout(requestTimeout);
+          } on TimeoutException {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.expired,
+                reference: trimmedReference,
+                signature: lastSignature,
+                message: 'Transaction confirmation polling timed out.',
+                attempt: attempt,
+              ),
+            );
+            break;
+          }
+
+          if (cancelled || controller.isClosed) break;
+
+          final decoded = _decodeJsonMap(response.body);
+          final rawStatus =
+              (decoded['status'] ?? '').toString().trim().toUpperCase();
+          final responseSignature = decoded['signature']?.toString().trim();
+          if (responseSignature != null && responseSignature.isNotEmpty) {
+            lastSignature = responseSignature;
+          }
+          final slot = (decoded['slot'] as num?)?.toInt();
+          final message = (decoded['message'] ?? decoded['error'])?.toString();
+
+          if (response.statusCode == 503 ||
+              rawStatus == 'PENDING' ||
+              rawStatus == 'PROCESSING') {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.pending,
+                reference: trimmedReference,
+                signature: lastSignature,
+                slot: slot,
+                message: message,
+                attempt: attempt,
+              ),
+            );
+
+            final elapsedAfter = stopwatch.elapsed;
+            if (elapsedAfter >= effectiveTimeout ||
+                attempt >= effectiveMaxAttempts) {
+              emitStatus(
+                EscrowTransactionStatus(
+                  status: EscrowTransactionPollStatus.expired,
+                  reference: trimmedReference,
+                  signature: lastSignature,
+                  slot: slot,
+                  message: elapsedAfter >= effectiveTimeout
+                      ? 'Transaction confirmation polling timed out.'
+                      : 'Transaction confirmation polling reached maximum attempts.',
+                  attempt: attempt,
+                ),
+              );
+              break;
+            }
+
+            final remainingAfter = effectiveTimeout - elapsedAfter;
+            final delay = remainingAfter < effectiveInterval
+                ? remainingAfter
+                : effectiveInterval;
+            await waitForNextPoll(delay);
+            continue;
+          }
+
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            if (!cancelled && !controller.isClosed) {
+              controller.addError(
+                EscrowApiException(
+                  decoded['error']?.toString() ??
+                      'Failed to check escrow transaction status (HTTP ${response.statusCode})',
+                  statusCode: response.statusCode,
+                ),
+              );
+            }
+            break;
+          }
+
+          if (rawStatus == 'CONFIRMED') {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.confirmed,
+                reference: trimmedReference,
+                signature: lastSignature,
+                slot: slot,
+                message: message,
+                attempt: attempt,
+              ),
+            );
+            break;
+          }
+
+          if (rawStatus == 'EXPIRED') {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.expired,
+                reference: trimmedReference,
+                signature: lastSignature,
+                slot: slot,
+                message: message ?? 'Transaction expired.',
+                attempt: attempt,
+              ),
+            );
+            break;
+          }
+
+          if (rawStatus == 'FAILED') {
+            if (!cancelled && !controller.isClosed) {
+              controller.addError(
+                EscrowApiException(
+                  message ?? 'Transaction failed on-chain.',
+                  statusCode: response.statusCode,
+                ),
+              );
+            }
+            break;
+          }
+
+          if (!cancelled && !controller.isClosed) {
+            controller.addError(
+              EscrowApiException(
+                'Unexpected escrow status: ${rawStatus.isEmpty ? 'unknown' : rawStatus}',
+                statusCode: response.statusCode,
+              ),
+            );
+          }
+          break;
+        }
+      } catch (err, st) {
+        if (!cancelled && !controller.isClosed) {
+          controller.addError(err, st);
+        }
+      } finally {
+        cancelWait();
+        if (!controller.isClosed) {
+          await controller.close();
+        }
+      }
+    }
+
+    controller = StreamController<EscrowTransactionStatus>(
+      onListen: () {
+        unawaited(run());
+      },
+      onCancel: () {
+        cancelled = true;
+        cancelWait();
+      },
+    );
+
+    return controller.stream;
   }
 
   Map<String, dynamic> _decodeJsonMap(String body) {

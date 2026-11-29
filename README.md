@@ -33,7 +33,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-149%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-150%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
@@ -51,7 +51,7 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-149-active-rockstars"><b>👥 Contributors (149)</b></a> •
+  <a href="#-contributors-150-active-rockstars"><b>👥 Contributors (150)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
@@ -74,9 +74,9 @@
 
 ---
 
-### 🚀 Contributors (149 Active Rockstars)
+### 🚀 Contributors (150 Active Rockstars)
 
-A massive thank you to all **149 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **150 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1022,6 +1022,12 @@ A massive thank you to all **149 brilliant contributors and bots** building Work
         <sub><b>jerittajancy08-eng</b></sub>
       </a>
     </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/bhavana4123">
+        <img src="https://avatars.githubusercontent.com/u/167768051?v=4" width="55px;" height="55px;" alt="bhavana4123" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>bhavana4123</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 
@@ -1119,6 +1125,10 @@ A massive thank you to all **149 brilliant contributors and bots** building Work
 - **Deterministic Offline Conflict Surfacing & Idempotent DTN Replay**: Explicit conflict surfacing, backoff observability, and idempotent DTN replay guarantees (`#10975`).
 - **Single-Instance Yjs Resolution & Hardened Telemetry Ingestion**: Deduplicated Yjs bundle resolution (`#10972`) and hardened telemetry batch validation/auth (`#10973`).
 - **CodeRabbit Automated PR Review & WOCS Governance**: `.coderabbit.yaml` pre-merge review enforcement, `level 1` documentation label capping, and `main` branch protection.
+- **Session-Derived Work-Hop Ownership & QR Replay Guard**: Server-side authenticated session ownership enforcement for Work-Hop bundles (`src/lib/auth/sessionOwnership.ts`) and signed QR passcard clock-skew/replay-nonce validation (`#11052`).
+- **Flutter Coalesced Token Refresh & Biometric Clerk Auth**: In-flight 401 token refresh coalescing (`apps/flutter/lib/core/api/api_client.dart`) paired with secure Clerk JWT + biometric session management (`apps/flutter/lib/core/auth/session_manager.dart`).
+- **Flutter Live SSE Seat Availability & Amenity Filters**: Replayable Dart SSE seat-hold listener (`apps/flutter/lib/core/api/sse_client.dart`) and MapLibre-synchronized venue amenity filter chips (`#11034`).
+- **Release Version Health Telemetry & Copy-Checksum UI**: Active `appVersion` reporting in `/api/health` and footer (`src/lib/appVersion.ts`), plus one-click SHA-256 verification copy controls in the What's New modal (`#11033`).
 
 - **Client-Side Core Web Vitals Reporter**: Real-time performance telemetry tracking CLS, INP, LCP, FCP, and TTFB directly reporting to `/api/telemetry/vitals` with configurable sampling rates and privacy consent guards (`src/lib/telemetry/webVitalsReporter.ts`, `src/components/analytics/WebVitalsReporter.tsx`).
 - **WebRTC TURN Relay Dynamic Bandwidth Throttling**: Automatic throughput regulation and dynamic relay bandwidth throttling across peer-to-peer data channels to mitigate packet loss on constrained mobile uplinks (`src/lib/realtime/webrtc/meshConnection.ts`).

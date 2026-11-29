@@ -80,6 +80,23 @@ function safeExternalUrl(value: unknown): string | null {
   }
 }
 
+function isAlphaOrBetaTag(value: string): boolean {
+  return /-(alpha|beta)(?:[.\-\d]|$)/i.test(value);
+}
+
+function getPrereleaseChannel(
+  tag: string,
+  version: string,
+): "alpha" | "beta" | "prerelease" {
+  if (/-alpha(?:[.\-\d]|$)/i.test(tag) || /-alpha(?:[.\-\d]|$)/i.test(version)) {
+    return "alpha";
+  }
+  if (/-beta(?:[.\-\d]|$)/i.test(tag) || /-beta(?:[.\-\d]|$)/i.test(version)) {
+    return "beta";
+  }
+  return "prerelease";
+}
+
 function parseReleaseInfo(payload: unknown): ReleaseInfo | null {
   if (typeof payload !== "object" || payload === null) {
     return null;
@@ -114,13 +131,17 @@ function parseReleaseInfo(payload: unknown): ReleaseInfo | null {
       })
     : [];
   const url = safeExternalUrl(fields.url);
+  const tag = typeof fields.tag === "string" ? fields.tag : fields.version;
 
   return {
     version: fields.version,
-    tag: typeof fields.tag === "string" ? fields.tag : fields.version,
+    tag,
     notesSummary:
       typeof fields.notesSummary === "string" ? fields.notesSummary : "",
-    prerelease: fields.prerelease === true,
+    prerelease:
+      fields.prerelease === true ||
+      isAlphaOrBetaTag(tag) ||
+      isAlphaOrBetaTag(fields.version),
     publishedAt:
       typeof fields.publishedAt === "string" ? fields.publishedAt : null,
     url: url ?? "",
@@ -130,7 +151,18 @@ function parseReleaseInfo(payload: unknown): ReleaseInfo | null {
 
 function readLastSeenVersion(): string | null {
   try {
-    return window.localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    const storedVersion = window.localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    if (storedVersion === null) {
+      return null;
+    }
+
+    try {
+      const parsedVersion: unknown = JSON.parse(storedVersion);
+      return typeof parsedVersion === "string" ? parsedVersion : storedVersion;
+    } catch {
+      // Older entries store the version as a plain string, not JSON.
+      return storedVersion;
+    }
   } catch {
     return null;
   }
@@ -148,8 +180,10 @@ export function WhatsNewDialog() {
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissRef = useRef<() => void>(() => {});
 
   useEffect(
     () => () => {
@@ -197,9 +231,27 @@ export function WhatsNewDialog() {
       return;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     dialogRef.current?.focus();
-    return () => previouslyFocused?.focus();
+
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      dismissRef.current();
+    };
+
+    document.addEventListener("keydown", handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleDocumentKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
   }, [isOpen]);
 
   if (!isOpen || !release) {
@@ -216,11 +268,16 @@ export function WhatsNewDialog() {
     setIsOpen(false);
   }
 
+  dismissRef.current = dismiss;
+
   async function handleCopy(target: CopyTarget, value: string) {
     const copied = await copyTextToClipboard(value);
     if (!copied) {
+      setCopiedTarget(null);
+      setCopyError("Unable to copy automatically. Please copy the text manually.");
       return;
     }
+    setCopyError(null);
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current);
     }
@@ -274,6 +331,12 @@ export function WhatsNewDialog() {
       ? publishedDate.toLocaleDateString()
       : null;
 
+  const prereleaseChannel = getPrereleaseChannel(release.tag, release.version);
+  const prereleaseBadgeClass =
+    prereleaseChannel === "alpha"
+      ? "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"
+      : "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200";
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
       <section
@@ -310,7 +373,11 @@ export function WhatsNewDialog() {
 
         <div className="mt-4 space-y-3 text-sm text-zinc-700 dark:text-zinc-300">
           {release.prerelease && (
-            <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <span
+              data-testid="whats-new-prerelease-badge"
+              data-release-channel={prereleaseChannel}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${prereleaseBadgeClass}`}
+            >
               Pre-release
             </span>
           )}
@@ -350,12 +417,16 @@ export function WhatsNewDialog() {
                 ? "Copied command"
                 : "Copy SHA-256 command"}
             </button>
-            <span role="status" aria-live="polite" className="sr-only">
-              {copiedTarget === "tag"
+            <span
+              role="status"
+              aria-live="polite"
+              className={copyError ? "text-xs text-amber-700 dark:text-amber-300" : "sr-only"}
+            >
+              {copyError ?? (copiedTarget === "tag"
                 ? `Copied release tag ${release.tag}`
                 : copiedTarget === "checksum"
                   ? "Copied SHA-256 verification command"
-                  : ""}
+                  : "")}
             </span>
           </div>
           <div className="flex flex-wrap gap-3 pt-1">

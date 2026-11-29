@@ -4,7 +4,12 @@ import { Footer } from "@/components/layout/Footer";
 import { HIGH_CONTRAST_STORAGE_KEY } from "@/components/HighContrastToggle";
 
 describe("Footer Component", () => {
+  const originalCommitSha = process.env.NEXT_PUBLIC_GIT_COMMIT_SHA;
+  const originalVercelSha = process.env.VERCEL_GIT_COMMIT_SHA;
+
   beforeEach(() => {
+    delete process.env.NEXT_PUBLIC_GIT_COMMIT_SHA;
+    delete process.env.VERCEL_GIT_COMMIT_SHA;
     localStorage.clear();
     document.documentElement.className = "";
     document.documentElement.removeAttribute("data-high-contrast");
@@ -22,6 +27,16 @@ describe("Footer Component", () => {
   });
 
   afterEach(() => {
+    if (originalCommitSha === undefined) {
+      delete process.env.NEXT_PUBLIC_GIT_COMMIT_SHA;
+    } else {
+      process.env.NEXT_PUBLIC_GIT_COMMIT_SHA = originalCommitSha;
+    }
+    if (originalVercelSha === undefined) {
+      delete process.env.VERCEL_GIT_COMMIT_SHA;
+    } else {
+      process.env.VERCEL_GIT_COMMIT_SHA = originalVercelSha;
+    }
     localStorage.clear();
     document.documentElement.className = "";
     document.documentElement.removeAttribute("data-high-contrast");
@@ -32,6 +47,29 @@ describe("Footer Component", () => {
     const footer = screen.getByRole("contentinfo");
     expect(footer).toBeInTheDocument();
     expect(footer).toHaveAttribute("aria-label", "Footer Navigation");
+  });
+
+  it("renders the active app version badge", () => {
+    render(<Footer />);
+    const versionBadge = screen.getByText("v0.1.0");
+    expect(versionBadge).toBeInTheDocument();
+    expect(versionBadge).not.toHaveAttribute("title");
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("displays a tooltip with the short git commit SHA on the version badge when configured", () => {
+    process.env.NEXT_PUBLIC_GIT_COMMIT_SHA =
+      "427ddac199887766554433221100ffeeddccbbaa";
+
+    render(<Footer />);
+    const versionBadge = screen.getByText("v0.1.0");
+    expect(versionBadge).toHaveAttribute("title", "Commit 427ddac");
+    expect(versionBadge).toHaveAttribute("data-commit-sha", "427ddac");
+    expect(versionBadge).toHaveAttribute(
+      "aria-label",
+      "Application version v0.1.0 (commit 427ddac)",
+    );
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Commit 427ddac");
   });
 
   it("renders the High Contrast switch in footer", () => {

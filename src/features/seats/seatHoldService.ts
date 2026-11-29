@@ -358,6 +358,10 @@ export interface ExtendSeatHoldFenceInput {
   ttlSeconds?: number;
 }
 
+export interface ExtendSeatHoldFenceDeps {
+  redis?: SeatHoldRedis | null;
+}
+
 export type ExtendSeatHoldFenceResult =
   | {
       status: "EXTENDED";

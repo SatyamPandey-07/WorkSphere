@@ -33,6 +33,16 @@ export interface PartyKitSocketLike {
   send: (data: string | ArrayBuffer | Uint8Array) => void;
 }
 
+export interface CompactionTelemetryStats {
+  compactedCount: number;
+  lastCompactedBytes: number;
+  undoDepth: number;
+}
+
+export interface UndoStackLike {
+  undoStack: readonly unknown[];
+}
+
 export interface CanvasProviderOptions {
   roomId: string;
   doc: Y.Doc;
@@ -41,6 +51,8 @@ export interface CanvasProviderOptions {
   byteThreshold?: number;
   maxChunkBytes?: number;
   mergeUpdatesFn?: (updates: Uint8Array[]) => Uint8Array;
+  undoManager?: UndoStackLike;
+  getUndoDepth?: () => number;
 }
 
 /**
@@ -185,9 +197,15 @@ export class CompactingCrdtJournal {
   private readonly byteThreshold: number;
   private readonly maxChunkBytes: number;
   private readonly mergeUpdatesFn: (updates: Uint8Array[]) => Uint8Array;
+  private readonly undoManager?: UndoStackLike;
+  private readonly getUndoDepthFn?: () => number;
 
   private memoryFallback: JournalEntry[] = [];
   private isCompacting = false;
+  private compactedCount = 0;
+  private lastCompactedBytes = 0;
+  private currentEntryCount = 0;
+  private pendingChain: Promise<void> = Promise.resolve();
 
   constructor(options: CanvasProviderOptions) {
     this.roomId = options.roomId;
@@ -196,6 +214,22 @@ export class CompactingCrdtJournal {
     this.byteThreshold = options.byteThreshold ?? COMPACTION_BYTE_THRESHOLD;
     this.maxChunkBytes = options.maxChunkBytes ?? MAX_WS_FRAME_PAYLOAD_BYTES;
     this.mergeUpdatesFn = options.mergeUpdatesFn ?? Y.mergeUpdates;
+    this.undoManager = options.undoManager;
+    this.getUndoDepthFn = options.getUndoDepth;
+  }
+
+  public getCompactionStats(): CompactionTelemetryStats {
+    const undoDepth = this.getUndoDepthFn
+      ? Math.max(0, this.getUndoDepthFn())
+      : this.undoManager
+        ? this.undoManager.undoStack.length
+        : this.currentEntryCount;
+
+    return {
+      compactedCount: this.compactedCount,
+      lastCompactedBytes: this.lastCompactedBytes,
+      undoDepth,
+    };
   }
 
   private openDatabase(): Promise<IDBDatabase | null> {
@@ -227,66 +261,109 @@ export class CompactingCrdtJournal {
     });
   }
 
-  public async appendUpdate(update: Uint8Array): Promise<{
+  public flushPendingWrites(): Promise<void> {
+    return this.pendingChain;
+  }
+
+  private enqueueOperation<T>(op: () => Promise<T>): Promise<T> {
+    const run = this.pendingChain.then(op, op);
+    this.pendingChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private static normalizeUpdateBytes(raw: unknown): Uint8Array {
+    if (raw instanceof Uint8Array) {
+      return raw;
+    }
+    if (raw instanceof ArrayBuffer) {
+      return new Uint8Array(raw);
+    }
+    if (Array.isArray(raw)) {
+      return Uint8Array.from(raw);
+    }
+    if (raw && typeof raw === "object") {
+      const record = raw as Record<string, unknown>;
+      const indices = Object.keys(record)
+        .filter((k) => /^\d+$/.test(k))
+        .map(Number)
+        .sort((a, b) => a - b);
+      const bytes = new Uint8Array(indices.length);
+      for (let i = 0; i < indices.length; i += 1) {
+        bytes[i] = Number(record[String(indices[i])]) & 0xff;
+      }
+      return bytes;
+    }
+    return new Uint8Array(0);
+  }
+
+  public appendUpdate(update: Uint8Array): Promise<{
     compacted: boolean;
     entryCount: number;
     totalBytes: number;
   }> {
-    if (update.byteLength === 0) {
-      const current = await this.getAllEntries();
-      const bytes = current.reduce((acc, item) => acc + item.byteLength, 0);
+    return this.enqueueOperation(async () => {
+      if (update.byteLength === 0) {
+        const current = await this.getAllEntries();
+        this.currentEntryCount = current.length;
+        const bytes = current.reduce((acc, item) => acc + item.byteLength, 0);
+        return {
+          compacted: false,
+          entryCount: current.length,
+          totalBytes: bytes,
+        };
+      }
+
+      const entry: JournalEntry = {
+        roomId: this.roomId,
+        update: new Uint8Array(update),
+        byteLength: update.byteLength,
+        createdAt: Date.now(),
+      };
+
+      const db = await this.openDatabase();
+      if (!db) {
+        this.memoryFallback.push(entry);
+      } else {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction("journal", "readwrite");
+          tx.objectStore("journal").add(entry);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+      }
+
+      const entries = await this.getAllEntries();
+      this.currentEntryCount = entries.length;
+      const totalBytes = entries.reduce((sum, item) => sum + item.byteLength, 0);
+
+      if (
+        entries.length > this.entryThreshold ||
+        totalBytes > this.byteThreshold
+      ) {
+        await this.compact();
+        const postEntries = await this.getAllEntries();
+        this.currentEntryCount = postEntries.length;
+        const postBytes = postEntries.reduce(
+          (sum, item) => sum + item.byteLength,
+          0,
+        );
+        return {
+          compacted: true,
+          entryCount: postEntries.length,
+          totalBytes: postBytes,
+        };
+      }
+
       return {
         compacted: false,
-        entryCount: current.length,
-        totalBytes: bytes,
+        entryCount: entries.length,
+        totalBytes,
       };
-    }
-
-    const entry: JournalEntry = {
-      roomId: this.roomId,
-      update: new Uint8Array(update),
-      byteLength: update.byteLength,
-      createdAt: Date.now(),
-    };
-
-    const db = await this.openDatabase();
-    if (!db) {
-      this.memoryFallback.push(entry);
-    } else {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("journal", "readwrite");
-        tx.objectStore("journal").add(entry);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    }
-
-    const entries = await this.getAllEntries();
-    const totalBytes = entries.reduce((sum, item) => sum + item.byteLength, 0);
-
-    if (
-      entries.length > this.entryThreshold ||
-      totalBytes > this.byteThreshold
-    ) {
-      await this.compact();
-      const postEntries = await this.getAllEntries();
-      const postBytes = postEntries.reduce(
-        (sum, item) => sum + item.byteLength,
-        0,
-      );
-      return {
-        compacted: true,
-        entryCount: postEntries.length,
-        totalBytes: postBytes,
-      };
-    }
-
-    return {
-      compacted: false,
-      entryCount: entries.length,
-      totalBytes,
-    };
+    });
   }
 
   public async getAllEntries(): Promise<JournalEntry[]> {
@@ -302,7 +379,13 @@ export class CompactingCrdtJournal {
 
       req.onsuccess = () => {
         db.close();
-        resolve((req.result as JournalEntry[]) ?? []);
+        const rawEntries = (req.result as JournalEntry[]) ?? [];
+        resolve(
+          rawEntries.map((entry) => ({
+            ...entry,
+            update: CompactingCrdtJournal.normalizeUpdateBytes(entry.update),
+          })),
+        );
       };
       req.onerror = () => {
         db.close();
@@ -320,10 +403,12 @@ export class CompactingCrdtJournal {
     try {
       const entries = await this.getAllEntries();
       if (entries.length === 0) {
+        this.currentEntryCount = 0;
         return null;
       }
 
       if (entries.length === 1) {
+        this.currentEntryCount = 1;
         return entries[0].update;
       }
 
@@ -343,6 +428,9 @@ export class CompactingCrdtJournal {
           ...this.memoryFallback.filter((e) => e.roomId !== this.roomId),
           compactedEntry,
         ];
+        this.compactedCount += 1;
+        this.lastCompactedBytes = mergedUpdate.byteLength;
+        this.currentEntryCount = 1;
         return mergedUpdate;
       }
 
@@ -362,6 +450,9 @@ export class CompactingCrdtJournal {
       });
 
       db.close();
+      this.compactedCount += 1;
+      this.lastCompactedBytes = mergedUpdate.byteLength;
+      this.currentEntryCount = 1;
       return mergedUpdate;
     } finally {
       this.isCompacting = false;
@@ -404,6 +495,7 @@ export class CompactingCrdtJournal {
   }
 
   public async clear(): Promise<void> {
+    this.currentEntryCount = 0;
     const db = await this.openDatabase();
     if (!db) {
       this.memoryFallback = this.memoryFallback.filter(
@@ -469,10 +561,19 @@ export class OfflineCanvasProvider {
     this.isOnline = online;
   }
 
+  public getCompactionStats(): CompactionTelemetryStats {
+    return this.journal.getCompactionStats();
+  }
+
+  public flushPendingWrites(): Promise<void> {
+    return this.journal.flushPendingWrites();
+  }
+
   public async attachSocketAndReplay(socket: PartyKitSocketLike): Promise<{
     sentFrames: number;
     mergedByteLength: number;
   }> {
+    await this.journal.flushPendingWrites();
     this.socket = socket;
     this.isOnline = true;
     return this.journal.flushToPartyKit(socket);

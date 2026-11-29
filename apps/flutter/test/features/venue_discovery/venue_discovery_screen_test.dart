@@ -149,5 +149,50 @@ void main() {
       expect(find.text('Venue Refresh 2'), findsOneWidget);
       expect(calls, 2);
     });
+
+    testWidgets('shows a snackbar when pull-to-refresh fails', (tester) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': 'v-1',
+                  'name': 'Refresh Failure Venue',
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{"error":"upstream"}', 503);
+      });
+
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: client,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(
+        find.text('Unable to refresh venues. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Refresh Failure Venue'), findsOneWidget);
+    });
+
   });
 }

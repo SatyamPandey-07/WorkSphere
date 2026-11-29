@@ -244,4 +244,307 @@ void main() {
       expect(confirmCalled, isFalse);
     });
   });
+
+  group('SolanaEscrowService.pollTransactionStatus', () {
+    test('emits pending then confirmed when transaction settles on-chain',
+        () async {
+      var pollCount = 0;
+      final requestedUris = <Uri>[];
+      final authHeaders = <String?>[];
+
+      final client = MockClient((request) async {
+        pollCount += 1;
+        requestedUris.add(request.url);
+        authHeaders.add(request.headers['Authorization']);
+
+        if (pollCount < 3) {
+          return http.Response(
+            jsonEncode({
+              'reference': 'ref_1',
+              'status': 'PENDING',
+              'signature': validSignature,
+            }),
+            200,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_1',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+            'slot': 248901234,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_1',
+            signature: validSignature,
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 2),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(statuses.last.isConfirmed, isTrue);
+      expect(statuses.last.slot, 248901234);
+      expect(statuses.last.signature, validSignature);
+      expect(statuses.last.attempt, 3);
+      expect(requestedUris.first.path, '/api/payments/solana/status');
+      expect(requestedUris.first.queryParameters['reference'], 'ref_1');
+      expect(
+        requestedUris.first.queryParameters['signature'],
+        validSignature,
+      );
+      expect(authHeaders, everyElement('Bearer clerk_jwt'));
+    });
+
+    test('treats HTTP 503 PROCESSING as pending and recovers on confirmation',
+        () async {
+      var pollCount = 0;
+
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+          return http.Response(
+            jsonEncode({
+              'reference': 'ref_503',
+              'status': 'PROCESSING',
+              'message': 'Payment verification is temporarily unavailable.',
+            }),
+            503,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_503',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+            'slot': 999,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_503',
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 2),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(statuses.first.isPending, isTrue);
+    });
+
+    test('emits expired when server reports EXPIRED status', () async {
+      var pollCount = 0;
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+          return http.Response(
+            jsonEncode({
+              'reference': 'ref_exp',
+              'status': 'PENDING',
+            }),
+            200,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_exp',
+            'status': 'EXPIRED',
+            'message': 'Transaction expired. Please generate a new QR code.',
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_exp',
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 2),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.expired,
+      ]);
+      expect(statuses.last.isExpired, isTrue);
+      expect(statuses.last.message, contains('expired'));
+      expect(pollCount, 2);
+    });
+
+    test('emits expired when bounded timeout or maxAttempts is exceeded',
+        () async {
+      var pollCount = 0;
+      final client = MockClient((request) async {
+        pollCount += 1;
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_timeout',
+            'status': 'PENDING',
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_timeout',
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 2),
+            maxAttempts: 2,
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.expired,
+      ]);
+      expect(pollCount, 2);
+    });
+
+    test('emits expired when status request exceeds polling timeout', () async {
+      final client = MockClient((request) async {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_hang',
+            'status': 'PENDING',
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_hang',
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(milliseconds: 20),
+          )
+          .toList();
+
+      expect(statuses, hasLength(1));
+      expect(statuses.single.status, EscrowTransactionPollStatus.expired);
+    });
+
+    test('stops polling when subscription is cancelled', () async {
+      var pollCount = 0;
+      final client = MockClient((request) async {
+        pollCount += 1;
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_cancel',
+            'status': 'PENDING',
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final received = <EscrowTransactionStatus>[];
+      final firstEvent = Completer<void>();
+      final sub = service
+          .pollTransactionStatus(
+            reference: 'ref_cancel',
+            pollInterval: const Duration(milliseconds: 20),
+            timeout: const Duration(seconds: 5),
+          )
+          .listen((event) {
+        received.add(event);
+        if (!firstEvent.isCompleted) {
+          firstEvent.complete();
+        }
+      });
+
+      await firstEvent.future;
+      await sub.cancel();
+      final countAtCancel = pollCount;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(received, hasLength(1));
+      expect(received.single.status, EscrowTransactionPollStatus.pending);
+      expect(pollCount, countAtCancel);
+    });
+
+    test('emits EscrowApiException on terminal error responses', () async {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'error': 'Missing required reference query parameter'}),
+          400,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      await expectLater(
+        service
+            .pollTransactionStatus(
+              reference: 'ref_bad',
+              pollInterval: const Duration(milliseconds: 5),
+              timeout: const Duration(seconds: 1),
+            )
+            .toList(),
+        throwsA(
+          isA<EscrowApiException>().having((e) => e.statusCode, 'statusCode', 400),
+        ),
+      );
+    });
+  });
 }

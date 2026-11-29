@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { WhatsNewDialog } from "@/components/releases/WhatsNewDialog";
 
 const releasePayload = {
@@ -43,7 +49,9 @@ describe("WhatsNewDialog", () => {
     expect(
       screen.getByText("A faster dashboard and improved booking tools."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Release tag: v2.5.0")).toBeInTheDocument();
+    expect(screen.getByText(/Release tag:/)).toHaveTextContent(
+      "Release tag: v2.5.0",
+    );
     expect(
       screen.getByRole("link", { name: "Full release notes" }),
     ).toHaveAttribute("href", releasePayload.web.url);
@@ -55,7 +63,10 @@ describe("WhatsNewDialog", () => {
   });
 
   it("does not show a release version already stored as last seen", async () => {
-    window.localStorage.setItem("worksphere:last-seen-release-version", "2.5.0");
+    window.localStorage.setItem(
+      "worksphere:last-seen-release-version",
+      "2.5.0",
+    );
     jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
       json: async () => releasePayload,
@@ -112,8 +123,9 @@ describe("WhatsNewDialog", () => {
     render(<WhatsNewDialog />);
     fireEvent.click(await screen.findByRole("button", { name: "Got it" }));
 
-    expect(window.localStorage.getItem("worksphere:last-seen-release-version"))
-      .toBe("2.5.0");
+    expect(
+      window.localStorage.getItem("worksphere:last-seen-release-version"),
+    ).toBe("2.5.0");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -126,8 +138,9 @@ describe("WhatsNewDialog", () => {
     render(<WhatsNewDialog />);
     fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
 
-    expect(window.localStorage.getItem("worksphere:last-seen-release-version"))
-      .toBe("2.5.0");
+    expect(
+      window.localStorage.getItem("worksphere:last-seen-release-version"),
+    ).toBe("2.5.0");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -143,7 +156,9 @@ describe("WhatsNewDialog", () => {
       </main>,
     );
 
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Dashboard" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -160,7 +175,9 @@ describe("WhatsNewDialog", () => {
       </main>,
     );
 
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Dashboard" }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -335,7 +352,9 @@ describe("WhatsNewDialog", () => {
         expect(execCommandMock).toHaveBeenCalledWith("copy");
       });
       expect(
-        screen.getByRole("button", { name: "Copy SHA-256 verification command" }),
+        screen.getByRole("button", {
+          name: "Copy SHA-256 verification command",
+        }),
       ).toHaveTextContent("Copy SHA-256 command");
       expect(document.activeElement).toBe(copyCommandButton);
 

@@ -1,6 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
+
+class _InMemoryAmenityPreferencesStore
+    implements AmenityFilterPreferencesStore {
+  List<String> storedValues = const [];
+  int readCalls = 0;
+  int writeCalls = 0;
+
+  @override
+  Future<List<String>> readSelectedAmenities() async {
+    readCalls += 1;
+    return List<String>.of(storedValues);
+  }
+
+  @override
+  Future<void> writeSelectedAmenities(List<String> values) async {
+    writeCalls += 1;
+    storedValues = List<String>.of(values);
+  }
+}
+
+class _DeferredReadAmenityPreferencesStore
+    implements AmenityFilterPreferencesStore {
+  final completer = Completer<List<String>>();
+  List<String> storedValues = const [];
+
+  @override
+  Future<List<String>> readSelectedAmenities() => completer.future;
+
+  @override
+  Future<void> writeSelectedAmenities(List<String> values) async {
+    storedValues = List<String>.of(values);
+  }
+}
 
 void main() {
   group('VenueAmenityFilterController', () {
@@ -136,6 +171,112 @@ void main() {
         controller.selectedAmenities,
         {VenueAmenity.quietZone, VenueAmenity.gigabitWifi},
       );
+    });
+
+    test('persists selected amenities and restores them across app restarts',
+        () async {
+      final store = _InMemoryAmenityPreferencesStore();
+      final firstSession = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+
+      firstSession
+        ..toggle(VenueAmenity.quietZone)
+        ..toggle(VenueAmenity.powerOutlets);
+      await firstSession.flushPersistence();
+      firstSession.dispose();
+
+      expect(store.storedValues, ['quiet-zone', 'power-outlets']);
+
+      final relaunchedSession = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+      addTearDown(relaunchedSession.dispose);
+
+      await relaunchedSession.restorePersistedFilters();
+
+      expect(
+        relaunchedSession.selectedAmenities,
+        {VenueAmenity.quietZone, VenueAmenity.powerOutlets},
+      );
+      expect(
+        relaunchedSession.filterVenues(venues).map((venue) => venue.id),
+        ['all'],
+      );
+    });
+
+    test('clears persisted amenities when clear() is called', () async {
+      final store = _InMemoryAmenityPreferencesStore()
+        ..storedValues = ['gigabit-wifi'];
+      final controller = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+
+      await controller.restorePersistedFilters();
+      expect(controller.selectedAmenities, {VenueAmenity.gigabitWifi});
+
+      controller.clear();
+      await controller.flushPersistence();
+      controller.dispose();
+
+      expect(store.storedValues, isEmpty);
+
+      final restarted = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+      addTearDown(restarted.dispose);
+      await restarted.restorePersistedFilters();
+      expect(restarted.selectedAmenities, isEmpty);
+    });
+
+    test('preserves explicit URL query amenities over persisted preferences',
+        () async {
+      final store = _InMemoryAmenityPreferencesStore()
+        ..storedValues = ['quiet-zone', 'power-outlets'];
+      final controller = VenueAmenityFilterController(
+        queryParameters: const {
+          'amenities': ['gigabit-wifi'],
+        },
+        preferencesStore: store,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.restorePersistedFilters();
+
+      expect(controller.selectedAmenities, {VenueAmenity.gigabitWifi});
+      expect(store.readCalls, 0);
+    });
+
+    test('does not overwrite local user toggle if restore finishes later',
+        () async {
+      final store = _DeferredReadAmenityPreferencesStore();
+      final controller = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+      addTearDown(controller.dispose);
+
+      final restoreFuture = controller.restorePersistedFilters();
+      controller.toggle(VenueAmenity.powerOutlets);
+
+      store.completer.complete(const ['quiet-zone', 'gigabit-wifi']);
+      await restoreFuture;
+      await controller.flushPersistence();
+
+      expect(controller.selectedAmenities, {VenueAmenity.powerOutlets});
+      expect(store.storedValues, ['power-outlets']);
+    });
+
+    test('ignores unsupported persisted amenity values gracefully', () async {
+      final store = _InMemoryAmenityPreferencesStore()
+        ..storedValues = ['unknown-amenity', 'quiet_zone'];
+      final controller = VenueAmenityFilterController(
+        preferencesStore: store,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.restorePersistedFilters();
+
+      expect(controller.selectedAmenities, {VenueAmenity.quietZone});
     });
   });
 }

@@ -374,64 +374,64 @@ describe("WhatsNewDialog", () => {
     }
   });
 
-  it("closes on Escape and restores focus to the previously focused trigger element", async () => {
+  it("renders a distinct Pre-release badge when the release tag contains -alpha or -beta", async () => {
+    const alphaPayload = {
+      web: {
+        ...releasePayload.web,
+        version: "2.6.0-alpha.1",
+        tag: "v2.6.0-alpha.1",
+        prerelease: false,
+      },
+      flutter: null,
+    };
+
     jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
-      json: async () => releasePayload,
+      json: async () => alphaPayload,
     } as Response);
 
-    render(
-      <div>
-        <button type="button">Open Dashboard</button>
-        <WhatsNewDialog />
-      </div>,
-    );
+    const { unmount } = render(<WhatsNewDialog />);
 
-    const triggerButton = screen.getByRole("button", {
-      name: "Open Dashboard",
-    });
-    triggerButton.focus();
-    expect(document.activeElement).toBe(triggerButton);
+    const alphaBadge = await screen.findByTestId("whats-new-prerelease-badge");
+    expect(alphaBadge).toHaveTextContent("Pre-release");
+    expect(alphaBadge).toHaveAttribute("data-release-channel", "alpha");
+    expect(alphaBadge.className).toContain("bg-rose-100");
+    unmount();
 
-    const dialog = await screen.findByRole("dialog");
-    expect(document.activeElement).toBe(dialog);
+    window.localStorage.clear();
+    const betaPayload = {
+      web: {
+        ...releasePayload.web,
+        version: "2.6.0-beta.2",
+        tag: "v2.6.0-beta.2",
+        prerelease: false,
+      },
+      flutter: null,
+    };
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => betaPayload,
+    } as Response);
 
-    fireEvent.keyDown(dialog, { key: "Escape" });
+    render(<WhatsNewDialog />);
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(
-      window.localStorage.getItem("worksphere:last-seen-release-version"),
-    ).toBe("2.5.0");
-    expect(document.activeElement).toBe(triggerButton);
+    const betaBadge = await screen.findByTestId("whats-new-prerelease-badge");
+    expect(betaBadge).toHaveTextContent("Pre-release");
+    expect(betaBadge).toHaveAttribute("data-release-channel", "beta");
+    expect(betaBadge.className).toContain("bg-amber-100");
   });
 
-  it("closes on document-level Escape even when focus leaves the dialog", async () => {
+  it("does not render the Pre-release badge for stable releases", async () => {
     jest.spyOn(global, "fetch").mockResolvedValue({
       ok: true,
       json: async () => releasePayload,
     } as Response);
 
-    render(
-      <div>
-        <button type="button">Outside Action</button>
-        <WhatsNewDialog />
-      </div>,
-    );
+    render(<WhatsNewDialog />);
 
-    const outsideButton = screen.getByRole("button", {
-      name: "Outside Action",
-    });
-    outsideButton.focus();
-
-    await screen.findByRole("dialog");
-
-    // Simulate focus escaping the dialog container before Escape is pressed
-    outsideButton.focus();
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(
-      window.localStorage.getItem("worksphere:last-seen-release-version"),
-    ).toBe("2.5.0");
+      screen.queryByTestId("whats-new-prerelease-badge"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -80,6 +80,23 @@ function safeExternalUrl(value: unknown): string | null {
   }
 }
 
+function isAlphaOrBetaTag(value: string): boolean {
+  return /-(alpha|beta)(?:[.\-\d]|$)/i.test(value);
+}
+
+function getPrereleaseChannel(
+  tag: string,
+  version: string,
+): "alpha" | "beta" | "prerelease" {
+  if (/-alpha(?:[.\-\d]|$)/i.test(tag) || /-alpha(?:[.\-\d]|$)/i.test(version)) {
+    return "alpha";
+  }
+  if (/-beta(?:[.\-\d]|$)/i.test(tag) || /-beta(?:[.\-\d]|$)/i.test(version)) {
+    return "beta";
+  }
+  return "prerelease";
+}
+
 function parseReleaseInfo(payload: unknown): ReleaseInfo | null {
   if (typeof payload !== "object" || payload === null) {
     return null;
@@ -114,13 +131,17 @@ function parseReleaseInfo(payload: unknown): ReleaseInfo | null {
       })
     : [];
   const url = safeExternalUrl(fields.url);
+  const tag = typeof fields.tag === "string" ? fields.tag : fields.version;
 
   return {
     version: fields.version,
-    tag: typeof fields.tag === "string" ? fields.tag : fields.version,
+    tag,
     notesSummary:
       typeof fields.notesSummary === "string" ? fields.notesSummary : "",
-    prerelease: fields.prerelease === true,
+    prerelease:
+      fields.prerelease === true ||
+      isAlphaOrBetaTag(tag) ||
+      isAlphaOrBetaTag(fields.version),
     publishedAt:
       typeof fields.publishedAt === "string" ? fields.publishedAt : null,
     url: url ?? "",
@@ -310,6 +331,12 @@ export function WhatsNewDialog() {
       ? publishedDate.toLocaleDateString()
       : null;
 
+  const prereleaseChannel = getPrereleaseChannel(release.tag, release.version);
+  const prereleaseBadgeClass =
+    prereleaseChannel === "alpha"
+      ? "border-rose-300 bg-rose-100 text-rose-900 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"
+      : "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200";
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
       <section
@@ -346,7 +373,11 @@ export function WhatsNewDialog() {
 
         <div className="mt-4 space-y-3 text-sm text-zinc-700 dark:text-zinc-300">
           {release.prerelease && (
-            <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            <span
+              data-testid="whats-new-prerelease-badge"
+              data-release-channel={prereleaseChannel}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${prereleaseBadgeClass}`}
+            >
               Pre-release
             </span>
           )}

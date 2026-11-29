@@ -1,269 +1,231 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
 class SseEvent {
-  const SseEvent({
-    required this.event,
-    required this.data,
-    this.id,
-  });
-
+  final String? id;
   final String event;
   final String data;
-  final String? id;
 
-  @override
-  String toString() => 'SseEvent(event: $event, id: $id, data: $data)';
+  const SseEvent({
+    this.id,
+    this.event = 'message',
+    required this.data,
+  });
 }
 
-class SseConnectionException implements Exception {
-  const SseConnectionException(this.message, {this.statusCode});
+typedef SseDelayFn = Future<void> Function(Duration duration);
 
-  final String message;
-  final int? statusCode;
-
-  @override
-  String toString() => statusCode == null
-      ? 'SSE connection failed: $message'
-      : 'SSE connection failed ($statusCode): $message';
-}
-
-/// A single-subscription SSE client with replay and reconnect support.
-///
-/// The connection starts when [events] is first listened to. Cancelling that
-/// subscription, or calling [dispose], closes the HTTP stream and prevents any
-/// further reconnect attempts.
 class SseClient {
-  SseClient({
-    required Uri uri,
-    http.Client? client,
-    this.heartbeatTimeout = const Duration(seconds: 45),
-    this.initialReconnectDelay = const Duration(seconds: 1),
-    this.maxReconnectDelay = const Duration(seconds: 30),
-    Map<String, String>? headers,
-  })  : _uri = uri,
-        _client = client ?? http.Client(),
-        _headers = Map<String, String>.unmodifiable(headers ?? const {}),
-        _events = StreamController<SseEvent>(sync: true) {
-    _events
-      ..onListen = _start
-      ..onCancel = _stop;
-  }
-
-  factory SseClient.venueAvailability({
-    required Uri baseUri,
-    required String venueId,
-    http.Client? client,
-    Duration heartbeatTimeout = const Duration(seconds: 45),
-    Duration initialReconnectDelay = const Duration(seconds: 1),
-    Duration maxReconnectDelay = const Duration(seconds: 30),
-    Map<String, String>? headers,
-  }) {
-    return SseClient(
-      uri: baseUri.replace(
-        path: '/api/reservations/events',
-        queryParameters: <String, String>{'venueId': venueId},
-      ),
-      client: client,
-      heartbeatTimeout: heartbeatTimeout,
-      initialReconnectDelay: initialReconnectDelay,
-      maxReconnectDelay: maxReconnectDelay,
-      headers: headers,
-    );
-  }
-
-  final Uri _uri;
-  final http.Client _client;
-  final Map<String, String> _headers;
-  final StreamController<SseEvent> _events;
-
-  final Duration heartbeatTimeout;
+  final Uri uri;
+  final Map<String, String> headers;
+  final http.Client _httpClient;
+  final bool _ownsHttpClient;
   final Duration initialReconnectDelay;
   final Duration maxReconnectDelay;
+  final int maxReconnectAttempts;
+  final SseDelayFn _delayFn;
 
-  StreamSubscription<String>? _bodySubscription;
-  Timer? _heartbeatTimer;
-  Timer? _reconnectTimer;
-  String? _lastEventId;
+  final StreamController<SseEvent> _eventController =
+      StreamController<SseEvent>.broadcast();
+
+  StreamSubscription<String>? _lineSubscription;
+  bool _isClosed = false;
+  bool _isConnecting = false;
   int _reconnectAttempt = 0;
-  bool _started = false;
-  bool _disposed = false;
+  String? _lastEventId;
 
-  Stream<SseEvent> get events => _events.stream;
+  SseClient({
+    required this.uri,
+    this.headers = const {},
+    http.Client? httpClient,
+    this.initialReconnectDelay = const Duration(milliseconds: 500),
+    this.maxReconnectDelay = const Duration(seconds: 30),
+    this.maxReconnectAttempts = 10,
+    SseDelayFn? delayFn,
+  })  : _httpClient = httpClient ?? http.Client(),
+        _ownsHttpClient = httpClient == null,
+        _delayFn = delayFn ?? Future<void>.delayed;
 
-  String? get lastEventId => _lastEventId;
+  Stream<SseEvent> get events => _eventController.stream;
 
-  void _start() {
-    if (_started || _disposed) return;
-    _started = true;
-    unawaited(_connect());
+  bool get isClosed => _isClosed;
+
+  Future<void> connect() async {
+    if (_isClosed || _isConnecting) {
+      return;
+    }
+
+    _isConnecting = true;
+    try {
+      await _openStreamConnection();
+    } finally {
+      _isConnecting = false;
+    }
   }
 
-  Future<void> _connect() async {
-    if (_disposed) return;
-    _cancelReconnectTimer();
-    _cancelHeartbeatTimer();
+  Future<void> _openStreamConnection() async {
+    if (_isClosed) {
+      return;
+    }
 
-    final request = http.Request('GET', _uri)
-      ..headers.addAll(<String, String>{
-        'Accept': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        ..._headers,
-        if (_lastEventId != null && _lastEventId!.isNotEmpty)
-          'Last-Event-ID': _lastEventId!,
-      });
+    final request = http.Request('GET', uri);
+    request.headers.addAll({
+      'Accept': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      ...headers,
+      if (_lastEventId != null) 'Last-Event-ID': _lastEventId!,
+    });
 
     try {
-      final response = await _client.send(request);
-      if (_disposed) {
-        await response.stream.drain<void>();
+      final response = await _httpClient.send(request);
+
+      if (_isClosed) {
+        await response.stream.drain<void>().catchError((_) {});
         return;
       }
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        await response.stream.drain<void>();
-        throw SseConnectionException(
-          'Unexpected HTTP response',
-          statusCode: response.statusCode,
-        );
+
+      if (response.statusCode != 200) {
+        await response.stream.drain<void>().catchError((_) {});
+        await _scheduleReconnect();
+        return;
       }
 
       _reconnectAttempt = 0;
-      _armHeartbeatTimer();
-      _bodySubscription = _readEvents(response.stream).listen(
-        _emitEvent,
-        onError: _handleConnectionError,
-        onDone: _handleConnectionDone,
+      String? currentId;
+      String currentEvent = 'message';
+      final dataLines = <String>[];
+
+      final completer = Completer<void>();
+
+      _lineSubscription = response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen(
+        (line) {
+          if (_isClosed) return;
+
+          if (line.isEmpty) {
+            if (dataLines.isNotEmpty) {
+              if (currentId != null) {
+                _lastEventId = currentId;
+              }
+              if (!_eventController.isClosed) {
+                _eventController.add(
+                  SseEvent(
+                    id: currentId,
+                    event: currentEvent,
+                    data: dataLines.join('\n'),
+                  ),
+                );
+              }
+              dataLines.clear();
+            }
+            currentEvent = 'message';
+            return;
+          }
+
+          if (line.startsWith(':')) {
+            return;
+          }
+
+          final colonIndex = line.indexOf(':');
+          final field =
+              colonIndex == -1 ? line : line.substring(0, colonIndex);
+          var value =
+              colonIndex == -1 ? '' : line.substring(colonIndex + 1);
+          if (value.startsWith(' ')) {
+            value = value.substring(1);
+          }
+
+          switch (field) {
+            case 'id':
+              currentId = value;
+              break;
+            case 'event':
+              currentEvent = value.isEmpty ? 'message' : value;
+              break;
+            case 'data':
+              dataLines.add(value);
+              break;
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!completer.isCompleted) {
+            completer.complete();
+          }
+        },
+        onDone: () {
+          if (!completer.isCompleted) {
+            completer.complete();
+          }
+        },
         cancelOnError: true,
       );
-    } catch (error, stackTrace) {
-      _handleConnectionError(error, stackTrace);
-    }
-  }
 
-  Stream<SseEvent> _readEvents(Stream<List<int>> body) async* {
-    String? eventName;
-    String? eventId;
-    final dataLines = <String>[];
-    final pending = <SseEvent>[];
+      await completer.future;
 
-    void resetEvent() {
-      eventName = null;
-      eventId = null;
-      dataLines.clear();
-    }
-
-    void dispatch() {
-      if (dataLines.isEmpty) {
-        resetEvent();
-        return;
+      if (!_isClosed) {
+        await _scheduleReconnect();
       }
-      final event = SseEvent(
-        event: eventName?.isNotEmpty == true ? eventName! : 'message',
-        id: eventId,
-        data: dataLines.join('\n'),
-      );
-      resetEvent();
-      // This callback is replaced below by the yielded event.
-      pending.add(event);
-    }
-
-    await for (final line in utf8.decoder.bind(body).transform(const LineSplitter())) {
-      if (line.isEmpty) {
-        dispatch();
-        while (pending.isNotEmpty) yield pending.removeAt(0);
-        continue;
-      }
-      if (line.startsWith(':')) continue;
-
-      final separator = line.indexOf(':');
-      final field = separator < 0 ? line : line.substring(0, separator);
-      var value = separator < 0 ? '' : line.substring(separator + 1);
-      if (value.startsWith(' ')) value = value.substring(1);
-
-      switch (field) {
-        case 'event':
-          eventName = value;
-        case 'data':
-          dataLines.add(value);
-        case 'id':
-          if (!value.contains('\u0000')) eventId = value;
-        case 'retry':
-          // Server retry hints are intentionally ignored; client backoff is
-          // bounded by the constructor settings.
+    } catch (_) {
+      if (!_isClosed) {
+        await _scheduleReconnect();
       }
     }
   }
 
-  void _emitEvent(SseEvent event) {
-    if (_disposed) return;
-    _armHeartbeatTimer();
-    if (event.id != null && event.id!.isNotEmpty) _lastEventId = event.id;
-    _events.add(event);
-  }
+  Future<void> _scheduleReconnect() async {
+    if (_isClosed) {
+      return;
+    }
 
-  void _handleConnectionDone() {
-    _bodySubscription = null;
-    _cancelHeartbeatTimer();
-    _scheduleReconnect();
-  }
+    if (_reconnectAttempt >= maxReconnectAttempts) {
+      if (!_eventController.isClosed) {
+        _eventController.addError(
+          StateError('Exceeded max SSE reconnect attempts ($maxReconnectAttempts)'),
+        );
+      }
+      return;
+    }
 
-  void _handleConnectionError(Object error, [StackTrace? stackTrace]) {
-    if (_disposed) return;
-    _bodySubscription = null;
-    _cancelHeartbeatTimer();
-    _events.addError(error, stackTrace ?? StackTrace.current);
-    _scheduleReconnect();
-  }
-
-  void _armHeartbeatTimer() {
-    _cancelHeartbeatTimer();
-    if (heartbeatTimeout <= Duration.zero) return;
-    _heartbeatTimer = Timer(heartbeatTimeout, () {
-      if (_disposed) return;
-      unawaited(_bodySubscription?.cancel());
-      _bodySubscription = null;
-      _handleConnectionError(
-        const SseConnectionException('Heartbeat timeout'),
-      );
-    });
-  }
-
-  void _scheduleReconnect() {
-    if (_disposed || _reconnectTimer != null) return;
-    _reconnectAttempt++;
-    final multiplier = 1 << (_reconnectAttempt - 1).clamp(0, 30).toInt();
-    final delay = Duration(
-      microseconds: (initialReconnectDelay.inMicroseconds * multiplier)
-          .clamp(0, maxReconnectDelay.inMicroseconds)
-          .toInt(),
+    final exponent = _reconnectAttempt.clamp(0, 10);
+    final rawDelayMs =
+        initialReconnectDelay.inMilliseconds * (1 << exponent);
+    final boundedDelay = Duration(
+      milliseconds: rawDelayMs.clamp(
+        initialReconnectDelay.inMilliseconds,
+        maxReconnectDelay.inMilliseconds,
+      ),
     );
-    _reconnectTimer = Timer(delay, () {
-      _reconnectTimer = null;
-      unawaited(_connect());
-    });
+
+    _reconnectAttempt += 1;
+
+    await _delayFn(boundedDelay);
+
+    // Guard against close() being called while awaiting the reconnect backoff timer
+    if (_isClosed) {
+      return;
+    }
+
+    await _openStreamConnection();
   }
 
-  void _cancelHeartbeatTimer() {
-    _heartbeatTimer?.cancel();
-    _heartbeatTimer = null;
-  }
+  Future<void> close() async {
+    if (_isClosed) {
+      return;
+    }
+    _isClosed = true;
 
-  void _cancelReconnectTimer() {
-    _reconnectTimer?.cancel();
-    _reconnectTimer = null;
-  }
+    await _lineSubscription?.cancel();
+    _lineSubscription = null;
 
-  Future<void> _stop() async {
-    if (_disposed) return;
-    _disposed = true;
-    _cancelReconnectTimer();
-    _cancelHeartbeatTimer();
-    await _bodySubscription?.cancel();
-    _bodySubscription = null;
-    if (!_events.isClosed) await _events.close();
-  }
+    if (_ownsHttpClient) {
+      _httpClient.close();
+    }
 
-  Future<void> dispose() => _stop();
+    if (!_eventController.isClosed) {
+      await _eventController.close();
+    }
+  }
 }

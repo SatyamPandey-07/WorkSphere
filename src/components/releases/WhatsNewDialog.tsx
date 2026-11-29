@@ -161,6 +161,7 @@ export function WhatsNewDialog() {
   const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissRef = useRef<() => void>(() => {});
 
   useEffect(
     () => () => {
@@ -208,9 +209,27 @@ export function WhatsNewDialog() {
       return;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     dialogRef.current?.focus();
-    return () => previouslyFocused?.focus();
+
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      dismissRef.current();
+    };
+
+    document.addEventListener("keydown", handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleDocumentKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
   }, [isOpen]);
 
   if (!isOpen || !release) {
@@ -226,6 +245,8 @@ export function WhatsNewDialog() {
     persistLastSeenVersion(release.version);
     setIsOpen(false);
   }
+
+  dismissRef.current = dismiss;
 
   async function handleCopy(target: CopyTarget, value: string) {
     const copied = await copyTextToClipboard(value);

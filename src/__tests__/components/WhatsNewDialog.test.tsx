@@ -354,4 +354,65 @@ describe("WhatsNewDialog", () => {
       }
     }
   });
+
+  it("closes on Escape and restores focus to the previously focused trigger element", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => releasePayload,
+    } as Response);
+
+    render(
+      <div>
+        <button type="button">Open Dashboard</button>
+        <WhatsNewDialog />
+      </div>,
+    );
+
+    const triggerButton = screen.getByRole("button", {
+      name: "Open Dashboard",
+    });
+    triggerButton.focus();
+    expect(document.activeElement).toBe(triggerButton);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      window.localStorage.getItem("worksphere:last-seen-release-version"),
+    ).toBe("2.5.0");
+    expect(document.activeElement).toBe(triggerButton);
+  });
+
+  it("closes on document-level Escape even when focus leaves the dialog", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => releasePayload,
+    } as Response);
+
+    render(
+      <div>
+        <button type="button">Outside Action</button>
+        <WhatsNewDialog />
+      </div>,
+    );
+
+    const outsideButton = screen.getByRole("button", {
+      name: "Outside Action",
+    });
+    outsideButton.focus();
+
+    await screen.findByRole("dialog");
+
+    // Simulate focus escaping the dialog container before Escape is pressed
+    outsideButton.focus();
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      window.localStorage.getItem("worksphere:last-seen-release-version"),
+    ).toBe("2.5.0");
+  });
 });

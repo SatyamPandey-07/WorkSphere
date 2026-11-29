@@ -354,4 +354,65 @@ describe("WhatsNewDialog", () => {
       }
     }
   });
+
+  it("renders a distinct Pre-release badge when the release tag contains -alpha or -beta", async () => {
+    const alphaPayload = {
+      web: {
+        ...releasePayload.web,
+        version: "2.6.0-alpha.1",
+        tag: "v2.6.0-alpha.1",
+        prerelease: false,
+      },
+      flutter: null,
+    };
+
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => alphaPayload,
+    } as Response);
+
+    const { unmount } = render(<WhatsNewDialog />);
+
+    const alphaBadge = await screen.findByTestId("whats-new-prerelease-badge");
+    expect(alphaBadge).toHaveTextContent("Pre-release");
+    expect(alphaBadge).toHaveAttribute("data-release-channel", "alpha");
+    expect(alphaBadge.className).toContain("bg-rose-100");
+    unmount();
+
+    window.localStorage.clear();
+    const betaPayload = {
+      web: {
+        ...releasePayload.web,
+        version: "2.6.0-beta.2",
+        tag: "v2.6.0-beta.2",
+        prerelease: false,
+      },
+      flutter: null,
+    };
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => betaPayload,
+    } as Response);
+
+    render(<WhatsNewDialog />);
+
+    const betaBadge = await screen.findByTestId("whats-new-prerelease-badge");
+    expect(betaBadge).toHaveTextContent("Pre-release");
+    expect(betaBadge).toHaveAttribute("data-release-channel", "beta");
+    expect(betaBadge.className).toContain("bg-amber-100");
+  });
+
+  it("does not render the Pre-release badge for stable releases", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => releasePayload,
+    } as Response);
+
+    render(<WhatsNewDialog />);
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("whats-new-prerelease-badge"),
+    ).not.toBeInTheDocument();
+  });
 });

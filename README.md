@@ -1125,6 +1125,10 @@ A massive thank you to all **150 brilliant contributors and bots** building Work
 - **Deterministic Offline Conflict Surfacing & Idempotent DTN Replay**: Explicit conflict surfacing, backoff observability, and idempotent DTN replay guarantees (`#10975`).
 - **Single-Instance Yjs Resolution & Hardened Telemetry Ingestion**: Deduplicated Yjs bundle resolution (`#10972`) and hardened telemetry batch validation/auth (`#10973`).
 - **CodeRabbit Automated PR Review & WOCS Governance**: `.coderabbit.yaml` pre-merge review enforcement, `level 1` documentation label capping, and `main` branch protection.
+- **Session-Derived Work-Hop Ownership & QR Replay Guard**: Server-side authenticated session ownership enforcement for Work-Hop bundles (`src/lib/auth/sessionOwnership.ts`) and signed QR passcard clock-skew/replay-nonce validation (`#11052`).
+- **Flutter Coalesced Token Refresh & Biometric Clerk Auth**: In-flight 401 token refresh coalescing (`apps/flutter/lib/core/api/api_client.dart`) paired with secure Clerk JWT + biometric session management (`apps/flutter/lib/core/auth/session_manager.dart`).
+- **Flutter Live SSE Seat Availability & Amenity Filters**: Replayable Dart SSE seat-hold listener (`apps/flutter/lib/core/api/sse_client.dart`) and MapLibre-synchronized venue amenity filter chips (`#11034`).
+- **Release Version Health Telemetry & Copy-Checksum UI**: Active `appVersion` reporting in `/api/health` and footer (`src/lib/appVersion.ts`), plus one-click SHA-256 verification copy controls in the What's New modal (`#11033`).
 
 - **Client-Side Core Web Vitals Reporter**: Real-time performance telemetry tracking CLS, INP, LCP, FCP, and TTFB directly reporting to `/api/telemetry/vitals` with configurable sampling rates and privacy consent guards (`src/lib/telemetry/webVitalsReporter.ts`, `src/components/analytics/WebVitalsReporter.tsx`).
 - **WebRTC TURN Relay Dynamic Bandwidth Throttling**: Automatic throughput regulation and dynamic relay bandwidth throttling across peer-to-peer data channels to mitigate packet loss on constrained mobile uplinks (`src/lib/realtime/webrtc/meshConnection.ts`).

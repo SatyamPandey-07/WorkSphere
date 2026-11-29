@@ -29,8 +29,9 @@ export interface AuthenticatedSessionIdentity {
  */
 export async function requireAuthenticatedSessionUser(): Promise<AuthenticatedSessionIdentity> {
     const session = await auth();
-    const userId = session?.userId?.trim();
-    const sessionId = session?.sessionId?.trim() ?? '';
+    const userId = typeof session?.userId === 'string' ? session.userId.trim() : '';
+    const sessionId =
+        typeof session?.sessionId === 'string' ? session.sessionId.trim() : '';
 
     if (!userId) {
         throw new UnauthenticatedSessionError();
@@ -44,13 +45,23 @@ export async function requireAuthenticatedSessionUser(): Promise<AuthenticatedSe
 
 /**
  * Verifies that an existing Work-Hop bundle record belongs to the authenticated session user.
- * Throws `ForbiddenOwnershipError` (HTTP 403) if `recordOwnerId !== sessionUserId`.
+ * Trims leading/trailing whitespace and rejects empty/whitespace-only user IDs.
+ * Throws `ForbiddenOwnershipError` (HTTP 403) if ownership cannot be established.
  */
 export function assertBundleOwnership(
     recordOwnerId: string | null | undefined,
     sessionUserId: string
 ): void {
-    if (!recordOwnerId || recordOwnerId !== sessionUserId) {
+    const normalizedRecordOwnerId =
+        typeof recordOwnerId === 'string' ? recordOwnerId.trim() : '';
+    const normalizedSessionUserId =
+        typeof sessionUserId === 'string' ? sessionUserId.trim() : '';
+
+    if (
+        !normalizedRecordOwnerId ||
+        !normalizedSessionUserId ||
+        normalizedRecordOwnerId !== normalizedSessionUserId
+    ) {
         throw new ForbiddenOwnershipError();
     }
 }

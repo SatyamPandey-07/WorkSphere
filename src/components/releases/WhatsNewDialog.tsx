@@ -180,8 +180,10 @@ export function WhatsNewDialog() {
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [copiedTarget, setCopiedTarget] = useState<CopyTarget | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissRef = useRef<() => void>(() => {});
 
   useEffect(
     () => () => {
@@ -229,9 +231,27 @@ export function WhatsNewDialog() {
       return;
     }
 
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     dialogRef.current?.focus();
-    return () => previouslyFocused?.focus();
+
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+        return;
+      }
+      event.preventDefault();
+      dismissRef.current();
+    };
+
+    document.addEventListener("keydown", handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleDocumentKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
+    };
   }, [isOpen]);
 
   if (!isOpen || !release) {
@@ -248,11 +268,16 @@ export function WhatsNewDialog() {
     setIsOpen(false);
   }
 
+  dismissRef.current = dismiss;
+
   async function handleCopy(target: CopyTarget, value: string) {
     const copied = await copyTextToClipboard(value);
     if (!copied) {
+      setCopiedTarget(null);
+      setCopyError("Unable to copy automatically. Please copy the text manually.");
       return;
     }
+    setCopyError(null);
     if (copyTimerRef.current !== null) {
       clearTimeout(copyTimerRef.current);
     }
@@ -392,12 +417,16 @@ export function WhatsNewDialog() {
                 ? "Copied command"
                 : "Copy SHA-256 command"}
             </button>
-            <span role="status" aria-live="polite" className="sr-only">
-              {copiedTarget === "tag"
+            <span
+              role="status"
+              aria-live="polite"
+              className={copyError ? "text-xs text-amber-700 dark:text-amber-300" : "sr-only"}
+            >
+              {copyError ?? (copiedTarget === "tag"
                 ? `Copied release tag ${release.tag}`
                 : copiedTarget === "checksum"
                   ? "Copied SHA-256 verification command"
-                  : ""}
+                  : "")}
             </span>
           </div>
           <div className="flex flex-wrap gap-3 pt-1">

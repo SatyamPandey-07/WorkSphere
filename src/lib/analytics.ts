@@ -16,7 +16,10 @@ type EventName =
   | "filter_applied"
   | "conversation_started"
   | "error_occurred"
-  | "web_vital_reported";
+  | "web_vital_reported"
+  | "offline_dtn_conflict_resolved"
+  | "offline_dtn_conflict_rejected"
+  | "offline_dtn_conflict_retried";
 
 export interface AnalyticsEvent {
   name: EventName;

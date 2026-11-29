@@ -75,7 +75,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     widget.onAmenityFiltersChanged?.call(const []);
   }
 
-  Future<void> _loadVenues() async {
+  Future<void> _loadVenues({bool showRefreshError = false}) async {
     if (!mounted) return;
     setState(() {
       _isLoading = _venues.isEmpty;
@@ -98,6 +98,13 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
         _isLoading = false;
         _errorMessage = err.toString();
       });
+      if (showRefreshError) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to refresh venues. Please try again.'),
+          ),
+        );
+      }
     }
   }
 
@@ -197,7 +204,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: _loadVenues,
+      onRefresh: () => _loadVenues(showRefreshError: true),
       child: filteredVenues.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),

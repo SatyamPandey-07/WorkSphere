@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
+import 'package:worksphere_app/core/auth/session_manager.dart';
 import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 import 'package:worksphere_app/features/bookings/data/booking_draft_store.dart';
 import 'package:worksphere_app/features/bookings/data/booking_reservation_api.dart';
@@ -22,6 +24,8 @@ class BookingSyncRuntime {
   static Future<BookingSyncRuntime> open({
     required Uri baseUri,
     Connectivity? connectivity,
+    BiometricUnlockGuard? unlockGuard,
+    SecureSessionManager? sessionManager,
   }) async {
     final store = await SqliteBookingDraftStore.open();
     final httpClient = http.Client();
@@ -31,6 +35,8 @@ class BookingSyncRuntime {
       api: HttpBookingReservationApi(
         baseUri: baseUri,
         client: httpClient,
+        unlockGuard: unlockGuard,
+        sessionManager: sessionManager,
       ),
       connectivityChanges:
           bookingConnectivityChanges(connectivityClient),

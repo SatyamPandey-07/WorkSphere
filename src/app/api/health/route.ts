@@ -4,6 +4,7 @@ import {
   getRedisPingLatency,
   pingRedis,
 } from "@/lib/redis";
+import { getAppVersion } from "@/lib/appVersion";
 
 export async function GET(request?: Request) {
   const startTime = performance.now();
@@ -53,7 +54,7 @@ export async function GET(request?: Request) {
       redisMs,
       totalMs: Math.round(performance.now() - startTime),
     },
-    version: process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0",
+    version: getAppVersion(),
   };
 
   if (includeDiagnostics) {

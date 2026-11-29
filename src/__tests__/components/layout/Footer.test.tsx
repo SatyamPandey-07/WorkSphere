@@ -34,6 +34,11 @@ describe("Footer Component", () => {
     expect(footer).toHaveAttribute("aria-label", "Footer Navigation");
   });
 
+  it("renders the active app version badge", () => {
+    render(<Footer />);
+    expect(screen.getByText("v0.1.0")).toBeInTheDocument();
+  });
+
   it("renders the High Contrast switch in footer", () => {
     render(<Footer />);
     const switchControl = screen.getByRole("switch", {

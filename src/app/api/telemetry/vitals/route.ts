@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { trackEvent } from "@/lib/analytics";
+import { recordWebVitalDroppedNonFinite } from "@/lib/telemetry/webVitalsDiagnostics";
 import {
   checkTokenBucketRateLimit,
   getClientIp,
@@ -134,6 +135,7 @@ export async function POST(request: NextRequest) {
       !Number.isFinite(value) ||
       value < 0
     ) {
+      recordWebVitalDroppedNonFinite();
       return NextResponse.json(
         {
           error:

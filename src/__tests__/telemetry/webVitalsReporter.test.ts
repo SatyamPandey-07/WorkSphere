@@ -639,4 +639,26 @@ describe("POST /api/telemetry/vitals", () => {
       );
     });
   });
+
+  describe("Web Vitals timestamp validation (#10638)", () => {
+    it("rejects negative, zero, and non-numeric timestamps with HTTP 400", async () => {
+      for (const badTimestamp of [-1000, 0, "1800000000000", null]) {
+        const res = await POST(
+          makeRequest(
+            JSON.stringify({
+              ...validPayload,
+              timestamp: badTimestamp,
+            }),
+          ),
+        );
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.error).toBe(
+          "Invalid timestamp: timestamp must be a positive finite number",
+        );
+      }
+
+      expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -43,9 +43,7 @@ describe("NomadPassportCoin & NomadPassportCoinSkeleton Component", () => {
     countryCode: "US",
   };
 
-
   describe("NomadPassportCoin resource disposal", () => {
-
     it("releases GPU resources when the Canvas cleanup component unmounts", () => {
       const geometry = { dispose: jest.fn() };
       const texture = { isTexture: true, dispose: jest.fn() };
@@ -59,7 +57,10 @@ describe("NomadPassportCoin & NomadPassportCoinSkeleton Component", () => {
         renderLists: { dispose: jest.fn() },
         dispose: jest.fn(),
       };
-      (useThree as unknown as jest.Mock).mockReturnValue({ scene, gl: renderer });
+      (useThree as unknown as jest.Mock).mockReturnValue({
+        scene,
+        gl: renderer,
+      });
 
       const view = render(<PassportCoinResourceCleanup />);
       view.unmount();
@@ -279,6 +280,60 @@ describe("NomadPassportCoin & NomadPassportCoinSkeleton Component", () => {
       // Unflip on mouse leave
       fireEvent.mouseLeave(button);
       expect(rotor.className).not.toMatch(/rotateY180/);
+    });
+  });
+
+  describe("NomadPassportCoin Keyboard Accessibility & Focus Ring (#10235)", () => {
+    it("applies high-contrast focus-visible ring styling to the flip trigger button", () => {
+      render(
+        <NomadPassportCoin
+          stamp={mockStamp}
+          isLoading={false}
+          isLoaded={true}
+        />,
+      );
+
+      const button = screen.getByRole("button");
+      expect(button).toHaveClass(
+        "focus-visible:outline-none",
+        "focus-visible:ring-4",
+        "focus-visible:ring-cyan-300",
+        "focus-visible:ring-offset-4",
+      );
+    });
+
+    it("toggles aria-pressed and face announcement on keyboard focus, Enter, Space, and blur", () => {
+      render(
+        <NomadPassportCoin
+          stamp={mockStamp}
+          isLoading={false}
+          isLoaded={true}
+        />,
+      );
+
+      const button = screen.getByRole("button");
+      expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Venue logo face")).toBeInTheDocument();
+
+      // Focus flips the coin
+      fireEvent.focus(button);
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Attestation hash face")).toBeInTheDocument();
+
+      // Enter key toggles state
+      fireEvent.keyDown(button, { key: "Enter" });
+      expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Venue logo face")).toBeInTheDocument();
+
+      // Space key toggles state back
+      fireEvent.keyDown(button, { key: " " });
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Attestation hash face")).toBeInTheDocument();
+
+      // Blur resets flipped state
+      fireEvent.blur(button);
+      expect(button).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByText("Venue logo face")).toBeInTheDocument();
     });
   });
 });

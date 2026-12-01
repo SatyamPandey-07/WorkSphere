@@ -16,6 +16,19 @@ import {
   type ReserveSeatOptions,
   type SeatReservationState,
 } from "./solanaPayEscrow";
+import {
+  DEFAULT_FALLBACK_PRIORITY_FEE_MICRO_LAMPORTS,
+  DEFAULT_MAX_PRIORITY_FEE_MICRO_LAMPORTS,
+  getPriorityFeeEstimator,
+  type PriorityFeeEstimate,
+} from "./priorityFeeEstimator";
+import {
+  EscrowTransitionError,
+  isAutoRefundEligible,
+  transitionEscrowRecord,
+  type EscrowLifecycleState,
+  type EscrowRecord,
+} from "@/lib/solana/escrowStateMachine";
 
 export const MAX_RPC_CLOCK_SKEW_SECONDS = 300;
 export const DEFAULT_ESCROW_COMPUTE_UNIT_LIMIT = 250_000;
@@ -39,18 +52,6 @@ export async function fetchLatestBlockhashWithBackoff(
   }
   throw lastErr;
 }
-import {
-  DEFAULT_MAX_PRIORITY_FEE_MICRO_LAMPORTS,
-  getPriorityFeeEstimator,
-  type PriorityFeeEstimate,
-} from "./priorityFeeEstimator";
-import {
-  EscrowTransitionError,
-  isAutoRefundEligible,
-  transitionEscrowRecord,
-  type EscrowLifecycleState,
-  type EscrowRecord,
-} from "@/lib/solana/escrowStateMachine";
 
 export const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
@@ -257,6 +258,7 @@ export function assertSufficientEscrowBalance(params: {
     );
   }
 }
+
 export function createTransferInstruction(
   source: PublicKey,
   destination: PublicKey,
@@ -304,6 +306,7 @@ export interface PriorityFeeCapDiagnostics {
 export function resolveCappedPriorityFee(options: {
   explicitMicroLamports?: number | null;
   estimatedMicroLamports?: number | null;
+  fallbackMicroLamports?: number;
   maxPriorityFeeMicroLamports?: number;
 }): PriorityFeeCapDiagnostics {
   const ceiling =
@@ -313,25 +316,28 @@ export function resolveCappedPriorityFee(options: {
       ? Math.floor(options.maxPriorityFeeMicroLamports)
       : DEFAULT_MAX_PRIORITY_FEE_MICRO_LAMPORTS;
 
-  const rawFee =
+  const baselineFallback =
+    typeof options.fallbackMicroLamports === "number" &&
+    Number.isFinite(options.fallbackMicroLamports) &&
+    options.fallbackMicroLamports > 0
+      ? Math.min(Math.floor(options.fallbackMicroLamports), ceiling)
+      : Math.min(DEFAULT_FALLBACK_PRIORITY_FEE_MICRO_LAMPORTS, ceiling);
+
+  const hasValidExplicit =
     typeof options.explicitMicroLamports === "number" &&
     Number.isFinite(options.explicitMicroLamports) &&
-    options.explicitMicroLamports >= 0
-      ? Math.floor(options.explicitMicroLamports)
-      : typeof options.estimatedMicroLamports === "number" &&
-          Number.isFinite(options.estimatedMicroLamports) &&
-          options.estimatedMicroLamports >= 0
-        ? Math.floor(options.estimatedMicroLamports)
-        : null;
+    options.explicitMicroLamports >= 0;
 
-  if (rawFee === null) {
-    return {
-      estimatedMicroLamports: null,
-      maxPriorityFeeMicroLamports: ceiling,
-      appliedMicroLamports: 0,
-      wasCapped: false,
-    };
-  }
+  const hasValidEstimated =
+    typeof options.estimatedMicroLamports === "number" &&
+    Number.isFinite(options.estimatedMicroLamports) &&
+    options.estimatedMicroLamports > 0;
+
+  const rawFee = hasValidExplicit
+    ? Math.floor(options.explicitMicroLamports!)
+    : hasValidEstimated
+      ? Math.floor(options.estimatedMicroLamports!)
+      : baselineFallback;
 
   const appliedMicroLamports = Math.min(rawFee, ceiling);
   return {
@@ -370,6 +376,7 @@ async function resolveAndApplyEscrowPriorityFee(options: {
   transaction: Transaction;
   estimateFee?: () => Promise<PriorityFeeEstimate>;
   priorityFeeMicroLamports?: number | null;
+  fallbackMicroLamports?: number;
   maxPriorityFeeMicroLamports?: number;
 }): Promise<PriorityFeeCapDiagnostics> {
   let estimatedMicroLamports: number | null = null;
@@ -380,7 +387,12 @@ async function resolveAndApplyEscrowPriorityFee(options: {
     if (options.estimateFee) {
       try {
         const estimate = await options.estimateFee();
-        estimatedMicroLamports = estimate.microLamports;
+        estimatedMicroLamports =
+          typeof estimate?.microLamports === "number" &&
+          Number.isFinite(estimate.microLamports) &&
+          estimate.microLamports > 0
+            ? estimate.microLamports
+            : null;
       } catch {
         estimatedMicroLamports = null;
       }
@@ -390,6 +402,7 @@ async function resolveAndApplyEscrowPriorityFee(options: {
   const diagnostics = resolveCappedPriorityFee({
     explicitMicroLamports: options.priorityFeeMicroLamports,
     estimatedMicroLamports,
+    fallbackMicroLamports: options.fallbackMicroLamports,
     maxPriorityFeeMicroLamports: options.maxPriorityFeeMicroLamports,
   });
 
@@ -1061,7 +1074,10 @@ export interface ReconcileOptions {
 }
 
 export type EscrowConsensusState =
-  "PENDING_CONSENSUS" | "FINALIZED" | "ROLLED_BACK" | "QUORUM_FAILED";
+  | "PENDING_CONSENSUS"
+  | "FINALIZED"
+  | "ROLLED_BACK"
+  | "QUORUM_FAILED";
 
 export interface QuorumNodeTelemetry {
   endpoint: string;
@@ -2053,7 +2069,10 @@ export function isEscrowExpired(
   const expiryTimeMs =
     new Date(bookingDate).getTime() + gracePeriodHours * 60 * 60 * 1000;
 
-  if (typeof clusterBlockTimeSec === "number" && Number.isFinite(clusterBlockTimeSec)) {
+  if (
+    typeof clusterBlockTimeSec === "number" &&
+    Number.isFinite(clusterBlockTimeSec)
+  ) {
     // Cluster block-time is in seconds; convert expiryTime to seconds
     const expiryTimeSec = Math.floor(expiryTimeMs / 1000);
     // Tolerate up to skewToleranceSeconds of RPC node clock skew
@@ -2216,7 +2235,9 @@ export function resolveEscrowAuthorityKeypair(
 }
 
 export type EscrowRefundSubmissionPhase =
-  "preflight" | "broadcast" | "confirmation";
+  | "preflight"
+  | "broadcast"
+  | "confirmation";
 
 export interface EscrowRefundSubmissionErrorOptions {
   /** Signature, once the transaction has been signed. */
@@ -2496,7 +2517,10 @@ export async function submitEscrowRefundTransaction(
 }
 
 export type EscrowRefundVerificationStatus =
-  "confirmed" | "failed" | "pending" | "unknown";
+  | "confirmed"
+  | "failed"
+  | "pending"
+  | "unknown";
 
 export interface EscrowRefundVerification {
   status: EscrowRefundVerificationStatus;
@@ -3271,6 +3295,39 @@ export class EscrowClient {
       }),
     );
     return response.value?.[0] ?? null;
+  }
+
+  /**
+   * Estimates transaction priority fee (micro-lamports) via `getRecentPrioritizationFees`,
+   * falling back deterministically to `DEFAULT_FALLBACK_PRIORITY_FEE_MICRO_LAMPORTS`
+   * whenever RPC returns an empty sample array or non-positive/NaN values.
+   */
+  public async estimatePriorityFee(
+    accounts?: Array<PublicKey | string>,
+    fallbackMicroLamports: number = DEFAULT_FALLBACK_PRIORITY_FEE_MICRO_LAMPORTS,
+  ): Promise<PriorityFeeEstimate> {
+    const safeFallback =
+      typeof fallbackMicroLamports === "number" &&
+      Number.isFinite(fallbackMicroLamports) &&
+      fallbackMicroLamports > 0
+        ? Math.floor(fallbackMicroLamports)
+        : DEFAULT_FALLBACK_PRIORITY_FEE_MICRO_LAMPORTS;
+
+    try {
+      return await this.pool.execute((connection) =>
+        getPriorityFeeEstimator().estimatePriorityFee(connection, accounts, {
+          fallbackMicroLamports: safeFallback,
+        }),
+      );
+    } catch {
+      return {
+        microLamports: safeFallback,
+        percentile: 75,
+        sampleCount: 0,
+        source: "fallback",
+        timestamp: Date.now(),
+      };
+    }
   }
 
   /**

@@ -59,6 +59,17 @@
 
 ---
 
+### ⚡ Quick Start (60 Seconds)
+
+```bash
+git clone https://github.com/SatyamPandey-07/WorkSphere.git && cd WorkSphere && npm install --legacy-peer-deps
+cp .env.example .env.local && npm run dev
+```
+
+Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranked workspaces, real-time noise/WiFi telemetry, and instant seat booking! _(See [Quickstart & Environment Setup](#-quickstart) below for PostgreSQL/Redis & optional keys.)_
+
+---
+
 ### 👑 Project Leadership & Authorship
 
 | Role                                  | Leader            | GitHub                                                 | Badges                                                                                                                                    |

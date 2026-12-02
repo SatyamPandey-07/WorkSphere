@@ -30,6 +30,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [API Reference](./API_REFERENCE.md) — high-level endpoint reference organized by feature.
 - [Smart Desk Sensor Telemetry Payload Specification & Protobuf Definitions](./iot/TELEMETRY_PAYLOAD_SPEC.md) — JSON telemetry payload schemas, Protocol Buffers definitions, HMAC-SHA256 webhook authentication, timestamp replay protection, and electrical power anomaly thresholds.
 - [Seat Hold Lease Extension API](./api/SEAT_HOLD_LEASE_EXTENSION.md) — seat-lock lease extension, fencing-token validation, and API response behavior.
+- [Rate Limiting Architecture and Route Guide](./api/rate-limiting.md) — middleware flow, route-group limits, Redis fallback behavior, 429 schema, and examples for new routes.
 - [Venue Reviews Redaction and Privacy Guarantees](./api/VENUE_REVIEWS_PRIVACY.md) — anonymous vs authenticated review responses, recursive `userId` redaction, and privacy checklist.
 - [Telemetry Gateway Fail-Closed Authentication](./api/TELEMETRY_GATEWAY_AUTH.md) — token sources, accepted headers, 503 vs 401 decision table, and request ordering for `POST /api/telemetry/batch`.
 - [Anonymous ZKP Check-In OpenAPI 3.1 Specification](./api/zkp-checkin.openapi.yaml) — anonymous check-in proof and response contract.

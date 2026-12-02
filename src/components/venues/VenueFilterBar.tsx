@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+
 import {
   ArrowUpDown,
   Monitor,
@@ -14,9 +15,9 @@ import {
   LayoutGrid,
   Building2,
   BookOpen,
-  MoveVertical,
   Armchair,
 } from "lucide-react";
+
 import { buildVenueSearchParams } from "@/lib/venues/searchQuery";
 import {
   ALLOWED_RADIUS_OPTIONS,
@@ -86,18 +87,6 @@ export const DEFAULT_VENUE_AMENITY_FILTERS: VenueFilterOption[] = [
     id: "external_monitors",
     label: "External Monitor (4K/USB-C)",
     paramKey: "external_monitors",
-    icon: Monitor,
-  },
-  {
-    id: "standingDesk",
-    label: "Standing Desk",
-    paramKey: "standingDesk",
-    icon: MoveVertical,
-  },
-  {
-    id: "externalMonitor",
-    label: "External Monitor",
-    paramKey: "externalMonitor",
     icon: Monitor,
   },
   {

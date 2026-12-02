@@ -89,7 +89,7 @@ Never limited by this middleware: `OPTIONS` requests, `/api/webhook`, `/api/webh
 
 - **Sliding window log (Redis).** `rateLimit()` runs an atomic Lua script on `worksphere:ratelimit:<identifier>`: remove entries older than the window (`ZREMRANGEBYSCORE`), count (`ZCARD`), add one entry if under the limit (`ZADD`), and set a TTL (`PEXPIRE`). Because it runs as one script, concurrent requests cannot all pass on a stale count.
 - **Sliding window (Upstash `Ratelimit`).** `checkTieredRateLimit` uses `Ratelimit.slidingWindow(limit, window)` with prefix `worksphere:ratelimit:<namespace>:<tier>`.
-- **Token bucket.** Route tiers refill continuously at `limit / window` tokens per second, so short bursts up to the limit are allowed and a full bucket takes one window to refill.
+- **Token bucket.** Route tiers use a token bucket (`checkTokenBucketRateLimit`), keyed per tier and caller. The in-process fallback bucket refills continuously at `limit / windowSeconds` tokens per second.
 
 ## 5. Redis outage and in-memory fallback
 

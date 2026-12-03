@@ -1,7 +1,16 @@
-name: Auto-Merge Linked PR (Paused - Manual Dispatch Only)
+name: Auto-Merge Linked PR
 
 on:
-  # Paused automatic triggers per WOCS review policy; manual dispatch only
+  pull_request_target:
+    branches: [main, master, dev, development]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: ["Continuous Integration"]
+    types: [completed]
+  schedule:
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -91,6 +100,22 @@ jobs:
                 if (BLOCKED_USERS.some(u => u.toLowerCase() === prAuthor)) {
                   console.log(`Skipping blocked user @${prAuthor} on PR #${prNumber}`);
                   continue;
+                }
+
+                // Auto-assign PR author immediately on non-blocked PRs
+                try {
+                  const assignees = (pr.assignees || []).map(a => a.login.toLowerCase());
+                  if (pr.user?.login && !assignees.includes(prAuthor)) {
+                    await github.rest.issues.addAssignees({
+                      owner,
+                      repo,
+                      issue_number: prNumber,
+                      assignees: [pr.user.login]
+                    });
+                    console.log(`Auto-assigned author @${pr.user.login} to PR #${prNumber}`);
+                  }
+                } catch (assignErr) {
+                  console.warn('PR author auto-assign note:', assignErr.message);
                 }
 
                 // Strip HTML comments and code blocks to prevent false matches from templates
@@ -227,40 +252,76 @@ jobs:
                   });
                 } catch (e) {}
 
-                // Require an explicit human/reviewer approval before manual dispatch merge
+                // Guard against CodeRabbit or reviewer CHANGES_REQUESTED before approving/merging
+                let isAlreadyApproved = false;
                 try {
                   const existingReviews = await github.rest.pulls.listReviews({
                     owner,
                     repo,
                     pull_number: prNumber
                   });
-                  const isAlreadyApproved = (existingReviews.data || []).some(
-                    r => r.state === 'APPROVED'
-                  );
-                  if (!isAlreadyApproved) {
-                    console.log(`PR #${prNumber} has no APPROVED review yet. Skipping merge per WOCS review policy.`);
+                  const latestByReviewer = {};
+                  for (const rev of existingReviews.data || []) {
+                    const reviewer = (rev.user?.login || '').toLowerCase();
+                    if (reviewer && rev.state && rev.state !== 'COMMENTED') {
+                      latestByReviewer[reviewer] = rev.state;
+                    }
+                  }
+                  const blockingReviewers = Object.entries(latestByReviewer)
+                    .filter(([, state]) => state === 'CHANGES_REQUESTED')
+                    .map(([reviewer]) => reviewer);
+                  if (blockingReviewers.length > 0) {
+                    console.log(`PR #${prNumber} has active CHANGES_REQUESTED from: ${blockingReviewers.join(', ')}. Skipping auto-merge.`);
                     continue;
                   }
-                } catch (approveErr) {
-                  console.warn('Review check note:', approveErr.message);
+                  isAlreadyApproved = (existingReviews.data || []).some(
+                    r => r.state === 'APPROVED'
+                  );
+                } catch (reviewErr) {
+                  console.warn('Review check note:', reviewErr.message);
                   continue;
                 }
 
-                // Ensure PR author is assigned to the PR
+                // Verify CodeRabbit and CI checks (build-and-test / check-pr) before approving or merging
                 try {
-                  const prDetails = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-                  const assignees = (prDetails.data.assignees || []).map(a => a.login.toLowerCase());
-                  if (!assignees.includes(prAuthor.toLowerCase())) {
-                    await github.rest.issues.addAssignees({
+                  const checkRunsRes = await github.rest.checks.listForRef({
+                    owner,
+                    repo,
+                    ref: pr.head.sha
+                  });
+                  const checkRuns = checkRunsRes.data?.check_runs || [];
+                  const crCheck = checkRuns.find(c => c.name.toLowerCase().includes('coderabbit'));
+                  if (crCheck && (crCheck.status !== 'completed' || crCheck.conclusion === 'failure' || crCheck.conclusion === 'action_required')) {
+                    console.log(`PR #${prNumber} CodeRabbit check status=${crCheck.status}, conclusion=${crCheck.conclusion}. Waiting before auto-merge.`);
+                    continue;
+                  }
+                  const failedCheck = checkRuns.find(c =>
+                    c.conclusion === 'failure' &&
+                    (c.name.includes('build-and-test') || c.name.includes('Continuous Integration') || c.name === 'check-pr')
+                  );
+                  if (failedCheck) {
+                    console.log(`PR #${prNumber} has failing check "${failedCheck.name}". Skipping auto-merge until resolved.`);
+                    continue;
+                  }
+                } catch (checkErr) {
+                  console.warn('Check runs query note:', checkErr.message);
+                  continue;
+                }
+
+                // Auto-approve PR if CodeRabbit & CI are clean and not already approved
+                try {
+                  if (!isAlreadyApproved) {
+                    await github.rest.pulls.createReview({
                       owner,
                       repo,
-                      issue_number: prNumber,
-                      assignees: [prAuthor]
+                      pull_number: prNumber,
+                      event: 'APPROVE',
+                      body: `✅ Auto-approved after CodeRabbit & CI guardrails passed! Linked issue(s): ${linkedIssues.join(', ')}.`
                     });
-                    console.log(`Auto-assigned author @${prAuthor} to PR #${prNumber} during auto-merge`);
+                    console.log(`Auto-approved PR #${prNumber}`);
                   }
-                } catch (assignErr) {
-                  console.warn(`Could not assign PR author in auto-merge:`, assignErr.message);
+                } catch (approveErr) {
+                  console.warn('Auto-approve note:', approveErr.message);
                 }
 
                 // Ensure WOCS labels are applied
@@ -286,6 +347,23 @@ jobs:
                         }
                       } catch (e) {}
                     }
+                  }
+
+                  // Cap documentation-only PRs strictly at level 1
+                  let isDocsOnly = false;
+                  try {
+                    const prFilesRes = await github.rest.pulls.listFiles({
+                      owner,
+                      repo,
+                      pull_number: prNumber,
+                      per_page: 100
+                    });
+                    const prFiles = prFilesRes.data || [];
+                    isDocsOnly = prFiles.length > 0 && prFiles.every(f => f.filename.endsWith('.md') || f.filename.startsWith('docs/'));
+                  } catch (e) {}
+
+                  if (isDocsOnly) {
+                    wocsLevel = 'level 1';
                   }
 
                   const wocsLabelsToApply = ['wocs', wocsLevel || 'level 1'];

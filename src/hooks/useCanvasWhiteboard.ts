@@ -20,6 +20,7 @@ import {
   type ShapeData,
   type RemoteCursor,
   type WhiteboardParticipant,
+  type PeerTypingIndicator,
   type CanvasWhiteboardState,
   type ColorSwatch,
   type StrokeHistoryAction,
@@ -28,6 +29,7 @@ import {
   IDLE_TIMEOUT_MS,
   HEARTBEAT_INTERVAL_MS,
   THROTTLE_INTERVAL_MS,
+  PEER_TYPING_DEBOUNCE_MS,
   WHITEBOARD_COLOR_SWATCHES,
   PRESET_COLORS,
   WHITEBOARD_COLORS,
@@ -47,6 +49,7 @@ export {
   type ShapeData,
   type RemoteCursor,
   type WhiteboardParticipant,
+  type PeerTypingIndicator,
   type CanvasWhiteboardState,
   type ColorSwatch,
   type StrokeHistoryAction,
@@ -55,6 +58,7 @@ export {
   IDLE_TIMEOUT_MS,
   HEARTBEAT_INTERVAL_MS,
   THROTTLE_INTERVAL_MS,
+  PEER_TYPING_DEBOUNCE_MS,
   WHITEBOARD_COLOR_SWATCHES,
   PRESET_COLORS,
   WHITEBOARD_COLORS,
@@ -83,6 +87,13 @@ export function useCanvasWhiteboard(
   const [shapeSnapshots, setShapeSnapshots] = useState<ShapeData[]>([]);
   const [remoteCursors, setRemoteCursors] = useState<RemoteCursor[]>([]);
   const [participants, setParticipants] = useState<WhiteboardParticipant[]>([]);
+  const [peerTyping, setPeerTyping] = useState(
+    {} as Record<string, PeerTypingIndicator>,
+  );
+  const typingTimersRef = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const activeTypingBlockRef = useRef<string | null>(null);
   const lastActiveAtRef = useRef<number>(Date.now());
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
@@ -92,6 +103,8 @@ export function useCanvasWhiteboard(
   const [strokeWidth, setStrokeWidth] = useState(3);
 
   const localUserId = options?.userId ?? "anonymous";
+  const localUserName = options?.userName ?? "Anonymous";
+  const localUserAvatar = options?.userAvatar;
 
   const updateUndoState = useCallback(() => {
     const um = undoManagerRef.current;
@@ -123,6 +136,74 @@ export function useCanvasWhiteboard(
       });
     }
   }, []);
+
+  const emitPeerTypingPacket = useCallback(
+    (blockId: string, isTyping: boolean) => {
+      const socket = providerRef.current?.ws;
+      if (!socket || socket.readyState !== 1) return;
+      try {
+        socket.send(
+          JSON.stringify({
+            type: "PEER_TYPING",
+            blockId,
+            isTyping,
+            peerId: localUserId,
+            userName: localUserName,
+            ...(localUserAvatar ? { avatarUrl: localUserAvatar } : {}),
+          }),
+        );
+      } catch (err) {
+        console.warn("[useCanvasWhiteboard] failed to emit PEER_TYPING:", err);
+      }
+    },
+    [localUserId, localUserName, localUserAvatar],
+  );
+
+  const sendPeerTyping = useCallback(
+    (blockId: string, isTyping: boolean) => {
+      if (!blockId) return;
+      const existingTimer = typingTimersRef.current.get(blockId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        typingTimersRef.current.delete(blockId);
+      }
+
+      if (!isTyping) {
+        if (activeTypingBlockRef.current === blockId) {
+          activeTypingBlockRef.current = null;
+        }
+        emitPeerTypingPacket(blockId, false);
+        return;
+      }
+
+      touchActivity();
+      if (
+        activeTypingBlockRef.current &&
+        activeTypingBlockRef.current !== blockId
+      ) {
+        const previousBlockId = activeTypingBlockRef.current;
+        const prevTimer = typingTimersRef.current.get(previousBlockId);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          typingTimersRef.current.delete(previousBlockId);
+        }
+        emitPeerTypingPacket(previousBlockId, false);
+      }
+
+      activeTypingBlockRef.current = blockId;
+      emitPeerTypingPacket(blockId, true);
+
+      const debounceTimer = setTimeout(() => {
+        typingTimersRef.current.delete(blockId);
+        if (activeTypingBlockRef.current === blockId) {
+          activeTypingBlockRef.current = null;
+        }
+        emitPeerTypingPacket(blockId, false);
+      }, PEER_TYPING_DEBOUNCE_MS);
+      typingTimersRef.current.set(blockId, debounceTimer);
+    },
+    [emitPeerTypingPacket, touchActivity],
+  );
 
   useEffect(() => {
     if (!canvasId) return;
@@ -170,6 +251,9 @@ export function useCanvasWhiteboard(
     let newProvider: YProvider | null = null;
     let handleStatus: (({ status }: { status: string }) => void) | null = null;
     let handleSync: ((synced: boolean) => void) | null = null;
+    let typingSocket: WebSocket | null = null;
+    let handleSocketMessage: ((event: MessageEvent) => void) | null = null;
+
     try {
       newProvider = new YProvider(PARTYKIT_HOST, roomId, doc, {
         params: token ? { token } : {},
@@ -189,7 +273,66 @@ export function useCanvasWhiteboard(
         if (status === "disconnected") {
           failoverSync.handleDisconnect();
           setIsConnected(false);
+          setPeerTyping({});
         } else if (status === "connected") {
+          const socket = newProvider?.ws;
+          if (socket && socket !== typingSocket) {
+            if (typingSocket && handleSocketMessage) {
+              typingSocket.removeEventListener("message", handleSocketMessage);
+            }
+            typingSocket = socket;
+            handleSocketMessage = (event: MessageEvent) => {
+              if (typeof event.data !== "string") return;
+              try {
+                const msg = JSON.parse(event.data);
+                if (msg.type === "PEER_TYPING") {
+                  const blockId =
+                    typeof msg.blockId === "string" ? msg.blockId : "";
+                  const peerId =
+                    typeof msg.peerId === "string" ? msg.peerId : "";
+                  if (!blockId || !peerId || peerId === localUserId) return;
+
+                  setPeerTyping((prev) => {
+                    const next = { ...prev };
+                    if (msg.isTyping) {
+                      next[blockId] = {
+                        blockId,
+                        isTyping: true,
+                        peerId,
+                        userName:
+                          typeof msg.userName === "string" && msg.userName
+                            ? msg.userName
+                            : "Collaborator",
+                        avatarUrl:
+                          typeof msg.avatarUrl === "string"
+                            ? msg.avatarUrl
+                            : undefined,
+                      };
+                    } else if (next[blockId]?.peerId === peerId) {
+                      delete next[blockId];
+                    }
+                    return next;
+                  });
+                } else if (msg.type === "presence_remove" && msg.userId) {
+                  setPeerTyping((prev) => {
+                    const next = { ...prev };
+                    let changed = false;
+                    for (const [bId, indicator] of Object.entries(next)) {
+                      if (indicator.peerId === msg.userId) {
+                        delete next[bId];
+                        changed = true;
+                      }
+                    }
+                    return changed ? next : prev;
+                  });
+                }
+              } catch {
+                // Binary or non-JSON Yjs protocol frames.
+              }
+            };
+            socket.addEventListener("message", handleSocketMessage);
+          }
+
           const sendFn = (msg: string) => {
             if (newProvider?.ws) {
               newProvider.ws.send(msg);
@@ -286,6 +429,16 @@ export function useCanvasWhiteboard(
       flushStrokeBuffer();
       strokeBufferRef.current.clear();
 
+      for (const timer of typingTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      typingTimersRef.current.clear();
+      if (activeTypingBlockRef.current) {
+        emitPeerTypingPacket(activeTypingBlockRef.current, false);
+        activeTypingBlockRef.current = null;
+      }
+      setPeerTyping({});
+
       clearInterval(heartbeatTimer);
       shapes.unobserveDeep(updateSnapshots);
       awareness?.off("change", handleAwarenessChange);
@@ -300,6 +453,9 @@ export function useCanvasWhiteboard(
       if (newProvider) {
         if (handleStatus) newProvider.off("status", handleStatus);
         if (handleSync) newProvider.off("sync", handleSync);
+        if (typingSocket && handleSocketMessage) {
+          typingSocket.removeEventListener("message", handleSocketMessage);
+        }
         newProvider.disconnect();
       }
       doc.destroy();
@@ -318,6 +474,7 @@ export function useCanvasWhiteboard(
     updateUndoState,
     flushStrokeBuffer,
     strokeBufferRef,
+    emitPeerTypingPacket,
   ]);
 
   const addShape = useCallback(
@@ -360,6 +517,10 @@ export function useCanvasWhiteboard(
         return;
       }
 
+      if (updates.text !== undefined) {
+        sendPeerTyping(id, true);
+      }
+
       flushStrokeBuffer(id);
       const shapes = shapesRef.current;
       const doc = docRef.current;
@@ -400,6 +561,7 @@ export function useCanvasWhiteboard(
       broadcastStroke,
       flushStrokeBuffer,
       updateUndoState,
+      sendPeerTyping,
     ],
   );
 
@@ -555,6 +717,8 @@ export function useCanvasWhiteboard(
     shapeSnapshots,
     remoteCursors,
     participants,
+    peerTyping,
+    sendPeerTyping,
     tool,
     color,
     colors: WHITEBOARD_COLORS,

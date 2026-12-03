@@ -19,6 +19,7 @@ import {
   type ToolType,
   type ShapeData,
   type RemoteCursor,
+  type PeerTypingIndicator,
   type CanvasWhiteboardState,
   type NoteLeaseControls,
   type WhiteboardParticipant,
@@ -26,6 +27,7 @@ import {
   PARTYKIT_HOST,
   IDLE_TIMEOUT_MS,
   HEARTBEAT_INTERVAL_MS,
+  PEER_TYPING_DEBOUNCE_MS,
   getDefaultColor,
   shapeMapToData,
   applyShapePointsToDoc,
@@ -38,10 +40,10 @@ import {
 } from "@/lib/whiteboard/whiteboardCore";
 
 /**
- * Latency instrumentation for Issue #1318 mesh sync benchmarking.
- * Maps a unique update identifier to the high-resolution timestamp
- * when the local Yjs update was sent to the mesh.
- * Tests and benchmarks can read these entries to measure round-trip latency.
+- Latency instrumentation for Issue #1318 mesh sync benchmarking.
+- Maps a unique update identifier to the high-resolution timestamp
+- when the local Yjs update was sent to the mesh.
+- Tests and benchmarks can read these entries to measure round-trip latency.
  */
 export const meshSendTimestamps = new Map<string, number>();
 
@@ -76,11 +78,18 @@ export function useMeshCanvasWhiteboard(
   const [noteLeaseOwners, setNoteLeaseOwners] = useState<
     Record<string, string>
   >({});
-  const noteLeaseOwnersRef = useRef<Map<string, string>>(new Map());
-  const pendingNoteLeasesRef = useRef<Map<string, PendingNoteLease>>(new Map());
+  const noteLeaseOwnersRef = useRef>(new Map());
+  const pendingNoteLeasesRef = useRef>(new Map());
   const nextNoteLeaseRequestRef = useRef(0);
   const [remoteCursors, setRemoteCursors] = useState<RemoteCursor[]>([]);
   const [participants, setParticipants] = useState<WhiteboardParticipant[]>([]);
+  const [peerTyping, setPeerTyping] = useState(
+    {} as Record<string, PeerTypingIndicator>,
+  );
+  const typingTimersRef = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const activeTypingBlockRef = useRef<string | null>(null);
   const lastActiveAtRef = useRef<number>(Date.now());
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
@@ -95,6 +104,76 @@ export function useMeshCanvasWhiteboard(
   const localUserId = options?.userId ?? "anonymous";
 
   const meshRoomId = canvasId ? `canvas-${canvasId}` : "canvas-none";
+
+  const emitPeerTypingPacket = useCallback(
+    (blockId: string, isTyping: boolean) => {
+      const socket = providerRef.current?.ws;
+      if (!socket || socket.readyState !== 1) return;
+      try {
+        socket.send(
+          JSON.stringify({
+            type: "PEER_TYPING",
+            blockId,
+            isTyping,
+            peerId: localUserId,
+            userName,
+            ...(userAvatar ? { avatarUrl: userAvatar } : {}),
+          }),
+        );
+      } catch (err) {
+        console.warn(
+          "[useMeshCanvasWhiteboard] failed to emit PEER_TYPING:",
+          err,
+        );
+      }
+    },
+    [localUserId, userName, userAvatar],
+  );
+
+  const sendPeerTyping = useCallback(
+    (blockId: string, isTyping: boolean) => {
+      if (!blockId) return;
+      const existingTimer = typingTimersRef.current.get(blockId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+        typingTimersRef.current.delete(blockId);
+      }
+
+      if (!isTyping) {
+        if (activeTypingBlockRef.current === blockId) {
+          activeTypingBlockRef.current = null;
+        }
+        emitPeerTypingPacket(blockId, false);
+        return;
+      }
+
+      if (
+        activeTypingBlockRef.current &&
+        activeTypingBlockRef.current !== blockId
+      ) {
+        const previousBlockId = activeTypingBlockRef.current;
+        const prevTimer = typingTimersRef.current.get(previousBlockId);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          typingTimersRef.current.delete(previousBlockId);
+        }
+        emitPeerTypingPacket(previousBlockId, false);
+      }
+
+      activeTypingBlockRef.current = blockId;
+      emitPeerTypingPacket(blockId, true);
+
+      const debounceTimer = setTimeout(() => {
+        typingTimersRef.current.delete(blockId);
+        if (activeTypingBlockRef.current === blockId) {
+          activeTypingBlockRef.current = null;
+        }
+        emitPeerTypingPacket(blockId, false);
+      }, PEER_TYPING_DEBOUNCE_MS);
+      typingTimersRef.current.set(blockId, debounceTimer);
+    },
+    [emitPeerTypingPacket],
+  );
 
   const setNoteLeaseOwner = useCallback(
     (noteId: string, ownerId: string | null) => {
@@ -275,6 +354,7 @@ export function useMeshCanvasWhiteboard(
         if (status === "disconnected") {
           failoverSync.handleDisconnect();
           setIsConnected(false);
+          setPeerTyping({});
         } else if (status === "connected") {
           const socket = newProvider?.ws;
           if (socket && socket !== leaseSocket) {
@@ -305,6 +385,50 @@ export function useMeshCanvasWhiteboard(
                     pendingNoteLeasesRef.current.delete(requestId);
                     pending.resolve(message.type === "NOTE_LOCK_GRANTED");
                   }
+                } else if (message.type === "PEER_TYPING") {
+                  const blockId =
+                    typeof message.blockId === "string" ? message.blockId : "";
+                  const peerId =
+                    typeof message.peerId === "string" ? message.peerId : "";
+                  if (!blockId || !peerId || peerId === localUserId) return;
+
+                  setPeerTyping((prev) => {
+                    const next = { ...prev };
+                    if (message.isTyping) {
+                      next[blockId] = {
+                        blockId,
+                        isTyping: true,
+                        peerId,
+                        userName:
+                          typeof message.userName === "string" &&
+                          message.userName
+                            ? message.userName
+                            : "Collaborator",
+                        avatarUrl:
+                          typeof message.avatarUrl === "string"
+                            ? message.avatarUrl
+                            : undefined,
+                      };
+                    } else if (next[blockId]?.peerId === peerId) {
+                      delete next[blockId];
+                    }
+                    return next;
+                  });
+                } else if (
+                  message.type === "presence_remove" &&
+                  message.userId
+                ) {
+                  setPeerTyping((prev) => {
+                    const next = { ...prev };
+                    let changed = false;
+                    for (const [bId, indicator] of Object.entries(next)) {
+                      if (indicator.peerId === message.userId) {
+                        delete next[bId];
+                        changed = true;
+                      }
+                    }
+                    return changed ? next : prev;
+                  });
                 }
               } catch {
                 // Other websocket frames belong to the Yjs provider protocol.
@@ -447,6 +571,16 @@ export function useMeshCanvasWhiteboard(
       flushStrokeBuffer();
       strokeBufferRef.current.clear();
 
+      for (const timer of typingTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      typingTimersRef.current.clear();
+      if (activeTypingBlockRef.current) {
+        emitPeerTypingPacket(activeTypingBlockRef.current, false);
+        activeTypingBlockRef.current = null;
+      }
+      setPeerTyping({});
+
       clearInterval(heartbeatTimer);
       shapes.unobserveDeep(updateSnapshots);
       awareness?.off("change", handleAwarenessChange);
@@ -489,6 +623,7 @@ export function useMeshCanvasWhiteboard(
     setNoteLeaseOwner,
     flushStrokeBuffer,
     strokeBufferRef,
+    emitPeerTypingPacket,
   ]);
 
   const addShape = useCallback(
@@ -514,6 +649,10 @@ export function useMeshCanvasWhiteboard(
         return;
       }
 
+      if (updates.text !== undefined) {
+        sendPeerTyping(id, true);
+      }
+
       flushStrokeBuffer(id);
       updateShapeInDoc(
         shapesRef.current,
@@ -523,7 +662,7 @@ export function useMeshCanvasWhiteboard(
         localUserId,
       );
     },
-    [localUserId, broadcastStroke, flushStrokeBuffer],
+    [localUserId, broadcastStroke, flushStrokeBuffer, sendPeerTyping],
   );
 
   const deleteShape = useCallback(
@@ -580,6 +719,8 @@ export function useMeshCanvasWhiteboard(
     noteLeaseOwners,
     remoteCursors,
     participants,
+    peerTyping,
+    sendPeerTyping,
     tool,
     color,
     strokeWidth,

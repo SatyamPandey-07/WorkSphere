@@ -669,3 +669,57 @@ it("updates the SVG progress ring and resets to 0% on cancel", () => {
 - **Ring arc does not animate or stays full**: Verify `progress` messages emit numeric values in `[0, 100]` (or `(0, 1]` fractional values); `NaN`, `undefined`, or non-numeric payloads clamp to `0`, keeping `strokeDashoffset === ZKP_RING_CIRCUMFERENCE`.
 - **Assertion mismatch on `stroke-dashoffset`**: Compare against `String(computeRingDashOffset(percent))` rather than unrounded floating-point math, because both `ZKP_RING_CIRCUMFERENCE` and `computeRingDashOffset` are fixed to 4 decimal places via `.toFixed(4)`.
 - **Jest fails before test runs (`import.meta` / `Worker is not defined`)**: Ensure tests inject `createWorker={() => mockWorker}` (or mock `@/components/student/createZkpWorker` when testing default worker creation).
+
+---
+
+## 15. Worker Module Resolution & Jest Test Setup (`src/__tests__/components/`)
+
+### 15.1 Why `createZkpWorker.ts` Is Isolated
+
+`StudentDiscountVerification.tsx` constructs the background Groth16 Web Worker lazily via [`src/components/student/createZkpWorker.ts`](../../src/components/student/createZkpWorker.ts):
+
+```typescript
+export function createZkpWorker(): Worker {
+  return new Worker(new URL("../../workers/zkpWorker.ts", import.meta.url));
+}
+```
+
+Because `import.meta.url` is bundler-specific and cannot be evaluated directly in Jest's CommonJS test environment, isolating the `new Worker(new URL(..., import.meta.url))` call inside `createZkpWorker.ts` allows:
+
+- `StudentDiscountVerification.tsx` to lazy-load it with `import("./createZkpWorker")`.
+- Component test suites in `src/__tests__/components/` to mock `@/components/student/createZkpWorker` cleanly without triggering `import.meta` syntax errors.
+
+### 15.2 Verifying `zkpWorker` Resolution in Component Tests
+
+[`src/__tests__/components/StudentDiscountVerification.test.tsx`](../../src/__tests__/components/StudentDiscountVerification.test.tsx) includes a static resolution check (`StudentDiscountVerification worker module resolution (#10544)`) verifying that:
+
+1. `src/components/student/StudentDiscountVerification.tsx` does **not** reference the invalid `@/worker/zkpWorker` path and instead imports `./createZkpWorker`.
+2. `src/components/student/createZkpWorker.ts` references `../../workers/zkpWorker.ts`.
+3. `src/workers/zkpWorker.ts` exists on disk.
+
+### 15.3 Mocking `createZkpWorker` with `FakeWorker`
+
+[`src/__tests__/components/StudentDiscountVerificationProve.test.tsx`](../../src/__tests__/components/StudentDiscountVerificationProve.test.tsx) mocks `@/components/student/createZkpWorker` and binds `globalThis.Worker` to a `FakeWorker` test double:
+
+```typescript
+class FakeWorker {
+  onmessage: ((e: { data: unknown }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  postMessage(msg: Record<string, unknown>) {
+    posted.push(msg);
+  }
+  emit(data: Record<string, unknown>) {
+    this.onmessage?.({ data });
+  }
+  terminate() {
+    terminatedCount++;
+  }
+}
+
+jest.mock("@/components/student/createZkpWorker", () => ({
+  createZkpWorker: () =>
+    new (globalThis as unknown as { Worker: new () => Worker }).Worker(),
+}));
+```
+
+In `beforeEach`, `globalThis.Worker` is set to `FakeWorker`, allowing tests to verify that `StudentDiscountVerification` posts `{ type: "prove", ... }` messages, processes emitted `progress`/`proof`/`error` messages, and terminates workers on cancel/unmount.

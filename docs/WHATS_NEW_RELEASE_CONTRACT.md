@@ -75,3 +75,31 @@ This document specifies the `GET /api/releases/latest` API contract (`src/app/ap
 2. **Version Comparison**: `readLastSeenVersion()` reads `window.localStorage.getItem("worksphere:last-seen-release-version")`. If the stored value does not equal `latest.version`, the dialog opens.
 3. **Dismissal Persistence**: Dismissing the dialog via **Close**, **Got it**, or the `Escape` key calls `persistLastSeenVersion(release.version)` (`window.localStorage.setItem("worksphere:last-seen-release-version", release.version)`) and closes the modal.
 4. **Storage Fault Tolerance**: Both `readLastSeenVersion()` and `persistLastSeenVersion()` wrap `window.localStorage` access in `try/catch` so the dialog remains functional even when browser storage is blocked or unavailable.
+
+---
+
+## 3. Release Tag & SHA-256 Copy Controls
+
+`WhatsNewDialog` provides two buttons for copying release-related values:
+
+| Control | Copied value |
+| --- | --- |
+| **Copy tag** | The raw GitHub release tag from `release.tag` (for example, `v2.5.0`). |
+| **Copy SHA-256 command** | `sha256sum -c SHA256SUMS.txt` |
+
+### Clipboard Behavior
+
+Both buttons use the shared `copyTextToClipboard(text)` helper.
+
+1. **Clipboard API**: When `navigator.clipboard.writeText` is available, it is attempted first.
+2. **Fallback**: If the Clipboard API is unavailable or rejects the request, the helper creates a temporary read-only textarea, places the requested text in it, selects the text, and calls `document.execCommand("copy")`.
+3. **Cleanup & focus restoration**: The temporary textarea is removed in the `finally` block. Focus is restored to the previously focused element when it still exists in the document.
+4. **Failure handling**: If the fallback is unavailable or copying fails, the helper returns `false`. The dialog displays: "Unable to copy automatically. Please copy the text manually." It does not show a success state.
+
+### Copy Feedback & Accessibility
+
+- Successful copies update the button label to **Copied tag** or **Copied command**, as appropriate.
+- A `role="status"` element with `aria-live="polite"` announces the copied release tag or SHA-256 verification command.
+- Success feedback is cleared after `COPY_FEEDBACK_DURATION_MS` (2,000 ms).
+- A subsequent copy clears the previous feedback timer before starting a new one.
+- Dismissing the dialog clears pending copy feedback and its timer.

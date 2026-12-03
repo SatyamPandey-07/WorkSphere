@@ -136,9 +136,13 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
 
   describe("2. Unauthorized Room Membership (403)", () => {
     beforeEach(() => {
-      (auth as unknown as jest.Mock).mockResolvedValue({ userId: "attacker-user" });
+      (auth as unknown as jest.Mock).mockResolvedValue({
+        userId: "attacker-user",
+      });
       (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({ ownerId: "legit-owner" });
+      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({
+        ownerId: "legit-owner",
+      });
     });
 
     it("returns 403 when an authenticated user attempts to read a room they do not belong to", async () => {
@@ -169,16 +173,22 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
 
   describe("3. Read-Only (VIEWER) Members (403 for writes / destructive)", () => {
     beforeEach(() => {
-      (auth as unknown as jest.Mock).mockResolvedValue({ userId: "viewer-user" });
+      (auth as unknown as jest.Mock).mockResolvedValue({
+        userId: "viewer-user",
+      });
       (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({
         role: "MEMBER", // mapped to VIEWER
       });
-      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({ ownerId: "legit-owner" });
+      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({
+        ownerId: "legit-owner",
+      });
     });
 
     it("allows VIEWER to read snapshots and deltas", async () => {
-      const res = await get(`roomId=${ROOM}&action=snapshot`);
-      expect(res.status).toBe(200);
+      const snapshotRes = await get(`roomId=${ROOM}&action=snapshot`);
+      const deltasRes = await get(`roomId=${ROOM}&action=deltas`);
+      expect(snapshotRes.status).toBe(200);
+      expect(deltasRes.status).toBe(200);
     });
 
     it("blocks VIEWER from saving a snapshot (403)", async () => {
@@ -222,11 +232,15 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
 
   describe("4. Authorized Editors & Owners (200 OK)", () => {
     beforeEach(() => {
-      (auth as unknown as jest.Mock).mockResolvedValue({ userId: "editor-user" });
+      (auth as unknown as jest.Mock).mockResolvedValue({
+        userId: "editor-user",
+      });
       (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({
         role: "EDITOR",
       });
-      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({ ownerId: "owner-user" });
+      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({
+        ownerId: "owner-user",
+      });
     });
 
     it("allows EDITOR to create snapshots and retrieve them", async () => {
@@ -258,11 +272,15 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
     });
 
     it("allows OWNER to perform destructive canvas clear via POST and DELETE", async () => {
-      (auth as unknown as jest.Mock).mockResolvedValue({ userId: "owner-user" });
+      (auth as unknown as jest.Mock).mockResolvedValue({
+        userId: "owner-user",
+      });
       (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({
         role: "OWNER",
       });
-      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({ ownerId: "owner-user" });
+      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({
+        ownerId: "owner-user",
+      });
 
       const postClear = await post({ action: "clear", roomId: ROOM });
       expect(postClear.status).toBe(200);
@@ -304,7 +322,9 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
     });
 
     it("emits WHITEBOARD_MUTATION_DENIED when auth throws on delete", async () => {
-      (auth as unknown as jest.Mock).mockRejectedValueOnce(new Error("Clerk down"));
+      (auth as unknown as jest.Mock).mockRejectedValueOnce(
+        new Error("Clerk down"),
+      );
       const received: WhiteboardAuditEvent[] = [];
       const unsubscribe = onWhiteboardAuditEvent((evt) => received.push(evt));
 
@@ -328,14 +348,20 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
       const received: WhiteboardAuditEvent[] = [];
       const unsubscribe = onWhiteboardAuditEvent((evt) => received.push(evt));
 
-      (auth as unknown as jest.Mock).mockResolvedValue({ userId: "outsider-1" });
+      (auth as unknown as jest.Mock).mockResolvedValue({
+        userId: "outsider-1",
+      });
       (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({ ownerId: "owner-1" });
+      (prisma.folder.findUnique as jest.Mock).mockResolvedValue({
+        ownerId: "owner-1",
+      });
 
       await post({ action: "delta", delta: serializeDelta(delta) });
 
       (auth as unknown as jest.Mock).mockResolvedValue({ userId: "viewer-1" });
-      (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({ role: "MEMBER" });
+      (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({
+        role: "MEMBER",
+      });
 
       await clearRoom(ROOM);
       unsubscribe();
@@ -372,7 +398,9 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
 
       // Authorized write should not emit denial audit event
       (auth as unknown as jest.Mock).mockResolvedValue({ userId: "editor-1" });
-      (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({ role: "EDITOR" });
+      (prisma.folderMember.findUnique as jest.Mock).mockResolvedValue({
+        role: "EDITOR",
+      });
       const allowedWrite = await post({
         action: "snapshot",
         snapshot: serializeSnapshot(snapshot),
@@ -380,8 +408,14 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
       expect(allowedWrite.status).toBe(200);
 
       // Invalid roomId on write should emit invalid_room_id
-      const req = new NextRequest("http://localhost/api/whiteboard", { method: "POST" });
-      const invalidRoomResult = await authorizeRoomOperation(req, "   ", "write");
+      const req = new NextRequest("http://localhost/api/whiteboard", {
+        method: "POST",
+      });
+      const invalidRoomResult = await authorizeRoomOperation(
+        req,
+        "   ",
+        "write",
+      );
       unsubscribe();
 
       expect(invalidRoomResult.authorized).toBe(false);
@@ -403,7 +437,9 @@ describe("Whiteboard Snapshot Authorization (#10364)", () => {
         throw new Error("listener boom");
       });
 
-      const consoleErrSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const consoleErrSpy = jest
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       const res = await post({ action: "clear", roomId: ROOM });
       consoleErrSpy.mockRestore();
 

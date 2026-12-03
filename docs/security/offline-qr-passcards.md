@@ -5,6 +5,7 @@ A passcard that needs the network is useless in a basement or a shielded coworki
 For the request and response schemas, the scanner workflow and the threat model, see [OFFLINE_QR_PASSCARD_SPEC.md](./OFFLINE_QR_PASSCARD_SPEC.md).
 
 Code:
+
 - Shared crypto: `src/lib/security/offlineQrSigner.ts` (sign and verify)
 - Client IndexedDB store: `src/lib/security/offlinePasscardStore.ts`
 - Passcard UI component: `src/components/bookings/FlightClearancePasscard.tsx`
@@ -38,6 +39,7 @@ Server-side issuance occurs upon booking confirmation in `POST /api/bookings/con
 ### Failure Behavior
 
 Passcard signing is designed to never abort or fail a successful booking transaction. If the private key is unconfigured, malformed, or signing fails:
+
 - The confirmed booking succeeds and is stored in the database.
 - The API response omits `offlinePasscard` and returns `offlinePasscardError: "Signing unavailable"`.
 - No invalid, fabricated, or null tokens are stored by the client.
@@ -90,3 +92,43 @@ Both boundary seconds are valid.
 ## Display
 
 `FlightClearancePasscard` takes optional `offlineToken` and `bookingId` props. A token passed in wins; otherwise the one stored for `bookingId` is loaded. With a token the QR is the token itself (level M, larger) and a "Works offline" badge shows. With neither, the QR is the online verify link as before.
+
+---
+
+## Check-In QR Passcard HMAC Signature, Clock-Skew & Replay-Nonce Guard (#11052)
+
+`PasscardReplayGuard` and `signCheckinTimestamp` protect offline QR check-in scans against signature tampering, stale/future-dated payloads, and immediate or cross-instance nonce replay attacks.
+
+### Signing Payload & Constant-Time HMAC Verification
+
+- **Canonical Signing Payload**: `` `${seatId}:${timestamp}:${nonce}` ``
+- **Algorithm**: HMAC-SHA256 computed by `signCheckinTimestamp(seatId, timestamp, nonce, secretKey)` (default `secretKey`: `"worksphere-nomad-secret-v1"`).
+- **Verification**: `PasscardReplayGuard.verifyAndConsume()` recomputes the expected HMAC hex digest and compares it against `input.signature` using `timingSafeEqualHex()` (`crypto.timingSafeEqual` on normalized hex buffers, with a constant-time XOR fallback) to prevent timing side-channel leaks.
+
+### Clock-Skew Window & Nonce TTL Configuration
+
+| Option            | Default           | Purpose                                                                                      |
+| :---------------- | :---------------- | :------------------------------------------------------------------------------------------- |
+| `maxPastSkewMs`   | `300_000` (5 min) | Maximum age of `input.timestamp` relative to `nowMs` (`nowMs - timestamp <= maxPastSkewMs`). |
+| `maxFutureSkewMs` | `60_000` (1 min)  | Maximum tolerated forward clock drift (`timestamp - nowMs <= maxFutureSkewMs`).              |
+| `nonceTtlMs`      | `300_000` (5 min) | Retention duration for consumed nonces in the replay-nonce store (`nowMs + nonceTtlMs`).     |
+
+- **Replay-Nonce Store Keying**: Consumed nonces are tracked under the composite key `` `${seatId}::${nonce}` `` so nonces are scoped per seat.
+- **Pruning & Sweep**: `pruneExpiredNonces(nowMs)` runs before each `verifyAndConsume()` call and evicts entries once `nowMs >= expiresAtMs` (and when persistent storage is configured, retains entries while still within `maxPastSkewMs` so a shorter `nonceTtlMs` cannot allow a replay inside the valid timestamp window).
+
+### Rejection Error Codes (`PasscardVerificationResult.reason`)
+
+When `verifyAndConsume()` returns `{ valid: false, reason }`, `reason` is one of:
+
+| Error Code              | Condition                                                                         |
+| :---------------------- | :-------------------------------------------------------------------------------- |
+| `missing_fields`        | Missing `seatId`, `nonce`, `signature`, or non-numeric / non-finite `timestamp`.  |
+| `timestamp_expired`     | `nowMs - input.timestamp > maxPastSkewMs`.                                        |
+| `timestamp_future_skew` | `input.timestamp - nowMs > maxFutureSkewMs`.                                      |
+| `invalid_signature`     | Constant-time HMAC-SHA256 comparison fails or hex length mismatches.              |
+| `replayed_nonce`        | `` `${seatId}::${nonce}` `` is already present and unexpired in the replay store. |
+
+### Related Tests
+
+- [`src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts`](../../src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts) — Verifies valid scan acceptance, immediate `replayed_nonce` rejection, `nonceTtlMs` expiry recovery, `timestamp_expired`, `timestamp_future_skew`, and `invalid_signature`.
+- [`src/__tests__/lib/offline/qrPasscardReplayGuardSweep.test.ts`](../../src/__tests__/lib/offline/qrPasscardReplayGuardSweep.test.ts) — Verifies persistent replay-nonce pruning, skew-window retention, and periodic sweep cleanup.

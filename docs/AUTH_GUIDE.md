@@ -48,15 +48,15 @@ The handlers execute in this order:
 3. **Security headers** reuse the entry point's per-request CSP nonce and policy, propagate `x-csp-nonce` and `x-pathname` to the downstream request, and attach the CSP to the response.
 4. **CSRF protection** verifies cookie/header pairs for non-exempt state-changing API requests and issues a token cookie on eligible safe requests. Exemptions are defined in the same route-permission manifest.
 
-const isAdminRoute = createRouteMatcher(["/admin(.*)", "/api/admin(.*)"]);
+const isAdminRoute = createRouteMatcher(["/admin(._)", "/api/admin(._)"]);
 
 // 2. Protect routes inside the clerkMiddleware handler
 export default function middleware(request: any, event: any) {
-  const clerkMw = clerkMiddleware(async (auth, req) => {
-    // Protect all routes by default unless matched by isPublicRoute
-    if (!isPublicRoute(req)) {
-      await auth.protect();
-    }
+const clerkMw = clerkMiddleware(async (auth, req) => {
+// Protect all routes by default unless matched by isPublicRoute
+if (!isPublicRoute(req)) {
+await auth.protect();
+}
 
     // Role-based access control for administrative paths
     if (isAdminRoute(req)) {
@@ -84,11 +84,13 @@ export default function middleware(request: any, event: any) {
           : NextResponse.redirect(new URL("/", req.url));
       }
     }
-  });
 
-  return clerkMw(request, event);
+});
+
+return clerkMw(request, event);
 }
-```
+
+````
 
 ---
 
@@ -141,7 +143,7 @@ sequenceDiagram
 
     Note over Sec: Injects Content-Security-Policy & security headers into response
     Sec-->>Client: Outgoing HTTP Response (with CSP & Security Headers)
-```
+````
 
 ### 3.1 Ordered Pipeline Checklist
 
@@ -180,7 +182,9 @@ sequenceDiagram
 To prevent breaking external integrations, public access, and specialized communication protocols, each handler defines clear exemption conditions:
 
 ### 4.1 `authHandler` Route Exemptions
+
 The following request types bypass Clerk `auth.protect()`:
+
 - **Static Assets**: Paths matching Next.js internal bundles (`/_next/static`, `/_next/image`), browser assets (`favicon.ico`, `robots.txt`, `sitemap.xml`, `sw.js`), and public media (`/icons/*`, `/images/*`).
 - **Public Web Pages**: Landing page (`/`), authentication views (`/sign-in(.*)`, `/sign-up(.*)`), terms and privacy pages (`/terms(.*)`, `/privacy(.*)`), and public venue directories (`/venues(.*)`).
 - **Public API Endpoints**: Read-only public collections (`/api/collections/public(.*)`), public map data (`/api/map/(.*)`), and public venue listings (`/api/venues(.*)`).
@@ -189,7 +193,9 @@ The following request types bypass Clerk `auth.protect()`:
 - **CSRF Token Minting Endpoint**: `/api/auth/csrf-token`.
 
 ### 4.2 `csrfHandler` Route Exemptions
+
 CSRF protection is specifically targeted at browser-initiated state-changing operations. The following are exempt:
+
 - **Safe HTTP Methods**: `GET`, `HEAD`, and `OPTIONS` (CORS preflight requests) are never blocked by CSRF checks.
 - **Non-API Requests**: Page navigation requests (HTML document loads) do not require `x-csrf-token`.
 - **External Webhooks & Workers (`/api/webhook(.*)`, `/api/webhooks/worker`, `/api/cron/(.*)`)**: Webhook callers and cron runners authenticate via request signatures or gateway tokens, not browser cookies, and do not carry CSRF tokens.
@@ -198,6 +204,7 @@ CSRF protection is specifically targeted at browser-initiated state-changing ope
 - **Server-Sent Events Streams (`/api/venues/updates`)**: Persistent streaming connections where setting or rewriting cookies disrupts connection state.
 
 ### 4.3 `securityHeadersHandler` Exemptions
+
 - **Static File Bypass**: Next.js static chunks and public file assets bypass dynamic nonce generation to enable edge caching.
 - **Universal Response Coverage**: All dynamic application pages, server-rendered views, and API responses processed by middleware receive Content Security Policy and defensive headers.
 
@@ -205,30 +212,31 @@ CSRF protection is specifically targeted at browser-initiated state-changing ope
 
 ## 5. Security Failure Behaviors & Error Handling
 
-| Scenario | Failing Handler | HTTP Status | Response / Redirection | Downstream Execution |
-| :--- | :--- | :---: | :--- | :--- |
-| **Unauthenticated API call** | `authHandler` | `401 Unauthorized` | `{"error": "Unauthorized"}` | **Aborted** (Next.js route never runs) |
-| **Unauthenticated page view** | `authHandler` | `307 Temporary Redirect` | Redirects to `/sign-in?redirect_url=<path>` | **Aborted** (Page component never renders) |
-| **Non-admin user accessing `/admin`** | `authHandler` | `403 Forbidden` / `307 Redirect` | `{"error": "Forbidden: Admin access required"}` or redirects to `/` | **Aborted** (Admin handler never runs) |
-| **Missing/invalid CSRF token on `POST /api/*`** | `csrfHandler` | `403 Forbidden` | `{"error": "CSRF validation failed. Please refresh and try again."}` | **Discarded** (Downstream response discarded) |
-| **Rate limit exceeded (token bucket)** | Rate Limiter | `429 Too Many Requests` | `{"error": "Too many requests"}` + `Retry-After` | **Aborted** (Auth and route handlers skipped) |
+| Scenario                                        | Failing Handler |           HTTP Status            | Response / Redirection                                               | Downstream Execution                          |
+| :---------------------------------------------- | :-------------- | :------------------------------: | :------------------------------------------------------------------- | :-------------------------------------------- |
+| **Unauthenticated API call**                    | `authHandler`   |        `401 Unauthorized`        | `{"error": "Unauthorized"}`                                          | **Aborted** (Next.js route never runs)        |
+| **Unauthenticated page view**                   | `authHandler`   |     `307 Temporary Redirect`     | Redirects to `/sign-in?redirect_url=<path>`                          | **Aborted** (Page component never renders)    |
+| **Non-admin user accessing `/admin`**           | `authHandler`   | `403 Forbidden` / `307 Redirect` | `{"error": "Forbidden: Admin access required"}` or redirects to `/`  | **Aborted** (Admin handler never runs)        |
+| **Missing/invalid CSRF token on `POST /api/*`** | `csrfHandler`   |         `403 Forbidden`          | `{"error": "CSRF validation failed. Please refresh and try again."}` | **Discarded** (Downstream response discarded) |
+| **Rate limit exceeded (token bucket)**          | Rate Limiter    |     `429 Too Many Requests`      | `{"error": "Too many requests"}` + `Retry-After`                     | **Aborted** (Auth and route handlers skipped) |
 
 ### 5.1 Security Implications
+
 1. **Deny-by-Default Protection**: Because `authHandler` executes before downstream handlers and route controllers, unauthenticated callers cannot trigger route side effects, expensive database transactions, or business logic.
 2. **Double-Submit Invalidation**: When CSRF validation fails on mutating calls, any tentative downstream response generated by Next.js is dropped, preventing sensitive state from leaking back to an untrusted cross-origin requester.
 3. **Nonce Single-Use Guarantee**: A fresh base64 nonce is generated per request in `securityHeadersHandler`, eliminating script re-use vulnerabilities and neutralizing DOM-based XSS injection.
-        if (req.nextUrl.pathname.startsWith("/api")) {
-          return NextResponse.json(
-            { error: "Forbidden: Admin access required" },
-            { status: 403 },
-          );
-        }
-        return NextResponse.redirect(new URL("/", req.url));
-      }
-    }
+   if (req.nextUrl.pathname.startsWith("/api")) {
+   return NextResponse.json(
+   { error: "Forbidden: Admin access required" },
+   { status: 403 },
+   );
+   }
+   return NextResponse.redirect(new URL("/", req.url));
+   }
+   }
 
-    // Security headers and CSRF verification follow...
-  });
+   // Security headers and CSRF verification follow...
+   });
 
 Public-route exceptions, CSRF exemptions, and admin-only rules are maintained in [src/lib/middleware/routes.ts](../src/lib/middleware/routes.ts); do not duplicate or broaden those rules in the entry point.
 
@@ -639,3 +647,116 @@ The scenarios are covered in
 - **`12. handles missing primary email safely (fallback to first or null)`**
   verifies fallback to the first email when the primary ID is unmatched and a
   null email for an empty email list.
+
+---
+
+## 10. Session Ownership & Work-Hop Bundle Authorization (`sessionOwnership.ts`)
+
+WorkSphere's Work-Hop bundle endpoints and user-scoped resource handlers must derive resource ownership **strictly from the authenticated server-side Clerk session** rather than trusting client-supplied `userId` values in query parameters or JSON request bodies.
+
+This invariant is centralized in [`src/lib/auth/sessionOwnership.ts`](../src/lib/auth/sessionOwnership.ts).
+
+### 10.1 Helper API & Error Contracts
+
+| Export                                                | Behavior                                                                                                                                                                                             | Error / Status                                                                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `requireAuthenticatedSessionUser()`                   | Calls Clerk's server-side `auth()`, trims `userId` and `sessionId`, and returns `{ userId, sessionId }`. Rejects missing, `null`, empty, or whitespace-only `userId`.                                | Throws `UnauthenticatedSessionError` (`statusCode = 401`, `"Authentication required"`)                               |
+| `assertBundleOwnership(recordOwnerId, sessionUserId)` | Trims both `recordOwnerId` and `sessionUserId`, rejects `null`, `undefined`, empty, or whitespace-only values, and requires strict equality (`normalizedRecordOwnerId === normalizedSessionUserId`). | Throws `ForbiddenOwnershipError` (`statusCode = 403`, `"You do not have permission to access this Work-Hop bundle"`) |
+
+### 10.2 API Security Notes for Work-Hop Bundle Endpoints
+
+1. **Derive Caller Identity on the Server**: Always call `const { userId } = await requireAuthenticatedSessionUser();` at the start of any Work-Hop bundle handler (`POST /api/bookings/bundles`, bundle retrieval, or leg redemption).
+2. **Ignore Client-Provided `userId` Overrides**: Never trust `req.json().userId` or `searchParams.get("userId")` for authorization or record creation. Even if a client sends `{ "userId": "user_bob" }`, the endpoint must bind new bundle records to the session's `userId` and verify existing records against it.
+3. **Whitespace & Null Normalization**: Both `requireAuthenticatedSessionUser()` and `assertBundleOwnership()` trim leading/trailing whitespace before validation so `"   "` is never treated as a valid user ID and `" user-123 "` matches `"user-123"` consistently.
+
+### 10.3 Example: Unauthorized vs. Authorized Request Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Client as API Client
+    participant Route as Work-Hop Bundle Route
+    participant Guard as sessionOwnership.ts
+    participant Clerk as Clerk auth()
+    participant DB as Prisma (Booking / Bundle)
+
+    Note over Client,Route: Case 1: Unauthenticated Request (401)
+    Client->>Route: POST /api/bookings/bundles (no valid Clerk session)
+    Route->>Guard: requireAuthenticatedSessionUser()
+    Guard->>Clerk: auth()
+    Clerk-->>Guard: { userId: null } (or whitespace-only)
+    Guard-->>Route: throws UnauthenticatedSessionError (401)
+    Route-->>Client: 401 Unauthorized {"error": "Authentication required"}
+
+    Note over Client,Route: Case 2: Spoofed / Cross-User Access (403)
+    Client->>Route: GET/PATCH bundle_99 (authenticated as user_alice, payload/target belongs to user_bob)
+    Route->>Guard: requireAuthenticatedSessionUser()
+    Guard->>Clerk: auth()
+    Clerk-->>Guard: { userId: "user_alice", sessionId: "sess_1" }
+    Route->>DB: Lookup bundle_99 -> ownerId = "user_bob"
+    Route->>Guard: assertBundleOwnership("user_bob", "user_alice")
+    Guard-->>Route: throws ForbiddenOwnershipError (403)
+    Route-->>Client: 403 Forbidden {"error": "You do not have permission to access this Work-Hop bundle"}
+
+    Note over Client,Route: Case 3: Authorized Owner Request (200 / 201)
+    Client->>Route: POST /api/bookings/bundles (authenticated as user_alice)
+    Route->>Guard: requireAuthenticatedSessionUser()
+    Clerk-->>Guard: { userId: "user_alice", sessionId: "sess_1" }
+    Route->>DB: Create/read bundle scoped to userId = "user_alice"
+    Route->>Guard: assertBundleOwnership("user_alice", "user_alice")
+    Guard-->>Route: void (ownership verified)
+    Route-->>Client: 200 OK / 201 Created
+```
+
+#### Handler Pattern
+
+```typescript
+import { NextResponse } from "next/server";
+import {
+  assertBundleOwnership,
+  ForbiddenOwnershipError,
+  requireAuthenticatedSessionUser,
+  UnauthenticatedSessionError,
+} from "@/lib/auth/sessionOwnership";
+import { prisma } from "@/lib/prisma";
+
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ bundleId: string }> },
+) {
+  try {
+    const { userId } = await requireAuthenticatedSessionUser();
+    const { bundleId } = await params;
+
+    const bundle = await prisma.booking.findUnique({
+      where: { id: bundleId },
+    });
+    if (!bundle) {
+      return NextResponse.json({ error: "Bundle not found" }, { status: 404 });
+    }
+
+    assertBundleOwnership(bundle.userId, userId);
+
+    return NextResponse.json({ success: true, bundle });
+  } catch (error) {
+    if (
+      error instanceof UnauthenticatedSessionError ||
+      error instanceof ForbiddenOwnershipError
+    ) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.statusCode },
+      );
+    }
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+```
+
+### 10.4 Relevant Tests
+
+- [`src/__tests__/lib/auth/sessionOwnership.test.ts`](../src/__tests__/lib/auth/sessionOwnership.test.ts): Covers `requireAuthenticatedSessionUser()` (trimmed IDs, `null`/empty/whitespace `userId`, `null`/whitespace `sessionId`) and `assertBundleOwnership()` (matching owner, mismatched owner, `null`/`undefined`/empty owner).
+- [`src/__tests__/auth/sessionOwnershipWhitespace.test.ts`](../src/__tests__/auth/sessionOwnershipWhitespace.test.ts): Verifies whitespace normalization and rejection edge cases.

@@ -760,3 +760,44 @@ export async function GET(
 
 - [`src/__tests__/lib/auth/sessionOwnership.test.ts`](../src/__tests__/lib/auth/sessionOwnership.test.ts): Covers `requireAuthenticatedSessionUser()` (trimmed IDs, `null`/empty/whitespace `userId`, `null`/whitespace `sessionId`) and `assertBundleOwnership()` (matching owner, mismatched owner, `null`/`undefined`/empty owner).
 - [`src/__tests__/auth/sessionOwnershipWhitespace.test.ts`](../src/__tests__/auth/sessionOwnershipWhitespace.test.ts): Verifies whitespace normalization and rejection edge cases.
+
+## Flutter: Authentication Redirects and Deep-Link Preservation
+
+The Flutter app uses `buildRedirectLocation` in `apps/flutter/lib/app/router.dart` to preserve incoming deep links during authentication redirects.
+
+### Redirect behavior
+
+- Unauthenticated users are redirected to `/sign-in` with their original destination in the `redirect` query parameter.
+- The original path, complete query string, repeated query keys, and URL fragment are preserved.
+- Users already on `/sign-in` are not redirected again.
+- Authenticated users on `/sign-in` are redirected to a validated relative path. Missing or invalid destinations fall back to `/`.
+- Authenticated users on other routes receive no authentication redirect.
+
+Redirect targets must begin with a single `/`. Targets with a URI scheme, authority, or protocol-relative prefix (`//`) are rejected to prevent external redirects.
+
+`createAppRouter` uses GoRouter's `refreshListenable` to reevaluate redirects when authentication state changes.
+
+### Example
+
+The deep link `/venues?category=quiet&amenity=wifi&amenity=power#map` is preserved through sign-in and restored after authentication, including both `amenity` values and the `#map` fragment.
+
+### Deep-link test matrix
+
+These cases correspond to tests in `apps/flutter/test/app/router_deep_link_test.dart`.
+
+| Scenario | Expected behavior | Test coverage |
+| --- | --- | --- |
+| Signed-out user opens a venue URL | Redirect to sign-in with original destination | `preserves query parameters when redirecting unauthenticated user` |
+| Authenticated user returns to sign-in with a valid redirect | Restore original path and query | `restores original path and query parameters after authentication` |
+| Deep link has repeated query keys and a fragment | Preserve both amenity values and `#map` | `preserves multi-value query parameters and fragment across auth redirect` |
+| Authenticated user opens another route | Return no redirect | `does not strip query parameters when already authenticated` |
+| Redirect target is external or starts with `//` | Reject and fall back to `/` | `rejects external or protocol-relative redirect targets` |
+| Authentication changes from signed out to signed in | Restore original venue destination | `preserves /venues?category=quiet across auth state change` |
+
+### Relevant implementation and tests
+
+- Redirect validation: `_sanitizeRelativeRedirect` in `apps/flutter/lib/app/router.dart`.
+- Redirect construction: `buildRedirectLocation` in the same file.
+- Authentication refresh: `createAppRouter` in the same file.
+- Regression tests: `apps/flutter/test/app/router_deep_link_test.dart`.
+

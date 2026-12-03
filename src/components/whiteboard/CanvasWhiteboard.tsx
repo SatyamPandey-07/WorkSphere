@@ -168,6 +168,8 @@ export function CanvasWhiteboard({
     shapeSnapshots,
     remoteCursors,
     participants,
+    peerTyping,
+    sendPeerTyping,
     tool,
     color,
     strokeWidth,
@@ -373,6 +375,8 @@ export function CanvasWhiteboard({
           onAcquireLease={acquireNoteLease}
           onReleaseLease={releaseNoteLease}
           noteLeaseOwners={noteLeaseOwners}
+          peerTyping={peerTyping}
+          onTypingChange={sendPeerTyping}
           userId={userId}
         />
       </div>

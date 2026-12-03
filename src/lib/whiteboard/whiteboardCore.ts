@@ -51,6 +51,14 @@ export interface WhiteboardParticipant {
   status: "active" | "idle";
 }
 
+export interface PeerTypingIndicator {
+  blockId: string;
+  isTyping: boolean;
+  peerId: string;
+  userName: string;
+  avatarUrl?: string;
+}
+
 export interface CanvasWhiteboardState {
   addShape: (shape: ShapeData) => void;
   updateShape: (id: string, updates: Partial<ShapeData>) => void;
@@ -61,6 +69,8 @@ export interface CanvasWhiteboardState {
   shapeSnapshots: ShapeData[];
   remoteCursors: RemoteCursor[];
   participants: WhiteboardParticipant[];
+  peerTyping?: Record<string, PeerTypingIndicator>;
+  sendPeerTyping?: (blockId: string, isTyping: boolean) => void;
   tool: ToolType;
   color: string;
   colors?: readonly string[];
@@ -117,6 +127,9 @@ export const HEARTBEAT_INTERVAL_MS = 5000;
 /** 60fps throttle window (~16.6ms) for stroke point dispatch buffering (#4918). */
 export const THROTTLE_INTERVAL_MS = 16;
 
+/** Inactivity debounce window (2.5s) before clearing peer typing state (#9258). */
+export const PEER_TYPING_DEBOUNCE_MS = 2500;
+
 export const WHITEBOARD_COLOR_SWATCHES: readonly ColorSwatch[] = [
   { name: "Black", hex: "#000000" },
   { name: "Indigo", hex: "#6366f1" },
@@ -159,7 +172,7 @@ export function shapeMapToData(map: Y.Map<unknown>): ShapeData {
 }
 
 /**
- * Apply coordinate points to an existing shape in Y.Doc shapes array with LWW clock validation.
+- Apply coordinate points to an existing shape in Y.Doc shapes array with LWW clock validation.
  */
 export function applyShapePointsToDoc(
   shapes: Y.Array<Y.Map<unknown>> | null,
@@ -193,7 +206,7 @@ export function applyShapePointsToDoc(
 }
 
 /**
- * Insert or update a shape into Y.Doc shapes collection.
+- Insert or update a shape into Y.Doc shapes collection.
  */
 export function addShapeToDoc(
   shapes: Y.Array<Y.Map<unknown>> | null,
@@ -250,8 +263,8 @@ export function addShapeToDoc(
 }
 
 /**
- * Update partial attributes of a shape with tombstone and clock preservation.
- * Returns the previous shape state for undo recording.
+- Update partial attributes of a shape with tombstone and clock preservation.
+- Returns the previous shape state for undo recording.
  */
 export function updateShapeInDoc(
   shapes: Y.Array<Y.Map<unknown>> | null,
@@ -299,8 +312,8 @@ export function updateShapeInDoc(
 }
 
 /**
- * Mark a shape as deleted using LWW tombstone semantics.
- * Returns the previous shape state for undo recording.
+- Mark a shape as deleted using LWW tombstone semantics.
+- Returns the previous shape state for undo recording.
  */
 export function deleteShapeInDoc(
   shapes: Y.Array<Y.Map<unknown>> | null,
@@ -332,7 +345,7 @@ export function deleteShapeInDoc(
 }
 
 /**
- * Clear all shapes in doc, recording deleted snapshots for undo.
+- Clear all shapes in doc, recording deleted snapshots for undo.
  */
 export function clearCanvasInDoc(
   shapes: Y.Array<Y.Map<unknown>> | null,
@@ -363,7 +376,7 @@ export function clearCanvasInDoc(
 }
 
 /**
- * Extract active cursors and participants from Yjs awareness states.
+- Extract active cursors and participants from Yjs awareness states.
  */
 export function extractAwarenessUsers(
   awareness: any,
@@ -414,7 +427,7 @@ export function extractAwarenessUsers(
 }
 
 /**
- * Shared hook to manage 60fps stroke coordinate batching and throttling (#4918).
+- Shared hook to manage 60fps stroke coordinate batching and throttling (#4918).
  */
 export function useStrokeBuffer({
   onApplyPoints,
@@ -423,7 +436,7 @@ export function useStrokeBuffer({
   onApplyPoints: (id: string, points: number[]) => void;
   throttleIntervalMs?: number;
 }) {
-  const strokeBufferRef = useRef<Map<string, number[]>>(new Map());
+  const strokeBufferRef = useRef>(new Map());
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const lastDispatchTimeRef = useRef<number>(0);

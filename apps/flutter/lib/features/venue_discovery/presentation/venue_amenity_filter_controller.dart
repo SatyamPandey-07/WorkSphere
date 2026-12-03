@@ -45,9 +45,7 @@ class SecureStorageAmenityFilterPreferencesStore
       if (decoded is! List) {
         return const [];
       }
-      return decoded
-          .whereType<String>()
-          .toList(growable: false);
+      return decoded.whereType<String>().toList(growable: false);
     } catch (_) {
       return const [];
     }
@@ -88,11 +86,99 @@ class VenueAmenityFilterController extends ChangeNotifier {
   bool _disposed = false;
   Future<void>? _pendingPersist;
 
+  int _requestSequence = 0;
+  int _activeQueryRequestId = 0;
+  bool _isQueryInFlight = false;
+  List<VenueSummary> _filteredVenues = const <VenueSummary>[];
+  Object? _lastQueryError;
+
   Set<VenueAmenity> get selectedAmenities =>
       Set<VenueAmenity>.unmodifiable(_selectedAmenities);
 
+  /// Monotonically increasing identifier of the latest filter query.
+  int get currentRequestId => _requestSequence;
+
+  /// Whether a filter/tile/cluster query is currently in flight.
+  bool get isQueryInFlight => _isQueryInFlight;
+
+  /// Latest non-stale filtered venue results committed for the active filter set.
+  List<VenueSummary> get filteredVenues =>
+      List<VenueSummary>.unmodifiable(_filteredVenues);
+
+  /// Error captured from the latest active filter query, if any.
+  Object? get lastQueryError => _lastQueryError;
+
   bool isSelected(VenueAmenity amenity) =>
       _selectedAmenities.contains(amenity);
+
+  /// Advances the monotonic request ID and cancels any in-flight filter query
+  /// so slower responses from superseded filter selections are discarded.
+  int beginFilterQuery() {
+    _requestSequence += 1;
+    _activeQueryRequestId = _requestSequence;
+    _isQueryInFlight = true;
+    _lastQueryError = null;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    return _activeQueryRequestId;
+  }
+
+  /// Explicit cancellation hook invoked whenever filter chips change rapidly.
+  void cancelInFlightQueries() {
+    if (_isQueryInFlight || _activeQueryRequestId != 0) {
+      _requestSequence += 1;
+      _activeQueryRequestId = _requestSequence;
+      _isQueryInFlight = false;
+    }
+  }
+
+  /// Executes an asynchronous MapLibre tile/cluster query guarded by a
+  /// monotonic request ID. If filter chips change while [query] is running,
+  /// stale responses are discarded and never overwrite newer results.
+  Future<List<VenueSummary>?> runFilterQuery(
+    Future<List<VenueSummary>> Function(Set<VenueAmenity> activeAmenities)
+        query,
+  ) async {
+    final requestId = beginFilterQuery();
+    final snapshot = Set<VenueAmenity>.unmodifiable(_selectedAmenities);
+
+    try {
+      final rawResults = await query(snapshot);
+      if (_disposed || requestId != _activeQueryRequestId) {
+        return null;
+      }
+      final applied = filterVenues(rawResults);
+      _filteredVenues = applied;
+      _isQueryInFlight = false;
+      _lastQueryError = null;
+      notifyListeners();
+      return applied;
+    } catch (error) {
+      if (_disposed || requestId != _activeQueryRequestId) {
+        return null;
+      }
+      _isQueryInFlight = false;
+      _lastQueryError = error;
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Commits async results only if [requestId] matches the latest active query.
+  bool commitFilterQueryResults(
+    int requestId,
+    Iterable<VenueSummary> results,
+  ) {
+    if (_disposed || requestId != _activeQueryRequestId) {
+      return false;
+    }
+    _filteredVenues = filterVenues(results);
+    _isQueryInFlight = false;
+    _lastQueryError = null;
+    notifyListeners();
+    return true;
+  }
 
   /// Restores persisted amenity filter selections from [_preferencesStore]
   /// unless explicit query parameters were provided or the user has already
@@ -103,6 +189,7 @@ class VenueAmenityFilterController extends ChangeNotifier {
       return;
     }
 
+    final requestId = ++_requestSequence;
     final List<String> persistedValues;
     try {
       persistedValues = await store.readSelectedAmenities();
@@ -110,7 +197,7 @@ class VenueAmenityFilterController extends ChangeNotifier {
       return;
     }
 
-    if (_disposed || _hasLocalMutation) {
+    if (_disposed || _hasLocalMutation || requestId != _requestSequence) {
       return;
     }
 
@@ -155,6 +242,9 @@ class VenueAmenityFilterController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _requestSequence += 1;
+    _activeQueryRequestId = _requestSequence;
+    _isQueryInFlight = false;
     super.dispose();
   }
 
@@ -202,6 +292,7 @@ class VenueAmenityFilterController extends ChangeNotifier {
   }) {
     final changed = !setEquals(_selectedAmenities, next);
     if (changed) {
+      cancelInFlightQueries();
       _selectedAmenities = next;
       if (!_disposed) {
         notifyListeners();

@@ -278,6 +278,90 @@ void main() {
 
       expect(controller.selectedAmenities, {VenueAmenity.quietZone});
     });
+
+    test(
+      'discards stale async filter responses when filter chips change rapidly (#11116)',
+      () async {
+        final controller = VenueAmenityFilterController();
+        addTearDown(controller.dispose);
+
+        final firstQueryCompleter = Completer<List<VenueSummary>>();
+        final secondQueryCompleter = Completer<List<VenueSummary>>();
+
+        // 1. User selects Quiet Zone -> starts slow query #1
+        controller.toggle(VenueAmenity.quietZone);
+        final firstFuture = controller.runFilterQuery(
+          (_) => firstQueryCompleter.future,
+        );
+        expect(controller.isQueryInFlight, isTrue);
+
+        // 2. Before #1 completes, user rapidly switches to Gigabit WiFi -> starts query #2
+        controller.toggle(VenueAmenity.quietZone);
+        controller.toggle(VenueAmenity.gigabitWifi);
+        final secondFuture = controller.runFilterQuery(
+          (_) => secondQueryCompleter.future,
+        );
+
+        // 3. Query #2 finishes first with newer results
+        secondQueryCompleter.complete(venues);
+        final secondApplied = await secondFuture;
+
+        expect(
+          secondApplied?.map((v) => v.id),
+          equals(['gigabit', 'all']),
+        );
+        expect(
+          controller.filteredVenues.map((v) => v.id),
+          equals(['gigabit', 'all']),
+        );
+        expect(controller.isQueryInFlight, isFalse);
+
+        // 4. Stale query #1 finishes later with older results — must be discarded
+        firstQueryCompleter.complete([_venue('quiet', noise: 40)]);
+        final firstApplied = await firstFuture;
+
+        expect(firstApplied, isNull);
+        expect(
+          controller.filteredVenues.map((v) => v.id),
+          equals(['gigabit', 'all']),
+        );
+        expect(
+          controller.selectedAmenities,
+          equals({VenueAmenity.gigabitWifi}),
+        );
+      },
+    );
+
+    test(
+      'rejects manual stale requestId commits after filter chips change (#11116)',
+      () {
+        final controller = VenueAmenityFilterController();
+        addTearDown(controller.dispose);
+
+        controller.toggle(VenueAmenity.powerOutlets);
+        final staleRequestId = controller.beginFilterQuery();
+
+        // Rapid filter change invalidates staleRequestId
+        controller.clear();
+        controller.toggle(VenueAmenity.quietZone);
+        final latestRequestId = controller.beginFilterQuery();
+
+        expect(
+          controller.commitFilterQueryResults(staleRequestId, venues),
+          isFalse,
+        );
+        expect(controller.filteredVenues, isEmpty);
+
+        expect(
+          controller.commitFilterQueryResults(latestRequestId, venues),
+          isTrue,
+        );
+        expect(
+          controller.filteredVenues.map((v) => v.id),
+          equals(['quiet', 'all']),
+        );
+      },
+    );
   });
 }
 

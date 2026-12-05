@@ -44,6 +44,7 @@ export {
 
 // Import Leaflet Heatmap Plugin safely only on client-side and not in Jest tests
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "test") {
+  (window as any).L = (window as any).L || L;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require("leaflet.heat");
 }
@@ -221,20 +222,32 @@ const CROWD_GRADIENT = {
 };
 
 const createHeatLayer = (props: any, context: any) => {
-  const layer = (L as any).heatLayer(props.points, {
-    radius: 30,
-    blur: 18,
-    maxZoom: 16,
-    gradient: props.gradient || CROWD_GRADIENT,
-  });
+  const heatFn =
+    (L as any).heatLayer ??
+    (typeof window !== "undefined" ? (window as any).L?.heatLayer : undefined);
+  const layer =
+    typeof heatFn === "function"
+      ? heatFn(props.points, {
+          radius: 30,
+          blur: 18,
+          maxZoom: 16,
+          gradient: props.gradient || CROWD_GRADIENT,
+        })
+      : L.layerGroup();
   return { instance: layer, context };
 };
 
 const updateHeatLayer = (instance: any, props: any, prevProps: any) => {
-  if (props.points !== prevProps.points) {
+  if (
+    props.points !== prevProps.points &&
+    typeof instance?.setLatLngs === "function"
+  ) {
     instance.setLatLngs(props.points);
   }
-  if (props.gradient !== prevProps.gradient) {
+  if (
+    props.gradient !== prevProps.gradient &&
+    typeof instance?.setOptions === "function"
+  ) {
     instance.setOptions({ gradient: props.gradient || CROWD_GRADIENT });
   }
 };

@@ -468,7 +468,7 @@ const OVERPASS_ENDPOINTS = [
   "https://lz4.overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
 ];
-const OVERPASS_TIMEOUT_MS = 4000;
+const OVERPASS_TIMEOUT_MS = 8000;
 const OSM_AMENITY: Record<VenueCategory, string> = {
   cafe: "cafe",
   coworking: "coworking_space",

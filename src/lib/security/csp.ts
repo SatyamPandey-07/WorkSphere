@@ -16,6 +16,14 @@ export function getClerkFrontendApiHost(): string | null {
 export function getPartyKitOrigins(): string[] {
   const host = process.env.NEXT_PUBLIC_PARTYKIT_HOST;
   const origins = ["https://*.partykit.dev", "wss://*.partykit.dev"];
+  if (process.env.NODE_ENV === "development") {
+    origins.push(
+      "http://127.0.0.1:1999",
+      "ws://127.0.0.1:1999",
+      "http://localhost:1999",
+      "ws://localhost:1999",
+    );
+  }
   if (host) {
     const bare = host.replace(/^(https?|wss?):\/\//, "").replace(/\/.*$/, "");
     origins.push(`https://${bare}`, `wss://${bare}`);
@@ -90,5 +98,5 @@ export const getCSPHeader = () => {
     "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org https://maps.wikimedia.org",
     "connect-src 'self' https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org",
   ];
-  return directives.join('; ');
+  return directives.join("; ");
 };

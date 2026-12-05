@@ -12,10 +12,7 @@ import {
   calculateJitteredBackoff,
   type CalculateJitteredBackoffOptions,
 } from "@/lib/utils/backoff";
-import {
-  ConnectionLifecycleState,
-  mapPartySocketToLifecycleState,
-} from "@/lib/realtime/connectionState";
+import { ConnectionLifecycleState } from "@/lib/realtime/connectionState";
 
 export {
   calculateFullJitterBackoff,
@@ -110,14 +107,16 @@ export function usePartySocket(options: PartySocketOptions) {
   );
 
   const [isLeader, setIsLeader] = useState<boolean>(() => {
-    if (typeof window === "undefined" || options.disableLeaderElection) return true;
+    if (typeof window === "undefined" || options.disableLeaderElection)
+      return true;
     return false;
   });
 
   const isLeaderRef = useRef<boolean>(isLeader);
   isLeaderRef.current = isLeader;
 
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("offline");
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>("offline");
   const [reconnectAttempt, setReconnectAttempt] = useState<number>(0);
   const reconnectAttemptRef = useRef<number>(0);
 
@@ -133,23 +132,29 @@ export function usePartySocket(options: PartySocketOptions) {
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const lastLeaderHeartbeatRef = useRef<number>(0);
-  const followerListenersRef = useRef<Map<string, Set<(...args: any[]) => void>>>(
-    new Map(),
-  );
+  const followerListenersRef = useRef<
+    Map<string, Set<(...args: any[]) => void>>
+  >(new Map());
 
   // Helper to dispatch mock events to follower socket listeners
-  const dispatchFollowerEvent = useCallback((eventName: string, eventObj: any) => {
-    const listeners = followerListenersRef.current.get(eventName);
-    if (listeners) {
-      listeners.forEach((listener) => {
-        try {
-          listener(eventObj);
-        } catch (err) {
-          console.error(`[PartySocket follower] Error in ${eventName} listener:`, err);
-        }
-      });
-    }
-  }, []);
+  const dispatchFollowerEvent = useCallback(
+    (eventName: string, eventObj: any) => {
+      const listeners = followerListenersRef.current.get(eventName);
+      if (listeners) {
+        listeners.forEach((listener) => {
+          try {
+            listener(eventObj);
+          } catch (err) {
+            console.error(
+              `[PartySocket follower] Error in ${eventName} listener:`,
+              err,
+            );
+          }
+        });
+      }
+    },
+    [],
+  );
 
   // Multi-tab leader election & presence coordinator
   useEffect(() => {
@@ -226,17 +231,23 @@ export function usePartySocket(options: PartySocketOptions) {
     channel.addEventListener("message", handleChannelMessage);
 
     // Initial leader claim check: if no leader seen recently, claim leadership
-    const claimTimer = setTimeout(() => {
-      if (Date.now() - lastLeaderHeartbeatRef.current > HEARTBEAT_TIMEOUT_MS) {
-        setIsLeader(true);
-        channel.postMessage({
-          type: "LEADER_CLAIM",
-          tabId,
-          room,
-          timestamp: Date.now(),
-        });
-      }
-    }, 150 + Math.random() * 150);
+    const claimTimer = setTimeout(
+      () => {
+        if (
+          Date.now() - lastLeaderHeartbeatRef.current >
+          HEARTBEAT_TIMEOUT_MS
+        ) {
+          setIsLeader(true);
+          channel.postMessage({
+            type: "LEADER_CLAIM",
+            tabId,
+            room,
+            timestamp: Date.now(),
+          });
+        }
+      },
+      150 + Math.random() * 150,
+    );
 
     // Leader heartbeat ticker & follower watchdog
     const heartbeatInterval = setInterval(() => {
@@ -249,7 +260,10 @@ export function usePartySocket(options: PartySocketOptions) {
         });
       } else {
         // Watchdog: check if leader missed heartbeats
-        if (Date.now() - lastLeaderHeartbeatRef.current > HEARTBEAT_TIMEOUT_MS) {
+        if (
+          Date.now() - lastLeaderHeartbeatRef.current >
+          HEARTBEAT_TIMEOUT_MS
+        ) {
           setIsLeader(true);
           channel.postMessage({
             type: "LEADER_CLAIM",
@@ -274,7 +288,9 @@ export function usePartySocket(options: PartySocketOptions) {
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     // Reconnection controller & debounced state transition lock (#3937)
-    const reconnectAbortControllerRef = { current: null as AbortController | null };
+    const reconnectAbortControllerRef = {
+      current: null as AbortController | null,
+    };
     let reconnectDebounceTimer: NodeJS.Timeout | null = null;
     let isTransitionLocked = false;
 
@@ -299,7 +315,10 @@ export function usePartySocket(options: PartySocketOptions) {
         if (isTransitionLocked) return;
         isTransitionLocked = true;
 
-        if (!isLeaderRef.current && Date.now() - lastLeaderHeartbeatRef.current > HEARTBEAT_TIMEOUT_MS) {
+        if (
+          !isLeaderRef.current &&
+          Date.now() - lastLeaderHeartbeatRef.current > HEARTBEAT_TIMEOUT_MS
+        ) {
           setIsLeader(true);
           channel.postMessage({
             type: "LEADER_CLAIM",
@@ -387,38 +406,31 @@ export function usePartySocket(options: PartySocketOptions) {
       const currentAttempt = reconnectAttemptRef.current;
       setReconnectAttempt(currentAttempt);
 
+      const safeDetails = {
+        code: typeof ev?.code === "number" ? ev.code : undefined,
+        reason: typeof ev?.reason === "string" ? ev.reason : undefined,
+        status: currentAttempt > maxRetries ? "offline" : "reconnecting",
+        attempt: currentAttempt,
+      };
+
       if (currentAttempt > maxRetries) {
         setConnectionStatus("offline");
         onConnectionStatusChangeRef.current?.("offline");
+      } else {
+        setConnectionStatus("reconnecting");
+        onConnectionStatusChangeRef.current?.("reconnecting");
+      }
 
+      try {
         channelRef.current?.postMessage({
           type: "RELAY_STATE",
           room,
           event: "close",
-          details: {
-            code: ev?.code,
-            reason: ev?.reason,
-            status: "offline",
-            attempt: currentAttempt,
-          },
+          details: safeDetails,
         });
-        return;
+      } catch {
+        // Ignore non-cloneable or closed BroadcastChannel errors
       }
-
-      setConnectionStatus("reconnecting");
-      onConnectionStatusChangeRef.current?.("reconnecting");
-
-      channelRef.current?.postMessage({
-        type: "RELAY_STATE",
-        room,
-        event: "close",
-        details: {
-          code: ev?.code,
-          reason: ev?.reason,
-          status: "reconnecting",
-          attempt: currentAttempt,
-        },
-      });
     };
 
     const handleLeaderMessage = (ev: any) => {
@@ -454,7 +466,10 @@ export function usePartySocket(options: PartySocketOptions) {
         try {
           (attachedSocket as any).send?.(ev.data.data);
         } catch (err) {
-          console.error("[PartySocket leader] Failed to send relayed message:", err);
+          console.error(
+            "[PartySocket leader] Failed to send relayed message:",
+            err,
+          );
         }
       }
     };
@@ -464,11 +479,17 @@ export function usePartySocket(options: PartySocketOptions) {
     return () => {
       (attachedSocket as any).removeEventListener?.("open", handleLeaderOpen);
       (attachedSocket as any).removeEventListener?.("close", handleLeaderClose);
-      (attachedSocket as any).removeEventListener?.("message", handleLeaderMessage);
+      (attachedSocket as any).removeEventListener?.(
+        "message",
+        handleLeaderMessage,
+      );
       (attachedSocket as any).removeEventListener?.("error", handleError);
-      channelRef.current?.removeEventListener("message", handleFollowerOutbound);
+      channelRef.current?.removeEventListener(
+        "message",
+        handleFollowerOutbound,
+      );
     };
-  }, [isLeader, attachedSocket, room]);
+  }, [isLeader, attachedSocket, room, options.maxRetries]);
 
   // Intercept 4001 token expiration codes to refresh Clerk token
   useEffect(() => {
@@ -547,10 +568,13 @@ export function usePartySocket(options: PartySocketOptions) {
         if (prop === "send") {
           return (data: any) => {
             if (isLeaderRef.current) {
-              return typeof target.send === "function" ? target.send(data) : undefined;
+              return typeof target.send === "function"
+                ? target.send(data)
+                : undefined;
             } else {
               // Follower tab: relay to leader tab over BroadcastChannel
-              const serialized = typeof data === "string" ? data : JSON.stringify(data);
+              const serialized =
+                typeof data === "string" ? data : JSON.stringify(data);
               channelRef.current?.postMessage({
                 type: "RELAY_OUTBOUND",
                 room,

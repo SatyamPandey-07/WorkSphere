@@ -2,75 +2,14 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import type { MiddlewareContext } from "@/lib/middleware/types";
 import { runMiddlewarePipeline } from "@/lib/middleware/chain";
+import { generateCryptographicNonce, generateCsp } from "@/lib/security/csp";
 
 export function generateCspNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
+  return generateCryptographicNonce();
 }
 
 export function buildContentSecurityPolicy(nonce: string): string {
-  const directives: Record<string, string[]> = {
-    'default-src': ["'self'"],
-    'script-src': [
-      "'self'",
-      `'nonce-${nonce}'`,
-      "'strict-dynamic'",
-      'https://*.clerk.accounts.dev',
-      'https://*.clerk.com',
-      'https://api.mapbox.com',
-      'https://events.mapbox.com',
-    ],
-    'style-src': [
-      "'self'",
-      `'nonce-${nonce}'`,
-      "'unsafe-inline'",
-      'https://api.mapbox.com',
-    ],
-    'img-src': [
-      "'self'",
-      'data:',
-      'blob:',
-      'https://images.unsplash.com',
-      'https://res.cloudinary.com',
-      'https://img.clerk.com',
-      'https://*.clerk.com',
-      'https://*.mapbox.com',
-    ],
-    'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
-    'connect-src': [
-      "'self'",
-      'https://*.clerk.accounts.dev',
-      'https://*.clerk.com',
-      'https://api.mapbox.com',
-      'https://events.mapbox.com',
-      'https://*.tiles.mapbox.com',
-      'https://api.devnet.solana.com',
-      'https://api.mainnet-beta.solana.com',
-      'wss://api.devnet.solana.com',
-      'wss://api.mainnet-beta.solana.com',
-    ],
-    'worker-src': ["'self'", 'blob:'],
-    'frame-src': [
-      "'self'",
-      'https://*.clerk.accounts.dev',
-      'https://*.clerk.com',
-    ],
-    'object-src': ["'none'"],
-    'base-uri': ["'self'"],
-    'form-action': ["'self'"],
-    'frame-ancestors': ["'none'"],
-    'upgrade-insecure-requests': [],
-  };
-
-  return Object.entries(directives)
-    .map(([key, values]) => (values.length > 0 ? `${key} ${values.join(' ')}` : key))
-    .join('; ');
+  return generateCsp(nonce);
 }
 
 function addSecurityHeaders(
@@ -112,6 +51,16 @@ const clerkMiddlewareHandler = clerkMiddleware(async (auth, request) => {
   return await runMiddlewarePipeline(request, context);
 });
 
+function isClerkConfigurationError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const msg = error.message || "";
+  return (
+    msg.includes("Clerk:") ||
+    msg.includes("Secret Key is invalid") ||
+    msg.includes("Handshake token verification failed")
+  );
+}
+
 export async function proxy(
   request: NextRequest,
   event: NextFetchEvent,
@@ -122,15 +71,41 @@ export async function proxy(
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", cspHeader);
 
-  const requestWithNonce = new NextRequest(request, { headers: requestHeaders });
-  const response = await clerkMiddlewareHandler(requestWithNonce, event);
+  const requestWithNonce = new NextRequest(request, {
+    headers: requestHeaders,
+  });
+  const secretKey = process.env.CLERK_SECRET_KEY;
+  const isDummySecret = Boolean(secretKey && secretKey.includes("dummy"));
+
+  const runFallbackPipeline = () =>
+    runMiddlewarePipeline(requestWithNonce, {
+      auth: async () => ({ userId: null, sessionClaims: null }),
+      protect: async () => ({ userId: null, sessionClaims: null }),
+      nonce,
+      csp: cspHeader,
+      requestHeaders,
+    });
+
+  let response: NextResponse;
+  if (isDummySecret) {
+    response = await runFallbackPipeline();
+  } else {
+    try {
+      response = await clerkMiddlewareHandler(requestWithNonce, event);
+    } catch (error) {
+      if (!isClerkConfigurationError(error)) {
+        throw error;
+      }
+      response = await runFallbackPipeline();
+    }
+  }
 
   return addSecurityHeaders(response, nonce, cspHeader);
 }
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff2?|ttf|otf|eot|css|js|json|txt|xml|webmanifest)|manifest\\.json|sw\\.js|service-worker\\.js|robots\\.txt).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff2?|ttf|otf|eot|css|js|json|txt|xml|webmanifest|mp3|wav|ogg)|manifest\\.json|sw\\.js|service-worker\\.js|robots\\.txt).*)",
     "/(api|trpc)(.*)",
     "/__clerk/:path*",
   ],

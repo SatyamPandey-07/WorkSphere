@@ -2,6 +2,14 @@
 
 Welcome to the WorkSphere documentation hub. Use the topic-based sections below to find setup instructions, API contracts, architecture references, feature guides, and operational documentation.
 
+- [API documentation index](./api/README.md)
+- [Anonymous ZKP check-in OpenAPI 3.1 specification](./api/zkp-checkin.openapi.yaml)
+- [Venue amenity voting OpenAPI 3.1 specification](./api/amenity-votes.openapi.yaml)
+
+## System & Infrastructure Diagnostics
+
+- [Admin Redis ping latency diagnostic metric and status thresholds](./admin/REDIS_PING_LATENCY_DIAGNOSTICS.md)
+- [Redis HMR Singleton and Connection Reuse](./REDIS_HMR_SINGLETON.md) — `globalThis` lifecycle during Next.js HMR, development and production client reuse, Upstash configuration, and connection-pooling guidance.
 - [Clerk Webhook Integration Runbook](./auth/CLERK_WEBHOOK_INTEGRATION.md) — signature verification, event handling, secret rotation, local testing, and troubleshooting.
 
 ## Getting Started & Contributor Guides
@@ -22,6 +30,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [API Reference](./API_REFERENCE.md) — high-level endpoint reference organized by feature.
 - [Smart Desk Sensor Telemetry Payload Specification & Protobuf Definitions](./iot/TELEMETRY_PAYLOAD_SPEC.md) — JSON telemetry payload schemas, Protocol Buffers definitions, HMAC-SHA256 webhook authentication, timestamp replay protection, and electrical power anomaly thresholds.
 - [Seat Hold Lease Extension API](./api/SEAT_HOLD_LEASE_EXTENSION.md) — seat-lock lease extension, fencing-token validation, and API response behavior.
+- [Rate Limiting Architecture and Route Guide](./api/rate-limiting.md) — middleware flow, route-group limits, Redis fallback behavior, 429 schema, and examples for new routes.
 - [Venue Reviews Redaction and Privacy Guarantees](./api/VENUE_REVIEWS_PRIVACY.md) — anonymous vs authenticated review responses, recursive `userId` redaction, and privacy checklist.
 - [Telemetry Gateway Fail-Closed Authentication](./api/TELEMETRY_GATEWAY_AUTH.md) — token sources, accepted headers, 503 vs 401 decision table, and request ordering for `POST /api/telemetry/batch`.
 - [Anonymous ZKP Check-In OpenAPI 3.1 Specification](./api/zkp-checkin.openapi.yaml) — anonymous check-in proof and response contract.
@@ -109,6 +118,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [Venue Accessibility Audit Guidelines](./accessibility-audit.md) — step-free access, elevator and restroom audit rubric, how the code scores accessibility, and how to review accessibility reports.
 - [Venue Action Glassmorphic Pulse Guide](./ui/GLASSMORPHIC_PULSE_GUIDE.md) — theme-specific venue action button animations, rendering, accessibility, and contrast analysis.
 - [Breadcrumb Component](./components/Breadcrumb.md) — breadcrumb component behavior and usage.
+- [BookingDatePicker Timezone Behavior](./bookings/booking-date-picker-timezone.md) — IANA timezone handling, invalid-timezone UTC fallback, and related test coverage.
 - [Floor Plan Viewer 3D](./components/FloorPlanViewer3D.md) — 3D floor-plan viewer documentation.
 - [Network Status Pill](./components/NetworkStatusPill.md) — network connectivity status component.
 
@@ -141,6 +151,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 
 ## Analytics & Sustainability
 
+- [Desk Utilization and Seat Turnover Metrics](./analytics/DESK_UTILIZATION_METRICS.md) — formulas, reservation-based occupancy, vacancy windows, geofence release behavior, and Prisma query examples with data limitations.
 - [Commuter Carbon Savings Guide](./analytics/CARBON_SAVINGS_GUIDE.md) — emission factor baselines, avoided-emissions formulas, transit mode differentials, date range presets, and CSV and team badge SVG exports.
 - [Carbon Calculation Methodology](./analytics/CARBON_CALCULATION_METHODOLOGY.md) — mode calculator constants, formulas and properties, a step-by-step transit comparison, and how the factor tables differ.
 - [Venue Carbon Footprint Methodology](./analytics/carbon-methodology.md) — venue energy against baseline, kWh and emissions formulas with an 8-hour sample, grid factor guidance, eco badge rules, and how to add telemetry signals.
@@ -156,3 +167,5 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 
 - [NotificationBell Component Guide](./NOTIFICATION_BELL_GUIDE.md) — Top navigation notification bell, live polling, optimistic mark-as-read, undo restoration, and backend API contract.
 - [Bounded Texture Cache LRU Eviction & WebGL Lifecycle](./webgl/BOUNDED_TEXTURE_CACHE.md) — Bounded WebGL texture cache, LRU eviction policies, 64MB memory budgets, and WebGL context restoration handling.
+
+- [Student Batch Verification NDJSON Streaming](./api/STUDENT_VERIFY_BATCH_NDJSON.md) � Accept negotiation, progress/completion/error event schemas, and a browser ReadableStream client example.

@@ -2,6 +2,8 @@
 
 > For Redis token-bucket TTL normalization, distributed-store failures, and the in-memory fallback path, see the [token-bucket Redis fallback guide](../architecture/TOKEN_BUCKET_REDIS_FALLBACK.md).
 
+For middleware flow diagrams, the Redis outage fallback and examples for adding limits to new routes, see the [Rate Limiting Architecture and Route Guide](./rate-limiting.md).
+
 This page documents the limits currently present in WorkSphere's code. It distinguishes the token-bucket middleware used on matched API routes from the separate tiered sliding-window configuration exposed by the shared rate-limit library. These are not interchangeable quotas.
 
 ## 1. Limits enforced by the API middleware

@@ -1,4 +1,8 @@
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
+import {
+  recordWebVitalClamped,
+  recordWebVitalDroppedNonFinite,
+} from "./webVitalsDiagnostics";
 
 export const DEFAULT_WEB_VITALS_SAMPLE_RATE = 0.2;
 export const WEB_VITALS_CONSENT_KEY = "worksphere-cookie-consent";
@@ -143,15 +147,16 @@ export function createWebVitalsPayload(
 ): WebVitalsPayload | null {
   if (!metric || typeof metric !== "object") return null;
   const candidate = metric as Record<string, unknown>;
+  if (typeof candidate.name !== "string" || !METRIC_NAMES.has(candidate.name)) {
+    return null;
+  }
+
   if (
-    typeof candidate.name !== "string" ||
-    !METRIC_NAMES.has(candidate.name) ||
     typeof candidate.value !== "number" ||
     !Number.isFinite(candidate.value) ||
-    Number.isNaN(candidate.value) ||
-    typeof candidate.rating !== "string" ||
-    !RATINGS.has(candidate.rating)
+    Number.isNaN(candidate.value)
   ) {
+    recordWebVitalDroppedNonFinite();
     return null;
   }
 
@@ -161,11 +166,27 @@ export function createWebVitalsPayload(
       : undefined;
 
   const clampedValue = Math.max(0, Math.round(candidate.value * 100) / 100);
+  if (candidate.value < 0) {
+    recordWebVitalClamped();
+  }
+
+  const rating =
+    typeof candidate.rating === "string" && RATINGS.has(candidate.rating)
+      ? (candidate.rating as WebVitalsRating)
+      : candidate.rating === undefined && candidate.name === "INP"
+        ? clampedValue <= 200
+          ? "good"
+          : clampedValue <= 500
+            ? "needs-improvement"
+            : "poor"
+        : null;
+
+  if (!rating) return null;
 
   return {
     name: candidate.name as WebVitalsMetricName,
     value: clampedValue,
-    rating: candidate.rating as WebVitalsRating,
+    rating,
     navigationType: getNavigationType(candidate.navigationType),
     deviceType: getDeviceType(),
     ...(metricId ? { metricId } : {}),
@@ -184,7 +205,12 @@ export function sendWebVitalsPayload(
     !Number.isFinite(payload.value) ||
     Number.isNaN(payload.value)
   ) {
+    recordWebVitalDroppedNonFinite();
     return;
+  }
+
+  if (payload.value < 0) {
+    recordWebVitalClamped();
   }
 
   const clampedPayload: WebVitalsPayload = {

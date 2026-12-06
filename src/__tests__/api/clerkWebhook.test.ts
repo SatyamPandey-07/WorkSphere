@@ -1,6 +1,9 @@
 import { POST } from "@/app/api/webhooks/clerk/route";
 import { prisma } from "@/lib/prisma";
 import { Webhook as StandardWebhook } from "standardwebhooks";
+docs/11084-release-checksum-verification
+
+import { randomBytes } from "node:crypto";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -407,7 +410,6 @@ describe("Clerk Webhook Handler & Verification", () => {
       expect(prisma.user.upsert).toHaveBeenCalledWith({
         where: { id: "user_minimal" },
         update: {
-          email: null,
           firstName: null,
           lastName: null,
           imageUrl:
@@ -576,7 +578,7 @@ describe("Clerk webhook user.updated null email handling (#9267)", () => {
     };
 
     const rawBody = JSON.stringify(payload);
-    const wh = new Webhook(secret);
+    const wh = new StandardWebhook(secret);
     const msgId = "msg_test_user_updated_9267";
     const now = new Date();
     const signature = wh.sign(msgId, now, rawBody);
@@ -605,7 +607,6 @@ describe("Clerk webhook user.updated null email handling (#9267)", () => {
     expect(prisma.user.upsert).toHaveBeenCalledWith({
       where: { id: "user_phone_only_9267" },
       update: {
-        email: null,
         firstName: "Gaurika",
         lastName: "Dogra",
         imageUrl: "https://img.clerk.com/avatar.png?sz=150",
@@ -619,4 +620,71 @@ describe("Clerk webhook user.updated null email handling (#9267)", () => {
       },
     });
   });
+ docs/11084-release-checksum-verification
+
+
+  it("handles user.updated when primary_email_address_id is omitted and email_addresses is empty", async () => {
+    jest.clearAllMocks();
+
+    const secret = `whsec_${randomBytes(32).toString("base64")}`;
+    process.env.CLERK_WEBHOOK_SIGNING_SECRET = secret;
+
+    const payload = {
+      type: "user.updated",
+      data: {
+        id: "user_missing_primary_10637",
+        first_name: "Bhavesh",
+        last_name: "Patil",
+        image_url: "https://img.clerk.com/avatar.png?sz=64",
+        // Deliberately omit primary_email_address_id to cover the missing-key case.
+        email_addresses: [],
+      },
+    };
+
+    const rawBody = JSON.stringify(payload);
+    const wh = new StandardWebhook(secret);
+    const msgId = "msg_test_user_updated_missing_primary_10637";
+    const now = new Date();
+    const signature = wh.sign(msgId, now, rawBody);
+
+    const req = new Request("http://localhost/api/webhooks/clerk", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "svix-id": msgId,
+        "svix-timestamp": Math.floor(now.getTime() / 1000).toString(),
+        "svix-signature": signature,
+      },
+      body: rawBody,
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toEqual({
+      success: true,
+      action: "updated",
+      userId: "user_missing_primary_10637",
+    });
+
+    // Omitting email from update preserves the user's already-stored email.
+    expect(prisma.user.upsert).toHaveBeenCalledWith({
+      where: { id: "user_missing_primary_10637" },
+      update: {
+        firstName: "Bhavesh",
+        lastName: "Patil",
+        imageUrl: "https://img.clerk.com/avatar.png?sz=150",
+      },
+      create: {
+        id: "user_missing_primary_10637",
+        email: null,
+        firstName: "Bhavesh",
+        lastName: "Patil",
+        imageUrl: "https://img.clerk.com/avatar.png?sz=150",
+      },
+    });
+  });
+
+
 });

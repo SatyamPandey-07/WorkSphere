@@ -31,6 +31,7 @@ export async function POST(req: Request, context: RouteContext) {
   const rawFenceToken =
     body.fencingToken ??
     body.fenceToken ??
+    body.token ??
     req.headers.get("x-fence-token") ??
     req.headers.get("x-fencing-token");
 
@@ -61,12 +62,19 @@ export async function POST(req: Request, context: RouteContext) {
 
   if (result.status === "REJECTED") {
     if (result.reason === "STALE_TOKEN") {
+      const expectedFenceToken =
+        result.expectedFenceToken ?? result.currentFencingToken;
+      const receivedFenceToken =
+        result.receivedFenceToken ?? String(rawFenceToken);
+
       return apiError(
         "Stale or non-monotonic fencing token rejected",
         409,
         "STALE_FENCE_TOKEN",
         {
-          currentFencingToken: result.currentFencingToken,
+          expectedFenceToken,
+          receivedFenceToken,
+          currentFencingToken: expectedFenceToken,
         },
       );
     }

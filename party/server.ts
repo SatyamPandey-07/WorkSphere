@@ -1,12 +1,14 @@
 import type * as Party from "partykit/server";
 import { onConnect as onConnectYjs } from "y-partykit";
+import { verifyToken } from "@clerk/backend";
+import { HydrationGate, SEAT_HOLDS_STORAGE_KEY } from "./holdHydration";
 
 /** Yjs rooms for collaborative collection notes: `folder-notes-{folderId}` (#3360). */
 export const FOLDER_NOTES_ROOM_PREFIX = "folder-notes-";
 
 /**
- * Yjs rooms for shared venue notes (`GroupNotesEditor`): `notes-{venueId}`.
- * They are not folders, so any signed-in user may edit them.
+- Yjs rooms for shared venue notes (`GroupNotesEditor`): `notes-{venueId}`.
+- They are not folders, so any signed-in user may edit them.
  */
 export const GROUP_NOTES_ROOM_PREFIX = "notes-";
 
@@ -17,14 +19,17 @@ export function folderIdFromRoom(roomId: string): string {
   if (roomId.startsWith("folder-")) return roomId.slice("folder-".length);
   return roomId;
 }
-import { verifyToken } from "@clerk/backend";
-import { HydrationGate, SEAT_HOLDS_STORAGE_KEY } from "./holdHydration";
 
 type SeatStatus = "green" | "yellow" | "red";
 
 // Music genre options for the quick-select dropdown (issue #2077)
 export type MusicGenre =
-  "Lo-Fi" | "Jazz" | "Pop" | "Classical" | "None" | "Loud";
+  | "Lo-Fi"
+  | "Jazz"
+  | "Pop"
+  | "Classical"
+  | "None"
+  | "Loud";
 
 const VALID_MUSIC_GENRES: readonly MusicGenre[] = [
   "Lo-Fi",
@@ -89,6 +94,16 @@ export interface PresenceUser {
   lastActive: number;
 }
 
+/** Collaborative whiteboard peer typing state (#9258) */
+export interface PeerTypingEntry {
+  blockId: string;
+  isTyping: boolean;
+  peerId: string;
+  userName: string;
+  avatarUrl?: string;
+  updatedAt: number;
+}
+
 /** Distributed seat-hold lock representation (#3522) */
 export interface SeatHold {
   seatId: string;
@@ -140,6 +155,9 @@ export default class WorkspaceServer implements Party.Server {
   private roomPresence = new Map<string, PresenceUser>();
   private presenceCleanupInterval?: ReturnType<typeof setInterval>;
 
+  // Collaborative whiteboard peer typing state keyed by connection ID (#9258)
+  private activePeerTypers = new Map<string, PeerTypingEntry>();
+
   private heartbeatInterval?: ReturnType<typeof setInterval>;
   private connectionStates = new Map<
     string,
@@ -172,6 +190,7 @@ export default class WorkspaceServer implements Party.Server {
           // seatCheckins, connectionStates, and seatCheckinLocks don't accumulate
           // indefinitely after abrupt disconnects (Issue #1936).
           this.connectionStates.delete(connId);
+          this.clearConnectionTyping(connId);
           if (this.seatCheckins.has(connId)) {
             const prev = this.seatCheckins.get(connId)!;
             this.seatCheckins.delete(connId);
@@ -190,6 +209,7 @@ export default class WorkspaceServer implements Party.Server {
           }
           conn.close();
           this.connectionStates.delete(connId);
+          this.clearConnectionTyping(connId);
           if (this.seatCheckins.has(connId)) {
             const prev = this.seatCheckins.get(connId)!;
             this.seatCheckins.delete(connId);
@@ -203,6 +223,27 @@ export default class WorkspaceServer implements Party.Server {
     }, 15000);
   }
 
+  /**
+- Evicts any stale presence entries belonging to `userId` on other connection IDs
+- so rapid tab switches / reconnects never create duplicate peer entries (#9266).
+   */
+  private evictDuplicateUserPresence(userId: string, activeConnId: string): void {
+    for (const [existingConnId, existingUser] of this.roomPresence.entries()) {
+      if (existingConnId !== activeConnId && existingUser.userId === userId) {
+        this.roomPresence.delete(existingConnId);
+        this.room.broadcast(
+          JSON.stringify({
+            type: "presence_remove",
+            userId: existingUser.userId,
+            userName: existingUser.userName,
+            connId: existingConnId,
+          }),
+          [activeConnId],
+        );
+      }
+    }
+  }
+
   pruneInactivePresence(now: number = Date.now()): number {
     let pruned = 0;
     for (const [connId, presence] of this.roomPresence.entries()) {
@@ -210,6 +251,7 @@ export default class WorkspaceServer implements Party.Server {
       const isInactive = now - presence.lastActive > 15000;
       if (!conn || isInactive) {
         this.roomPresence.delete(connId);
+        this.clearConnectionTyping(connId);
         this.room.broadcast(
           JSON.stringify({
             type: "presence_remove",
@@ -226,6 +268,27 @@ export default class WorkspaceServer implements Party.Server {
 
   getRoomPresence(): PresenceUser[] {
     return Array.from(this.roomPresence.values());
+  }
+
+  getActivePeerTypers(): PeerTypingEntry[] {
+    return Array.from(this.activePeerTypers.values());
+  }
+
+  private clearConnectionTyping(connId: string): void {
+    const existing = this.activePeerTypers.get(connId);
+    if (!existing) return;
+    this.activePeerTypers.delete(connId);
+    this.room.broadcast(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: existing.blockId,
+        isTyping: false,
+        peerId: existing.peerId,
+        userName: existing.userName,
+        ...(existing.avatarUrl ? { avatarUrl: existing.avatarUrl } : {}),
+      }),
+      [connId],
+    );
   }
 
   async onConnect(conn: Party.Connection, ctx: Party.ConnectionContext) {
@@ -301,6 +364,10 @@ export default class WorkspaceServer implements Party.Server {
       userId: verifiedUserId,
     });
 
+    if (verifiedUserId) {
+      this.evictDuplicateUserPresence(verifiedUserId, conn.id);
+    }
+
     // Bring newly connected clients up to speed on current seat availability
     // (#703) so rings render correctly before any new check-in event fires.
     // A snapshot goes to this connection only, so it is stamped with the latest
@@ -353,6 +420,20 @@ export default class WorkspaceServer implements Party.Server {
       );
     }
 
+    // Send active peer typing states to newly connected client (#9258)
+    for (const entry of this.activePeerTypers.values()) {
+      conn.send(
+        JSON.stringify({
+          type: "PEER_TYPING",
+          blockId: entry.blockId,
+          isTyping: entry.isTyping,
+          peerId: entry.peerId,
+          userName: entry.userName,
+          ...(entry.avatarUrl ? { avatarUrl: entry.avatarUrl } : {}),
+        }),
+      );
+    }
+
     // Send active seat holds snapshot so new viewers immediately see held seats (#3522)
     if (this.seatHolds.size > 0) {
       this.sendSeatHoldsSnapshot(conn);
@@ -384,9 +465,9 @@ export default class WorkspaceServer implements Party.Server {
   }
 
   /**
-   * Queues every message that arrives while persisted seat holds are still
-   * loading, then replays them in order so lock validation is strictly
-   * serialized against the restored lease table (#7954).
+- Queues every message that arrives while persisted seat holds are still
+- loading, then replays them in order so lock validation is strictly
+- serialized against the restored lease table (#7954).
    */
   onMessage(message: string, sender: Party.Connection) {
     this.holdGate.run(() => this.processMessage(message, sender));
@@ -416,7 +497,68 @@ export default class WorkspaceServer implements Party.Server {
         return;
       }
 
-      // Room awareness presence updates (#3438)
+      // Collaborative whiteboard peer typing indicator broadcast (#9258)
+      if (parsed.type === "PEER_TYPING") {
+        const blockId =
+          typeof parsed.blockId === "string" ? parsed.blockId.trim() : "";
+        if (!blockId || typeof parsed.isTyping !== "boolean") {
+          return;
+        }
+
+        const resolvedPeerId =
+          typeof state?.userId === "string" && state.userId.length > 0
+            ? state.userId
+            : typeof parsed.peerId === "string" && parsed.peerId.trim().length > 0
+              ? parsed.peerId.trim()
+              : sender.id;
+
+        if (
+          typeof state?.userId === "string" &&
+          state.userId.length > 0 &&
+          typeof parsed.peerId === "string" &&
+          parsed.peerId.length > 0 &&
+          parsed.peerId !== state.userId
+        ) {
+          return;
+        }
+
+        const resolvedUserName =
+          typeof parsed.userName === "string" && parsed.userName.trim().length > 0
+            ? parsed.userName.trim()
+            : String((sender.state as any)?.name || "Collaborator");
+
+        const resolvedAvatarUrl =
+          typeof parsed.avatarUrl === "string" && parsed.avatarUrl.length > 0
+            ? parsed.avatarUrl
+            : undefined;
+
+        const outboundPayload = {
+          type: "PEER_TYPING" as const,
+          blockId,
+          isTyping: parsed.isTyping,
+          peerId: resolvedPeerId,
+          userName: resolvedUserName,
+          ...(resolvedAvatarUrl ? { avatarUrl: resolvedAvatarUrl } : {}),
+        };
+
+        if (parsed.isTyping) {
+          this.activePeerTypers.set(sender.id, {
+            blockId,
+            isTyping: true,
+            peerId: resolvedPeerId,
+            userName: resolvedUserName,
+            avatarUrl: resolvedAvatarUrl,
+            updatedAt: Date.now(),
+          });
+        } else {
+          this.activePeerTypers.delete(sender.id);
+        }
+
+        this.room.broadcast(JSON.stringify(outboundPayload), [sender.id]);
+        return;
+      }
+
+      // Room awareness presence updates (#3438, #9266)
       if (parsed.type === "presence_update") {
         const authenticatedUserId = state?.userId;
 
@@ -426,6 +568,8 @@ export default class WorkspaceServer implements Party.Server {
         ) {
           return;
         }
+
+        this.evictDuplicateUserPresence(authenticatedUserId, sender.id);
 
         const presence: PresenceUser = {
           userId: authenticatedUserId,
@@ -454,7 +598,7 @@ export default class WorkspaceServer implements Party.Server {
         return;
       }
 
-      // Presence heartbeat (every 5s from client) (#3438)
+      // Presence heartbeat (every 5s from client) (#3438, #9266)
       if (parsed.type === "presence_heartbeat") {
         const authenticatedUserId = state?.userId;
 
@@ -464,6 +608,8 @@ export default class WorkspaceServer implements Party.Server {
         ) {
           return;
         }
+
+        this.evictDuplicateUserPresence(authenticatedUserId, sender.id);
 
         const now = Date.now();
         const existing = this.roomPresence.get(sender.id);
@@ -717,7 +863,11 @@ export default class WorkspaceServer implements Party.Server {
   // Clear a disconnecting user's seat check-in so they don't count toward
   // a venue's availability after they've left (#703).
   onClose(conn: Party.Connection) {
+    const activeConnection = this.room.getConnection(conn.id);
+    if (activeConnection && activeConnection !== conn) return;
+
     this.connectionStates.delete(conn.id);
+    this.clearConnectionTyping(conn.id);
     this.handleSeatCheckout(conn);
     this.holdGate.run(() => this.handleConnectionSeatHoldsCleanup(conn.id));
     for (const [noteId, lease] of this.stickyNoteLeases) {
@@ -1120,7 +1270,7 @@ export default class WorkspaceServer implements Party.Server {
   }
 
   /**
-   * Sweeps expired seat holds and broadcasts unlock events (#3522).
+- Sweeps expired seat holds and broadcasts unlock events (#3522).
    */
   pruneExpiredSeatHolds(now: number = Date.now()): number {
     let expiredCount = 0;
@@ -1149,10 +1299,10 @@ export default class WorkspaceServer implements Party.Server {
   }
 
   /**
-   * Restores unexpired hold leases from room storage after a cold start or
-   * hibernation wake (#7954). Expired leases are discarded rather than
-   * revived, and connection indexes are rebuilt so ownership checks and
-   * disconnect cleanup keep working.
+- Restores unexpired hold leases from room storage after a cold start or
+- hibernation wake (#7954). Expired leases are discarded rather than
+- revived, and connection indexes are rebuilt so ownership checks and
+- disconnect cleanup keep working.
    */
   private async hydrateSeatHolds(): Promise<void> {
     const stored = await this.room.storage.get<SeatHold[]>(
@@ -1188,9 +1338,9 @@ export default class WorkspaceServer implements Party.Server {
   }
 
   /**
-   * Writes the current lease table to room storage. Writes are coalesced into
-   * one per tick and skipped while hydration is running, so a half-loaded
-   * (empty) table can never overwrite the persisted leases.
+- Writes the current lease table to room storage. Writes are coalesced into
+- one per tick and skipped while hydration is running, so a half-loaded
+- (empty) table can never overwrite the persisted leases.
    */
   private persistSeatHolds(): void {
     if (!this.room.storage || !this.holdGate.isReady || this.persistScheduled) {
@@ -1209,10 +1359,10 @@ export default class WorkspaceServer implements Party.Server {
   }
 
   /**
-   * Sends a direct `lock_expired` frame to the connection that owned an
-   * expired hold, so its client can offer a one-click renewal (#7943).
-   * Renewal itself reuses `seat_hold_request`, which already re-acquires
-   * atomically and rejects with `seat_hold_rejected` if someone else won it.
+- Sends a direct `lock_expired` frame to the connection that owned an
+- expired hold, so its client can offer a one-click renewal (#7943).
+- Renewal itself reuses `seat_hold_request`, which already re-acquires
+- atomically and rejects with `seat_hold_rejected` if someone else won it.
    */
   private notifyLockExpired(hold: SeatHold, now: number) {
     const conn =

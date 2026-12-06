@@ -8,7 +8,13 @@ import { rateLimit } from "@/lib/rateLimit";
 
 export async function GET(req: Request) {
   try {
-    const { userId } = await auth();
+    let userId: string | null = null;
+    try {
+      const authState = await auth();
+      userId = authState?.userId ?? null;
+    } catch {
+      userId = null;
+    }
 
     // Public endpoint that writes a challenge row: throttle per caller.
     const ip =
@@ -54,6 +60,23 @@ export async function GET(req: Request) {
 
     return NextResponse.json(options);
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    const code = (error as { code?: string })?.code;
+    if (
+      code === "P1001" ||
+      code === "P1000" ||
+      code === "ECONNREFUSED" ||
+      msg.includes("ECONNREFUSED") ||
+      msg.includes("Can't reach database server")
+    ) {
+      return NextResponse.json(
+        {
+          error: "Passkey authentication unavailable while database is offline",
+          code: "DATABASE_UNAVAILABLE",
+        },
+        { status: 503 },
+      );
+    }
     console.error("Error generating authentication options:", error);
     return NextResponse.json(
       { error: "Failed to generate passkey authentication options" },

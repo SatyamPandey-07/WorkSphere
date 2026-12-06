@@ -39,5 +39,43 @@ describe("VenueSearchInput Escape & aria-expanded sync", () => {
     fireEvent.focus(input);
     expect(input.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId("venue-search-history-dropdown")).toBeTruthy();
+ docs/11084-release-checksum-verification
+
+  });
+
+  it("ignores Enter while IME composition is active and submits once composition ends", () => {
+    const onSubmit = jest.fn();
+    render(
+      <VenueSearchInput
+        value="渋谷"
+        onChange={jest.fn()}
+        onSubmit={onSubmit}
+        historyItems={["渋谷"]}
+      />,
+    );
+
+    const input = screen.getByTestId("venue-search-input");
+    fireEvent.focus(input);
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+
+    // Pressing Enter during active IME composition should not submit or close dropdown
+    fireEvent.keyDown(input, {
+      key: "Enter",
+      code: "Enter",
+      isComposing: true,
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+
+    // Pressing Enter after composition finishes submits the query
+    fireEvent.keyDown(input, {
+      key: "Enter",
+      code: "Enter",
+      isComposing: false,
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith("渋谷");
+    expect(input.getAttribute("aria-expanded")).toBe("false");
+
   });
 });

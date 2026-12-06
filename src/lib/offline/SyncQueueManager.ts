@@ -48,7 +48,7 @@ export class SyncQueueManager {
     this.maxDelayMs = options.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
     this.warningToastHandler = options.onWarningToast;
 
-    if (typeof window !== "undefined") {
+    if (typeof globalThis !== "undefined") {
       if (typeof BroadcastChannel !== "undefined") {
         try {
           this.channel = new BroadcastChannel(SYNC_QUEUE_CHANNEL);
@@ -62,9 +62,11 @@ export class SyncQueueManager {
         }
       }
 
-      window.addEventListener("online", () => {
-        void this.syncAll();
-      });
+      if (typeof globalThis.addEventListener === "function") {
+        globalThis.addEventListener("online", () => {
+          void this.syncAll();
+        });
+      }
     }
   }
 
@@ -97,8 +99,12 @@ export class SyncQueueManager {
       this.warningToastShown = true;
       if (this.warningToastHandler) {
         this.warningToastHandler(message);
-      } else if (typeof window !== "undefined") {
-        window.dispatchEvent(
+      } else if (
+        typeof globalThis !== "undefined" &&
+        typeof globalThis.dispatchEvent === "function" &&
+        typeof CustomEvent !== "undefined"
+      ) {
+        globalThis.dispatchEvent(
           new CustomEvent("worksphere:toast", {
             detail: { message, type: "warning" },
           }),

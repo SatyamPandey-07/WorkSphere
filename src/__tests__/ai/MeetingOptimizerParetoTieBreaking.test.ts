@@ -1,5 +1,6 @@
 import {
   MeetingOptimizer,
+  PARETO_SCORING_PRESETS,
   type CandidateVenue,
 } from "@/core/ai/MeetingOptimizer";
 
@@ -101,7 +102,10 @@ describe("MeetingOptimizer Pareto Frontier Deterministic Tie-Breaking (#10426)",
         acousticQuietness: 40,
       };
 
-      const result = optimizer.rankVenuesPareto([venueExtremeQuiet, venueBalanced]);
+      const result = optimizer.rankVenuesPareto([
+        venueExtremeQuiet,
+        venueBalanced,
+      ]);
       expect(result.paretoFrontier).toHaveLength(2);
       const frontierIds = result.paretoFrontier.map((v) => v.id);
       expect(frontierIds).toContain("v-quiet");
@@ -145,27 +149,202 @@ describe("MeetingOptimizer Pareto Frontier Deterministic Tie-Breaking (#10426)",
   describe("Permutation Independence & Stable Ordering", () => {
     it("guarantees identical Pareto ranking across all input permutations", () => {
       const candidates: CandidateVenue[] = [
-        { id: "c1", name: "C1", travelFairness: 90, wifiReliability: 50, acousticQuietness: 70 },
-        { id: "c2", name: "C2", travelFairness: 60, wifiReliability: 95, acousticQuietness: 75 },
-        { id: "c3", name: "C3", travelFairness: 50, wifiReliability: 50, acousticQuietness: 50 }, // Dominated
-        { id: "c4", name: "C4", travelFairness: 75, wifiReliability: 75, acousticQuietness: 85 },
-        { id: "c5", name: "C5", travelFairness: 75, wifiReliability: 75, acousticQuietness: 85 }, // Duplicate scores of C4
+        {
+          id: "c1",
+          name: "C1",
+          travelFairness: 90,
+          wifiReliability: 50,
+          acousticQuietness: 70,
+        },
+        {
+          id: "c2",
+          name: "C2",
+          travelFairness: 60,
+          wifiReliability: 95,
+          acousticQuietness: 75,
+        },
+        {
+          id: "c3",
+          name: "C3",
+          travelFairness: 50,
+          wifiReliability: 50,
+          acousticQuietness: 50,
+        }, // Dominated
+        {
+          id: "c4",
+          name: "C4",
+          travelFairness: 75,
+          wifiReliability: 75,
+          acousticQuietness: 85,
+        },
+        {
+          id: "c5",
+          name: "C5",
+          travelFairness: 75,
+          wifiReliability: 75,
+          acousticQuietness: 85,
+        }, // Duplicate scores of C4
       ];
 
       // Multiple permutations of the candidate array
       const perm1 = [...candidates];
-      const perm2 = [candidates[4], candidates[2], candidates[0], candidates[3], candidates[1]];
-      const perm3 = [candidates[1], candidates[3], candidates[4], candidates[0], candidates[2]];
+      const perm2 = [
+        candidates[4],
+        candidates[2],
+        candidates[0],
+        candidates[3],
+        candidates[1],
+      ];
+      const perm3 = [
+        candidates[1],
+        candidates[3],
+        candidates[4],
+        candidates[0],
+        candidates[2],
+      ];
 
       const res1 = optimizer.rankVenuesPareto(perm1);
       const res2 = optimizer.rankVenuesPareto(perm2);
       const res3 = optimizer.rankVenuesPareto(perm3);
 
-      expect(res1.paretoFrontier.map((v) => v.id)).toEqual(res2.paretoFrontier.map((v) => v.id));
-      expect(res2.paretoFrontier.map((v) => v.id)).toEqual(res3.paretoFrontier.map((v) => v.id));
+      expect(res1.paretoFrontier.map((v) => v.id)).toEqual(
+        res2.paretoFrontier.map((v) => v.id),
+      );
+      expect(res2.paretoFrontier.map((v) => v.id)).toEqual(
+        res3.paretoFrontier.map((v) => v.id),
+      );
 
-      expect(res1.dominatedVenues.map((v) => v.id)).toEqual(res2.dominatedVenues.map((v) => v.id));
-      expect(res1.rankedVenues.map((v) => v.id)).toEqual(res2.rankedVenues.map((v) => v.id));
+      expect(res1.dominatedVenues.map((v) => v.id)).toEqual(
+        res2.dominatedVenues.map((v) => v.id),
+      );
+      expect(res1.rankedVenues.map((v) => v.id)).toEqual(
+        res2.rankedVenues.map((v) => v.id),
+      );
+    });
+  });
+
+  describe("lowLatency Scoring Preset & Deterministic Tie-Breaking (#10633)", () => {
+    it("preserves existing presets alongside the new lowLatency preset", () => {
+      expect(Object.keys(PARETO_SCORING_PRESETS)).toEqual(
+        expect.arrayContaining([
+          "balanced",
+          "travelFirst",
+          "quietFocus",
+          "lowLatency",
+        ]),
+      );
+      expect(
+        PARETO_SCORING_PRESETS.lowLatency.weights.lowJitter,
+      ).toBeGreaterThan(PARETO_SCORING_PRESETS.balanced.weights.lowJitter);
+    });
+
+    it("prioritizes low-jitter venues when ranking with the lowLatency preset", () => {
+      const highJitter: CandidateVenue = {
+        id: "v-high-jitter",
+        name: "High Jitter Hub",
+        travelFairness: 85,
+        wifiReliability: 85,
+        acousticQuietness: 85,
+        jitterMs: 45,
+      };
+      const lowJitter: CandidateVenue = {
+        id: "v-low-jitter",
+        name: "Low Jitter Fiber Hub",
+        travelFairness: 80,
+        wifiReliability: 84,
+        acousticQuietness: 80,
+        jitterMs: 4,
+      };
+
+      // Under balanced preset, highJitter dominates on the 3 base objectives
+      const balancedResult = optimizer.rankVenuesPareto(
+        [highJitter, lowJitter],
+        { preset: "balanced" },
+      );
+      expect(balancedResult.paretoFrontier.map((v) => v.id)).toEqual([
+        "v-high-jitter",
+      ]);
+
+      // Under lowLatency preset, lowJitter is preserved on the frontier and ranked first
+      const lowLatencyResult = optimizer.rankVenuesPareto(
+        [highJitter, lowJitter],
+        { preset: "lowLatency" },
+      );
+      expect(lowLatencyResult.paretoFrontier.map((v) => v.id)).toEqual([
+        "v-low-jitter",
+        "v-high-jitter",
+      ]);
+    });
+
+    it("breaks ties deterministically under lowLatency by jitter, wifiReliability, travelFairness, and stable ID", () => {
+      // Same weighted total under lowLatency (1*TF + 2*WiFi + 1*Quiet + 2*(100 - jitterMs)):
+      // venueA: 70 + 2*80 + 70 + 2*90 = 480 (jitterMs: 10)
+      // venueB: 70 + 2*85 + 80 + 2*80 = 480 (jitterMs: 20)
+      const venueA: CandidateVenue = {
+        id: "v-tie-lower-jitter",
+        name: "Lower Jitter Tie",
+        travelFairness: 70,
+        wifiReliability: 80,
+        acousticQuietness: 70,
+        jitterMs: 10,
+      };
+      const venueB: CandidateVenue = {
+        id: "v-tie-higher-jitter",
+        name: "Higher Jitter Tie",
+        travelFairness: 70,
+        wifiReliability: 85,
+        acousticQuietness: 80,
+        jitterMs: 20,
+      };
+
+      const res1 = optimizer.rankVenuesPareto([venueB, venueA], {
+        preset: "lowLatency",
+      });
+      const res2 = optimizer.rankVenuesPareto([venueA, venueB], {
+        preset: "lowLatency",
+      });
+
+      expect(res1.paretoFrontier.map((v) => v.id)).toEqual([
+        "v-tie-lower-jitter",
+        "v-tie-higher-jitter",
+      ]);
+      expect(res2.paretoFrontier.map((v) => v.id)).toEqual([
+        "v-tie-lower-jitter",
+        "v-tie-higher-jitter",
+      ]);
+
+      // Identical scores & jitter break ties deterministically by stable ID
+      const identicalZ: CandidateVenue = {
+        id: "z-node",
+        name: "Z Node",
+        travelFairness: 80,
+        wifiReliability: 90,
+        acousticQuietness: 80,
+        jitterMs: 5,
+      };
+      const identicalA: CandidateVenue = {
+        id: "a-node",
+        name: "A Node",
+        travelFairness: 80,
+        wifiReliability: 90,
+        acousticQuietness: 80,
+        jitterMs: 5,
+      };
+      const tieIdRes = optimizer.rankVenuesPareto([identicalZ, identicalA], {
+        preset: "lowLatency",
+      });
+      expect(tieIdRes.paretoFrontier.map((v) => v.id)).toEqual([
+        "a-node",
+        "z-node",
+      ]);
+    });
+
+    it("throws RangeError when an unsupported preset is supplied", () => {
+      expect(() =>
+        optimizer.rankVenuesPareto([], {
+          preset: "unknownPreset" as any,
+        }),
+      ).toThrow(RangeError);
     });
   });
 });

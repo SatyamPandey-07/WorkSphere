@@ -53,6 +53,14 @@ import {
   type WebVitalsPayload,
 } from "@/lib/telemetry/webVitalsReporter";
 import { POST } from "@/app/api/telemetry/vitals/route";
+import {
+  getWebVitalsDiagnosticsSnapshot,
+  resetWebVitalsDiagnostics,
+} from "@/lib/telemetry/webVitalsDiagnostics";
+import {
+  buildSystemVitalsSnapshot,
+  formatSystemVitalsPrometheus,
+} from "@/lib/export/domain/systemVitalExporter";
 
 const validPayload: WebVitalsPayload = {
   name: "LCP",
@@ -390,6 +398,45 @@ describe("client Web Vitals reporter", () => {
     expect(mockSendBeacon).not.toHaveBeenCalled();
   });
 
+  it("derives INP rating when optional rating metadata is missing", () => {
+    const good = createWebVitalsPayload(
+      makeMetric({
+        name: "INP",
+        value: 180,
+        rating: undefined as unknown as Metric["rating"],
+      }),
+    );
+
+    const needsImprovement = createWebVitalsPayload(
+      makeMetric({
+        name: "INP",
+        value: 350,
+        rating: undefined as unknown as Metric["rating"],
+      }),
+    );
+
+    const poor = createWebVitalsPayload(
+      makeMetric({
+        name: "INP",
+        value: 600,
+        rating: undefined as unknown as Metric["rating"],
+      }),
+    );
+
+    expect(good).toEqual(
+      expect.objectContaining({ value: 180, rating: "good" }),
+    );
+    expect(needsImprovement).toEqual(
+      expect.objectContaining({
+        value: 350,
+        rating: "needs-improvement",
+      }),
+    );
+    expect(poor).toEqual(
+      expect.objectContaining({ value: 600, rating: "poor" }),
+    );
+  });
+
   it("clamps negative metric values to zero and rounds floating values", () => {
     const negativePayload = createWebVitalsPayload(
       makeMetric({ value: -12.4 }),
@@ -549,5 +596,69 @@ describe("POST /api/telemetry/vitals", () => {
         value: 0,
       }),
     );
+  });
+
+  describe("Web Vitals diagnostics & admin vitals snapshot (#10631)", () => {
+    beforeEach(() => {
+      resetWebVitalsDiagnostics();
+    });
+
+    it("increments clampedCount and droppedNonFiniteCount on clamp/drop and exposes them in SystemVitalsSnapshot", async () => {
+      // Client clamps negative value
+      const clamped = createWebVitalsPayload(makeMetric({ value: -12.4 }));
+      expect(clamped?.value).toBe(0);
+
+      // Client drops non-finite values
+      expect(createWebVitalsPayload(makeMetric({ value: NaN }))).toBeNull();
+      expect(
+        createWebVitalsPayload(makeMetric({ value: Infinity })),
+      ).toBeNull();
+
+      // Ingestion endpoint rejects negative value
+      const badRes = await POST(
+        makeRequest(JSON.stringify({ ...validPayload, value: -5.2 })),
+      );
+      expect(badRes.status).toBe(400);
+
+      const diagnostics = getWebVitalsDiagnosticsSnapshot();
+      expect(diagnostics.clampedCount).toBe(1);
+      expect(diagnostics.droppedNonFiniteCount).toBe(3);
+      expect(diagnostics.totalSanitizedOrDropped).toBe(4);
+      expect(diagnostics.lastEventAtMs).not.toBeNull();
+
+      const snapshot = buildSystemVitalsSnapshot();
+      expect(snapshot.webVitalsDiagnostics).toEqual(diagnostics);
+
+      const prom = formatSystemVitalsPrometheus(snapshot);
+      expect(prom).toContain("worksphere_web_vitals_clamped_total 1");
+      expect(prom).toContain(
+        "worksphere_web_vitals_dropped_non_finite_total 3",
+      );
+      expect(prom).toContain(
+        "worksphere_web_vitals_sanitized_or_dropped_total 4",
+      );
+    });
+  });
+
+  describe("Web Vitals timestamp validation (#10638)", () => {
+    it("rejects negative, zero, and non-numeric timestamps with HTTP 400", async () => {
+      for (const badTimestamp of [-1000, 0, "1800000000000", null]) {
+        const res = await POST(
+          makeRequest(
+            JSON.stringify({
+              ...validPayload,
+              timestamp: badTimestamp,
+            }),
+          ),
+        );
+        expect(res.status).toBe(400);
+        const json = await res.json();
+        expect(json.error).toBe(
+          "Invalid timestamp: timestamp must be a positive finite number",
+        );
+      }
+
+      expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
   });
 });

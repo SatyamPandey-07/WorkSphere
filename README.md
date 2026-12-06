@@ -33,7 +33,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-148%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-151%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
@@ -51,11 +51,22 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-148-active-rockstars"><b>👥 Contributors (148)</b></a> •
+  <a href="#-contributors-151-active-rockstars"><b>👥 Contributors (151)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
 </div>
+
+---
+
+### ⚡ Quick Start (60 Seconds)
+
+```bash
+git clone https://github.com/SatyamPandey-07/WorkSphere.git && cd WorkSphere && npm install --legacy-peer-deps
+cp .env.example .env.local && npm run dev
+```
+
+Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranked workspaces, real-time noise/WiFi telemetry, and instant seat booking! _(See [Quickstart & Environment Setup](#-quickstart) below for PostgreSQL/Redis & optional keys.)_
 
 ---
 
@@ -74,9 +85,9 @@
 
 ---
 
-### 🚀 Contributors (148 Active Rockstars)
+### 🚀 Contributors (151 Active Rockstars)
 
-A massive thank you to all **148 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **151 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1016,6 +1027,24 @@ A massive thank you to all **148 brilliant contributors and bots** building Work
         <sub><b>RitikaDevi-12</b></sub>
       </a>
     </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/jerittajancy08-eng">
+        <img src="https://avatars.githubusercontent.com/u/228553216?v=4" width="55px;" height="55px;" alt="jerittajancy08-eng" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>jerittajancy08-eng</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/bhavana4123">
+        <img src="https://avatars.githubusercontent.com/u/167768051?v=4" width="55px;" height="55px;" alt="bhavana4123" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>bhavana4123</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Bushra-Mahek">
+        <img src="https://avatars.githubusercontent.com/u/185196115?v=4" width="55px;" height="55px;" alt="Bushra-Mahek" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Bushra-Mahek</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 
@@ -1089,6 +1118,34 @@ A massive thank you to all **148 brilliant contributors and bots** building Work
 - **Authentication Middleware Pipeline & Token Bucket Fallback Telemetry**: Hardened auth/CSRF/security-header middleware pipeline paired with degraded-mode rate-limiter fallback metrics (`src/lib/ratelimit/tokenBucketFallback.ts`).
 - **Mesh Latency Ping Overlay & Ambient Peak Noise Alerts**: Live P2P mesh latency ping visualizer (`src/components/p2p/PeerTopologyVisualizer.tsx`) and ambient decibel peak alert toasts (`src/components/audio/SoundLevelMeter.tsx`).
 - **Whiteboard Guest Preview Mode & ZKP Animated Progress Ring**: Role-based read-only guest preview mode for collaborative whiteboards and an optional SVG progress ring in ZKP witness generation (`src/components/student/StudentDiscountVerification.tsx`).
+- **Admin Redis Ping Latency & HMR Singleton Guard**: Real-time Redis ping latency telemetry in admin diagnostics paired with HMR-safe Redis singleton initialization (`src/lib/redis.ts`).
+- **Batch Check-In Attestation Verification**: Server-side batch check-in cryptographic attestation verification for multi-seat venue check-ins.
+- **Streaming Student ZKP Batch Verification**: NDJSON per-item progress streaming in `/api/student/verify-batch` for real-time batch verification feedback.
+- **Monotonic Seat Hold Fence Tokens & Ambient Noise Threshold Badge**: Monotonic fence token validation for seat hold lock extensions (`src/lib/locks/seatHoldLock.ts`) and decibel threshold alert badges in ambient noise sparklines.
+- **NomadDeskPass QR PNG Export & SSRF Webhook Docs**: High-resolution `qrcode.react` + `html-to-image` passcard export (`src/components/bookings/NomadDeskPass.tsx`) and hardened webhook SSRF redirect revalidation docs.
+- **HMAC-SHA256 NFC Check-In & Per-Gateway Credential Rotation**: Replay-safe NFC tap verification replacing weak hashes (`#10704`) paired with scoped gateway credential enrollment and zero-downtime key rotation (`src/lib/telemetry/gatewayAuthRegistry.ts`).
+- **Bounded Multi-Agent Tool Loop & Live Folder ACL Revocation**: Schema-validated bounded tool execution in `MultiAgentOrchestrator` and instant PartyKit folder ACL revocation (`src/lib/realtime/folderAclLease.ts`).
+- **Scope 2 Emissions Ledger & DTN Bundle Recovery**: Auditable venue electricity consumption and Scope 2 carbon ledger (`src/lib/sustainability/scope2Ledger.ts`) alongside durable DTN bundle ingestion and fragment recovery (`src/app/api/network/dtn/route.ts`).
+- **Replayable SSE Availability & Recurring Reservation Series**: Multi-instance replayable SSE seat availability streaming (`src/lib/reservations/replayableStream.ts`) and atomic database-backed recurring reservation series (`src/app/api/seats/recurring-availability/route.ts`).
+- **Svix Webhook Inbox Deduplication & Canonical Sensor Identity**: Tombstone-ordered Svix webhook inbox deduplication (`src/app/api/webhooks/clerk/route.ts`) and canonical per-device telemetry event ordering (`src/lib/telemetry/canonicalEventIdentity.ts`).
+- **WebGPU Capability Diagnostics & JSON Export**: Interactive WebGPU adapter/limit diagnostics panel with one-click JSON export (`src/components/admin/WebGpuCapabilityPanel.tsx`, `src/lib/webgpu/capabilityReport.ts`).
+- **Scope 2 RFC 4180 CSV Exporter & Recurring Series Dry-Run Preview**: Formula-safe CSV export for venue emissions (`src/lib/sustainability/scope2Ledger.ts`) and non-mutating conflict dry-run previews for recurring reservations (`src/app/api/seats/recurring-availability/route.ts`).
+- **Folder ACL Expiry Warnings & Replayable SSE Heartbeats**: 30-second `lease_expiring` warning events (`src/lib/realtime/folderAclLease.ts`) and proxy keepalive heartbeat frames on replayable SSE streams (`src/lib/reservations/replayableStream.ts`).
+- **DTN Priority Queue Fragment Ingestion & RPC Failover Guard**: Priority-ordered DTN bundle ingestion (`src/core/network/DTNBundlesInbox.ts`) paired with unhandled-rejection guards on multi-endpoint Solana RPC failover (`src/lib/solana/rpcClusterPool.ts`).
+- **Multi-Agent Tool Latency Metrics & Gateway Last-Used Tracking**: Per-step tool latency reporting in `MultiAgentOrchestrator` and non-blocking `lastUsedAt` auditing in `gatewayAuthRegistry`.
+- **Monotonic Mesh Key-Epoch Rotation & Dual-Epoch Overlap**: Forward-secure `keyEpoch` frame headers with dual-epoch decryption overlap for zero-drop mesh key rotation (`src/lib/realtime/meshKeyEpochFrames.ts`).
+- **Bounded Solana RPC Latency Window & DTN Digest Verification**: Sliding-window per-endpoint latency tracking in `rpcClusterPool` and SHA-256 payload integrity checks in `DTNBundlesInbox`.
+- **Multi-Agent Cumulative Tool Budget Guard & ACL Lease Renewal**: `maxTotalToolDurationMs` execution budget enforcement (`src/lib/agents/MultiAgentOrchestrator.ts`) and permission-verified folder ACL lease renewals (`src/lib/realtime/folderAclLease.ts`).
+- **Stale Gateway Auditing & BookingDatePicker Today Shortcut**: Idle credential pruning via `listStaleCredentials` (`src/lib/telemetry/gatewayAuthRegistry.ts`) and DST-safe `T` today-jump shortcut (`src/components/bookings/BookingDatePicker.tsx`).
+- **WorkSphere Flutter Mobile & Desktop App**: Material 3 Flutter workspace (`mobile/`), GoRouter deep links, MapLibre spatial clustering, offline booking draft sync, NomadDeskPass QR passcard, and Flutter CORS support.
+- **Automated Web & Flutter GitHub Release Pipelines**: Categorized `.github/release.yml` changelogs, pre-tag release validation, checksummed web/Flutter artifact workflows, `/api/releases/latest`, and in-app What's New changelog modal.
+- **Deterministic Offline Conflict Surfacing & Idempotent DTN Replay**: Explicit conflict surfacing, backoff observability, and idempotent DTN replay guarantees (`#10975`).
+- **Single-Instance Yjs Resolution & Hardened Telemetry Ingestion**: Deduplicated Yjs bundle resolution (`#10972`) and hardened telemetry batch validation/auth (`#10973`).
+- **CodeRabbit Automated PR Review & WOCS Governance**: `.coderabbit.yaml` pre-merge review enforcement, `level 1` documentation label capping, and `main` branch protection.
+- **Session-Derived Work-Hop Ownership & QR Replay Guard**: Server-side authenticated session ownership enforcement for Work-Hop bundles (`src/lib/auth/sessionOwnership.ts`) and signed QR passcard clock-skew/replay-nonce validation (`#11052`).
+- **Flutter Coalesced Token Refresh & Biometric Clerk Auth**: In-flight 401 token refresh coalescing (`apps/flutter/lib/core/api/api_client.dart`) paired with secure Clerk JWT + biometric session management (`apps/flutter/lib/core/auth/session_manager.dart`).
+- **Flutter Live SSE Seat Availability & Amenity Filters**: Replayable Dart SSE seat-hold listener (`apps/flutter/lib/core/api/sse_client.dart`) and MapLibre-synchronized venue amenity filter chips (`#11034`).
+- **Release Version Health Telemetry & Copy-Checksum UI**: Active `appVersion` reporting in `/api/health` and footer (`src/lib/appVersion.ts`), plus one-click SHA-256 verification copy controls in the What's New modal (`#11033`).
 
 - **Client-Side Core Web Vitals Reporter**: Real-time performance telemetry tracking CLS, INP, LCP, FCP, and TTFB directly reporting to `/api/telemetry/vitals` with configurable sampling rates and privacy consent guards (`src/lib/telemetry/webVitalsReporter.ts`, `src/components/analytics/WebVitalsReporter.tsx`).
 - **WebRTC TURN Relay Dynamic Bandwidth Throttling**: Automatic throughput regulation and dynamic relay bandwidth throttling across peer-to-peer data channels to mitigate packet loss on constrained mobile uplinks (`src/lib/realtime/webrtc/meshConnection.ts`).

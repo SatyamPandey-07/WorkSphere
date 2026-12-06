@@ -143,29 +143,49 @@ export function SignInClient({
       <PasskeyFrameNotice />
 
       {!useFallback ? (
-        <div data-testid="sign-in-clerk-container" className="w-full space-y-4">
-          <PasskeySignInButton />
-          <div className="relative my-4 text-center text-xs text-zinc-500 uppercase tracking-wider">
-            <span className="bg-zinc-950 px-2 text-zinc-400">
+        <div data-testid="sign-in-clerk-container" className="w-full space-y-5">
+          <div className="rounded-2xl border border-zinc-800/90 bg-zinc-900/70 backdrop-blur-xl p-4 shadow-lg">
+            <PasskeySignInButton />
+          </div>
+
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-zinc-500">
+            <div className="h-px flex-1 bg-zinc-800" />
+            <span className="shrink-0 text-zinc-400">
               or sign in with credentials
             </span>
+            <div className="h-px flex-1 bg-zinc-800" />
           </div>
 
           <SignIn
             appearance={{
+              variables: {
+                colorPrimary: "#3b82f6",
+                colorBackground: "#18181b",
+                colorInputBackground: "#27272a",
+                colorInputText: "#ffffff",
+                colorText: "#ffffff",
+                colorTextSecondary: "#a1a1aa",
+                colorNeutral: "#e4e4e7",
+                borderRadius: "0.75rem",
+              },
               elements: {
-                rootBox: "mx-auto w-full",
-                card: "bg-zinc-900/60 backdrop-blur-xl border border-zinc-800 shadow-2xl rounded-2xl p-6",
-                headerTitle: "text-white text-2xl font-bold",
-                headerSubtitle: "text-zinc-400",
+                rootBox: "w-full",
+                cardBox: "w-full shadow-none",
+                card: "w-full bg-zinc-900/80 backdrop-blur-xl border border-zinc-800 shadow-2xl rounded-2xl p-6 sm:p-7",
+                headerTitle: "text-white text-2xl font-bold tracking-tight",
+                headerSubtitle: "text-zinc-400 text-sm",
                 socialButtonsBlockButton:
-                  "bg-zinc-800/90 border border-zinc-700 text-white hover:bg-zinc-700 transition-all rounded-xl py-2.5",
+                  "relative bg-zinc-800/90 border border-zinc-700 text-white hover:bg-zinc-700 transition-all rounded-xl py-2.5 px-4 flex items-center justify-center gap-2",
                 socialButtonsBlockButtonText: "text-white font-medium text-sm",
+                badge:
+                  "bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-medium px-2 py-0.5 rounded-full ml-2",
                 dividerLine: "bg-zinc-800",
                 dividerText: "text-zinc-500 text-xs uppercase",
                 formFieldLabel: "text-zinc-300 font-medium text-sm mb-1.5",
                 formFieldInput:
                   "bg-zinc-800/80 border border-zinc-700 text-white placeholder:text-zinc-500 rounded-xl px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all",
+                formFieldInputShowPasswordButton:
+                  "text-zinc-400 hover:text-white",
                 footerActionLink:
                   "text-blue-400 font-medium text-sm hover:text-blue-300 transition-colors",
                 formButtonPrimary:
@@ -179,12 +199,12 @@ export function SignInClient({
           />
 
           {/* Toggle to custom fallback form if Clerk is slow or unconfigured */}
-          <div className="text-center pt-2">
+          <div className="text-center pt-1">
             <button
               type="button"
               data-testid="sign-in-use-fallback-btn"
               onClick={() => setUseFallback(true)}
-              className="text-xs text-zinc-400 hover:text-zinc-200 underline transition-colors"
+              className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4 transition-colors"
             >
               Having trouble loading sign in? Use Direct Auth & Demo Login →
             </button>
@@ -231,7 +251,11 @@ export function SignInClient({
             </div>
           )}
 
-          <form data-testid="sign-in-form" onSubmit={handleFormSignIn} className="space-y-4">
+          <form
+            data-testid="sign-in-form"
+            onSubmit={handleFormSignIn}
+            className="space-y-4"
+          >
             <div>
               <label
                 htmlFor="email"
@@ -319,10 +343,10 @@ export function SignInClient({
             </button>
           </form>
 
-          <div className="relative text-center text-xs text-zinc-500 uppercase tracking-wider my-2">
-            <span className="bg-zinc-900 px-2 text-zinc-400">
-              or quick access
-            </span>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-zinc-500 my-2">
+            <div className="h-px flex-1 bg-zinc-800" />
+            <span className="shrink-0 text-zinc-400">or quick access</span>
+            <div className="h-px flex-1 bg-zinc-800" />
           </div>
 
           <button

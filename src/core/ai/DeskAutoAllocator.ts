@@ -1,10 +1,15 @@
 /**
  * DeskAutoAllocator.ts
  *
- * Automated desk allocation engine for coworking venues, hot desks, and team pods.
- * Employs maximum bipartite matching / Hungarian algorithm for optimal allocation,
- * paired with a deterministic greedy fallback strategy when the assignment graph
- * is infeasible or overconstrained.
+ * Deterministic desk allocator for coworking venues, hot desks, and team pods.
+ * When available desks have unit capacity and can cover all candidates, it tries
+ * to find a complete eligibility-constrained bipartite matching. Otherwise, or
+ * when no complete matching exists, it uses a deterministic greedy fallback.
+ *
+ * The matching graph is implicit: candidates and desks are vertices, and an
+ * edge exists only for an eligible pair. This implementation does not build an
+ * explicit source/sink or residual-flow graph. Match scores order DFS choices;
+ * totalCost is summed from selected assignments, not minimized globally.
  *
  * Empty Desk-Pool Handling (#10450):
  * - If the provided desk pool is empty (`desks` is empty, null, or has 0 available desks),
@@ -99,7 +104,10 @@ export class DeskAutoAllocator {
    * Calculates compatibility score between an eligible person and a desk.
    * Higher score = stronger preference match.
    */
-  public calculateMatchScore(person: PersonCandidate, desk: DeskResource): number {
+  public calculateMatchScore(
+    person: PersonCandidate,
+    desk: DeskResource,
+  ): number {
     let score = 100;
 
     // Preferred desk bonus
@@ -118,8 +126,10 @@ export class DeskAutoAllocator {
   }
 
   /**
-   * Computes a finite assignment cost from match score.
-   * Ensures the cost is always a finite number.
+   * Converts a match score into a finite, nonnegative reporting cost. A stronger
+   * score yields a lower cost, but the matching routine does not optimize this
+   * cost: scores order its DFS choices, and this cost is recorded for selected
+   * assignments.
    */
   public calculateCost(score: number): number {
     if (!Number.isFinite(score)) return 0;
@@ -128,8 +138,19 @@ export class DeskAutoAllocator {
   }
 
   /**
-   * Bipartite matching via augmenting paths (Hopcroft-Karp / Ford-Fulkerson).
-   * Returns complete matching if a full assignment is feasible.
+   * Finds a complete matching in the implicit bipartite graph. Candidates are
+   * the left-side vertices, available desks are the right-side vertices, and an
+   * edge exists when `isEligible` accepts that candidate/desk pair. For each
+   * candidate, eligible desks are tried by descending match score, then desk ID.
+   *
+   * DFS searches alternating paths: when a desk is occupied, it recursively
+   * tries to move its current candidate to another eligible desk. This match
+   * lookup supplies the desk-to-candidate step of an alternating path, avoiding
+   * explicit reverse residual edges. As recursion unwinds, `deskMatch` is updated
+   * to augment the assignment. No source/sink nodes or residual graph are stored.
+   *
+   * Returns a personId-to-deskId map for a complete match, or null if one cannot
+   * be found; the caller then uses the fallback allocator.
    */
   private tryMaxBipartiteMatching(
     sortedPersons: PersonCandidate[],
@@ -190,15 +211,18 @@ export class DeskAutoAllocator {
   }
 
   /**
-   * Deterministic fallback allocation strategy for infeasible or overconstrained graphs.
-   * Produces stable, identical partial or best-effort allocations across repeated runs.
+   * Deterministic fallback for insufficient capacity, non-unit-capacity desks,
+   * or a unit-capacity graph without a complete matching. It assigns only eligible
+   * desks, consuming one unit of desk capacity per person. People are ordered by
+   * priority, then fewest eligible desks, then ID; desk choices use score then ID.
+   * Produces stable partial or best-effort allocations across repeated runs.
    */
   public allocateDeterministicFallback(
     persons: PersonCandidate[],
     desks: DeskResource[],
   ): DeskAllocationResult {
     const deskCapacities = new Map<string, number>();
-    for (const d of (desks || [])) {
+    for (const d of desks || []) {
       if (d && d.isAvailable !== false) {
         deskCapacities.set(d.id, d.capacity ?? 1);
       }
@@ -226,7 +250,10 @@ export class DeskAutoAllocator {
     for (const person of sortedPersons) {
       // Find eligible desks with available capacity
       const eligibleDesks = (desks || [])
-        .filter((d) => this.isEligible(person, d) && (deskCapacities.get(d.id) ?? 0) > 0)
+        .filter(
+          (d) =>
+            this.isEligible(person, d) && (deskCapacities.get(d.id) ?? 0) > 0,
+        )
         .sort((a, b) => {
           const scoreB = this.calculateMatchScore(person, b);
           const scoreA = this.calculateMatchScore(person, a);
@@ -270,8 +297,14 @@ export class DeskAutoAllocator {
 
   /**
    * Main allocation method.
-   * Explicitly checks for empty desk pool or empty people list before graph construction,
-   * cost calculations, or matching algorithms execute (#10450).
+   * Unavailable and nonpositive-capacity desks are excluded first. When every
+   * available desk has unit capacity and there are enough desks for all
+   * candidates, this attempts a complete DFS bipartite matching. Insufficient
+   * capacity, any non-unit-capacity desk, or a failed complete match uses the
+   * deterministic greedy fallback. Empty pools and candidate lists are handled
+   * before matching or cost calculations (#10450). A successful match map is
+   * converted to assignment records with scores and reporting costs; fallback
+   * builds the same records as it consumes desk capacity.
    */
   public allocateDesks(
     persons: PersonCandidate[],
@@ -295,7 +328,10 @@ export class DeskAutoAllocator {
 
     // Filter available desks with positive capacity
     const availableDesks = safeDesks.filter(
-      (d) => d && d.isAvailable !== false && (d.capacity === undefined || d.capacity > 0),
+      (d) =>
+        d &&
+        d.isAvailable !== false &&
+        (d.capacity === undefined || d.capacity > 0),
     );
 
     // Case 2: Empty desk pool (no available desks for candidates) (#10450)
@@ -331,7 +367,9 @@ export class DeskAutoAllocator {
 
     if (totalCapacity >= sortedPersons.length) {
       // If each desk has capacity 1, attempt bipartite matching
-      const allUnitCapacity = availableDesks.every((d) => (d.capacity ?? 1) === 1);
+      const allUnitCapacity = availableDesks.every(
+        (d) => (d.capacity ?? 1) === 1,
+      );
       if (allUnitCapacity) {
         const matchResult = this.tryMaxBipartiteMatching(
           sortedPersons,

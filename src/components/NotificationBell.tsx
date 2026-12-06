@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
 import { useToast } from "@/components/ui/Toast";
 
 interface NotificationItem {
@@ -25,6 +26,7 @@ interface NotificationItem {
 }
 
 export function NotificationBell() {
+  const { isSignedIn } = useUser();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -76,6 +78,7 @@ export function NotificationBell() {
   }, []);
 
   const fetchNotifications = useCallback(async () => {
+    if (!isSignedIn) return;
     try {
       const res = await fetch("/api/user/notifications", { cache: "no-store" });
       if (res.ok) {
@@ -86,14 +89,15 @@ export function NotificationBell() {
     } catch (e) {
       console.error("Failed to fetch notifications:", e);
     }
-  }, []);
+  }, [isSignedIn]);
 
-  // Poll for new notifications every 20 seconds
+  // Poll for new notifications every 20 seconds when signed in
   useEffect(() => {
+    if (!isSignedIn) return;
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 20000);
     return () => clearInterval(interval);
-  }, [fetchNotifications]);
+  }, [fetchNotifications, isSignedIn]);
 
   useEffect(() => {
     if (

@@ -316,7 +316,6 @@ export class OfflineSyncQueueManager {
       clearTimeout(this.wakeTimer);
       this.wakeTimer = null;
     }
-    this.activeProcessing = false;
     this.emitEvent("queue:idle");
   }
 

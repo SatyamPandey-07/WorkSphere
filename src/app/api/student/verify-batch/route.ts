@@ -68,7 +68,8 @@ export async function POST(req: NextRequest) {
     if (!body || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         {
-          error: "Invalid request payload. 'items' or 'studentProofs' array is required.",
+          error:
+            "Invalid request payload. 'items' or 'studentProofs' array is required.",
         },
         { status: 400 },
       );
@@ -76,7 +77,15 @@ export async function POST(req: NextRequest) {
 
     // Standard JSON response behavior when NDJSON is not requested
     if (!isNdjsonPreferred(req)) {
-      const verification = await verifyBatchStudentDiscountProofs(body);
+      const verification = await verifyBatchStudentDiscountProofs(
+        body,
+        req.signal,
+      );
+
+      if (req.signal.aborted) {
+        return new Response(null, { status: 499 });
+      }
+
       return NextResponse.json(verification, {
         status: verification.valid ? 200 : 207,
       });
@@ -146,7 +155,8 @@ export async function POST(req: NextRequest) {
                 items: [item],
               };
 
-              const singleVerify = await verifyBatchStudentDiscountProofs(singleItemBatch);
+              const singleVerify =
+                await verifyBatchStudentDiscountProofs(singleItemBatch);
               const res = singleVerify.results[0];
 
               if (res) {
@@ -198,7 +208,9 @@ export async function POST(req: NextRequest) {
 
           if (!isClosed && !req.signal.aborted) {
             const batchHash = computeClusterMerkleHash(
-              items.map((it, i) => it.id || it.studentId || it.userId || String(i)),
+              items.map(
+                (it, i) => it.id || it.studentId || it.userId || String(i),
+              ),
             );
 
             const completion = {

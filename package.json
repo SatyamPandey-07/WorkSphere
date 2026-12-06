@@ -44,7 +44,7 @@
     "@upstash/ratelimit": "^2.2.0",
     "@upstash/redis": "^1.41.0",
     "@xmldom/xmldom": "^0.9.12",
-    "3d-force-graph": "^1.80.2",
+    "3d-force-graph": "^1.80.3",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "cloudinary": "^2.11.0",

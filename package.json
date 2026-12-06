@@ -129,7 +129,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "jest-util": "30.5.1",
     "lint-staged": "^17.5.1",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.1",
     "tailwindcss": "^4",
     "ts-jest": "^29.4.15",
     "typescript": "6.0.3",

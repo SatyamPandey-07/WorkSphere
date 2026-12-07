@@ -39,6 +39,8 @@ describe("VenueSearchInput Escape & aria-expanded sync", () => {
     fireEvent.focus(input);
     expect(input.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId("venue-search-history-dropdown")).toBeTruthy();
+ docs/11084-release-checksum-verification
+
   });
 
   it("ignores Enter while IME composition is active and submits once composition ends", () => {
@@ -74,5 +76,6 @@ describe("VenueSearchInput Escape & aria-expanded sync", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith("渋谷");
     expect(input.getAttribute("aria-expanded")).toBe("false");
+
   });
 });

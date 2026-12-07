@@ -669,6 +669,8 @@ it("updates the SVG progress ring and resets to 0% on cancel", () => {
 - **Ring arc does not animate or stays full**: Verify `progress` messages emit numeric values in `[0, 100]` (or `(0, 1]` fractional values); `NaN`, `undefined`, or non-numeric payloads clamp to `0`, keeping `strokeDashoffset === ZKP_RING_CIRCUMFERENCE`.
 - **Assertion mismatch on `stroke-dashoffset`**: Compare against `String(computeRingDashOffset(percent))` rather than unrounded floating-point math, because both `ZKP_RING_CIRCUMFERENCE` and `computeRingDashOffset` are fixed to 4 decimal places via `.toFixed(4)`.
 - **Jest fails before test runs (`import.meta` / `Worker is not defined`)**: Ensure tests inject `createWorker={() => mockWorker}` (or mock `@/components/student/createZkpWorker` when testing default worker creation).
+ docs/11084-release-checksum-verification
+
 
 ---
 
@@ -723,3 +725,4 @@ jest.mock("@/components/student/createZkpWorker", () => ({
 ```
 
 In `beforeEach`, `globalThis.Worker` is set to `FakeWorker`, allowing tests to verify that `StudentDiscountVerification` posts `{ type: "prove", ... }` messages, processes emitted `progress`/`proof`/`error` messages, and terminates workers on cancel/unmount.
+

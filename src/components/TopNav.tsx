@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { HighContrastToggle } from "@/components/HighContrastToggle";
 
 import { NotificationBell } from "@/components/NotificationBell";
 import { StreakBadge } from "@/components/Header/StreakBadge";
@@ -209,6 +210,11 @@ export function TopNav({ hideAuth = false }: TopNavProps) {
           <StorageUsageWarningBadge />
           <LanternPowerRing size="sm" className="hidden sm:inline-flex" />
           <ThemeToggle />
+          <HighContrastToggle
+            variant="compact"
+            id="topnav-high-contrast-toggle"
+            showLabel={false}
+          />
 
           {!hideAuth && (
             <div

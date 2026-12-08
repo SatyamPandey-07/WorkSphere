@@ -325,6 +325,15 @@ html.high-contrast .hard-light-pulse {
   --color-primary: var(--primary-accent, #3b82f6);
   --color-primary-accent: var(--primary-accent);
   --color-ring: var(--primary-accent, #3b82f6);
+  --color-contrast-bg: var(--contrast-bg);
+  --color-contrast-card-bg: var(--contrast-card-bg);
+  --color-contrast-text: var(--contrast-text);
+  --color-contrast-text-muted: var(--contrast-text-muted);
+  --color-contrast-border: var(--contrast-border);
+  --color-contrast-focus: var(--contrast-focus);
+  --color-contrast-btn-bg: var(--contrast-btn-bg);
+  --color-contrast-btn-text: var(--contrast-btn-text);
+  --color-contrast-interactive-active: var(--contrast-interactive-active);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -1154,6 +1163,20 @@ html[data-high-contrast="true"] [class*="to-"],
 html.high-contrast [class*="via-"],
 html[data-high-contrast="true"] [class*="via-"] {
   background-image: none !important;
+}
+
+/* Preserve readable solid text when gradient-clipped text is stripped */
+html.high-contrast .bg-clip-text.text-transparent,
+html[data-high-contrast="true"] .bg-clip-text.text-transparent {
+  color: var(--contrast-text) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* Solid glare-free navigation surface in high-contrast mode */
+html.high-contrast nav,
+html[data-high-contrast="true"] nav {
+  background-color: var(--contrast-bg) !important;
+  backdrop-filter: none !important;
 }
 
 /* Reinforced Outline Focus Rings for all interactive components (WCAG 2.1 AAA) */

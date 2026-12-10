@@ -454,4 +454,45 @@ describe("VenueDetailModal (Zero-CLS Reserved Hero Gallery)", () => {
     );
     jest.useRealTimers();
   });
+
+  describe("backdrop drag dismissal guard (#9729)", () => {
+    test("does not close when mouseDown starts inside modal content and mouseUp/click lands on backdrop", () => {
+      const onClose = jest.fn();
+      render(
+        <VenueDetailModal
+          venue={sampleVenue}
+          isOpen={true}
+          onClose={onClose}
+        />,
+      );
+
+      const backdrop = screen.getByTestId("venue-detail-modal-backdrop");
+      const title = screen.getByRole("heading", { name: sampleVenue.name });
+
+      fireEvent.mouseDown(title);
+      fireEvent.mouseUp(backdrop);
+      fireEvent.click(backdrop);
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test("closes when both mouseDown and click occur directly on the backdrop", () => {
+      const onClose = jest.fn();
+      render(
+        <VenueDetailModal
+          venue={sampleVenue}
+          isOpen={true}
+          onClose={onClose}
+        />,
+      );
+
+      const backdrop = screen.getByTestId("venue-detail-modal-backdrop");
+
+      fireEvent.mouseDown(backdrop);
+      fireEvent.mouseUp(backdrop);
+      fireEvent.click(backdrop);
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
 });

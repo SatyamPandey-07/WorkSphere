@@ -166,4 +166,47 @@ describe("GET /api/venues/[venueId]/wifi-prediction", () => {
 
     expect(data1).toEqual(data2);
   });
+
+  it("computes rssiSummary from telemetry samples and handles missing RSSI safely", async () => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_rssi",
+      name: "RSSI Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download: 120,
+          upload: 40,
+          latency: 15,
+          rssiDbm: -48,
+          crowdLevel: "moderate",
+          timestamp: new Date("2026-11-20T10:15:00Z"),
+        },
+        {
+          download: 90,
+          upload: 30,
+          latency: 20,
+          rssiDbm: -52,
+          crowdLevel: "moderate",
+          timestamp: new Date("2026-11-20T10:45:00Z"),
+        },
+      ],
+    });
+
+    const req = new NextRequest(
+      "http://localhost/api/venues/venue_rssi/wifi-prediction",
+    );
+    const res = await GET(req, {
+      params: Promise.resolve({ venueId: "venue_rssi" }),
+    });
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.rssiSummary).toEqual({
+      avgRssiDbm: -50,
+      tier: "Excellent",
+      sampleCount: 2,
+      videoCallReady: true,
+      codeSyncReady: true,
+    });
+  });
 });

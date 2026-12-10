@@ -19,6 +19,14 @@ import {
   ImageUploadPreviewModal,
   ImageUploadPayload,
 } from "./ImageUploadPreviewModal";
+import type {
+  SendTypingStatusOptions,
+  TypingPeer,
+} from "@/hooks/useMeshDataChannels";
+
+export const TYPING_DEBOUNCE_MS = 300;
+export const TYPING_IDLE_TIMEOUT_MS = 3_000;
+export const TYPING_THROTTLE_MS = 2_000;
 
 export interface ChatInputProps {
   input: string;
@@ -29,6 +37,10 @@ export interface ChatInputProps {
   onDistanceChange?: (radius: number) => void;
   roomId?: string | null;
   userId?: string | null;
+  userName?: string | null;
+  userAvatarUrl?: string | null;
+  typingPeers?: TypingPeer[];
+  onSendTyping?: (payload: SendTypingStatusOptions) => boolean | void;
   onFocus?: () => void;
   onImageUpload?: (payload: ImageUploadPayload) => void | Promise<void>;
 }
@@ -42,6 +54,10 @@ export function ChatInput({
   onDistanceChange,
   roomId = "default",
   userId = null,
+  userName = null,
+  userAvatarUrl = null,
+  typingPeers = [],
+  onSendTyping,
   onFocus,
   onImageUpload,
 }: ChatInputProps) {
@@ -62,7 +78,86 @@ export function ChatInput({
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // ── Debounced Typing Broadcaster (300ms debounce, 2s cap, 3s idle) ───────
+  const typingDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const typingIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingBroadcastAtRef = useRef<number>(0);
+  const isTypingActiveRef = useRef<boolean>(false);
+
+  const clearTypingTimers = useCallback(() => {
+    if (typingDebounceTimerRef.current !== null) {
+      clearTimeout(typingDebounceTimerRef.current);
+      typingDebounceTimerRef.current = null;
+    }
+    if (typingIdleTimerRef.current !== null) {
+      clearTimeout(typingIdleTimerRef.current);
+      typingIdleTimerRef.current = null;
+    }
+  }, []);
+
+  const stopTypingBroadcast = useCallback(() => {
+    clearTypingTimers();
+    if (isTypingActiveRef.current) {
+      isTypingActiveRef.current = false;
+      lastTypingBroadcastAtRef.current = 0;
+      onSendTyping?.({
+        isTyping: false,
+        displayName: userName || userId || "Nomad",
+        avatarUrl: userAvatarUrl ?? null,
+      });
+    }
+  }, [clearTypingTimers, onSendTyping, userAvatarUrl, userId, userName]);
+
+  const scheduleTypingBroadcast = useCallback(
+    (nextValue: string) => {
+      if (!onSendTyping) return;
+      if (!nextValue.trim()) {
+        stopTypingBroadcast();
+        return;
+      }
+
+      if (typingDebounceTimerRef.current !== null) {
+        clearTimeout(typingDebounceTimerRef.current);
+      }
+      if (typingIdleTimerRef.current !== null) {
+        clearTimeout(typingIdleTimerRef.current);
+      }
+
+      typingDebounceTimerRef.current = setTimeout(() => {
+        typingDebounceTimerRef.current = null;
+        const now = Date.now();
+        if (
+          lastTypingBroadcastAtRef.current === 0 ||
+          now - lastTypingBroadcastAtRef.current >= TYPING_THROTTLE_MS
+        ) {
+          onSendTyping({
+            isTyping: true,
+            displayName: userName || userId || "Nomad",
+            avatarUrl: userAvatarUrl ?? null,
+          });
+          lastTypingBroadcastAtRef.current = now;
+          isTypingActiveRef.current = true;
+        }
+      }, TYPING_DEBOUNCE_MS);
+
+      typingIdleTimerRef.current = setTimeout(() => {
+        typingIdleTimerRef.current = null;
+        stopTypingBroadcast();
+      }, TYPING_IDLE_TIMEOUT_MS);
+    },
+    [onSendTyping, stopTypingBroadcast, userAvatarUrl, userId, userName],
+  );
+
+  useEffect(() => {
+    return () => {
+      clearTypingTimers();
+    };
+  }, [clearTypingTimers]);
+
   const handleClear = () => {
+    stopTypingBroadcast();
     onInputChange("");
     inputRef.current?.focus();
   };
@@ -122,6 +217,7 @@ export function ChatInput({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    stopTypingBroadcast();
     if (safeInput.trim() && !isOverLimit) {
       saveToHistory(safeInput.trim());
     }
@@ -235,6 +331,19 @@ export function ChatInput({
       ? "Stop voice input"
       : "Start voice input";
 
+  const activeTypingPeers = typingPeers.filter(
+    (peer) => peer.isTyping && (!userId || peer.peerId !== userId),
+  );
+
+  const typingLabel =
+    activeTypingPeers.length === 1
+      ? `${activeTypingPeers[0].displayName} is typing...`
+      : activeTypingPeers.length === 2
+        ? `${activeTypingPeers[0].displayName} and ${activeTypingPeers[1].displayName} are typing...`
+        : activeTypingPeers.length > 2
+          ? `${activeTypingPeers[0].displayName}, ${activeTypingPeers[1].displayName}, and ${activeTypingPeers.length - 2} more are typing...`
+          : "";
+
   return (
     <div
       data-keyboard-inset={keyboardInset}
@@ -324,6 +433,63 @@ export function ChatInput({
         className="hidden"
       />
 
+      {/* ── Active Peer Typing Indicator Bubbles ─────────────────────────── */}
+      <AnimatePresence>
+        {activeTypingPeers.length > 0 && (
+          <motion.div
+            key="typing-indicator"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.2 }}
+            data-testid="chat-typing-indicator"
+            aria-live="polite"
+            className="mb-2.5 flex items-center gap-2.5 px-1"
+          >
+            <div className="flex -space-x-1.5">
+              {activeTypingPeers.slice(0, 3).map((peer) => (
+                <div
+                  key={peer.peerId}
+                  title={peer.displayName}
+                  className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-zinc-200 text-[10px] font-bold text-zinc-700 shadow-sm dark:border-zinc-950 dark:bg-zinc-800 dark:text-zinc-200"
+                >
+                  {peer.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={peer.avatarUrl}
+                      alt={peer.displayName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{peer.displayName.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+              <span>{typingLabel}</span>
+              <span
+                className="inline-flex items-center gap-0.5"
+                aria-hidden="true"
+              >
+                <span
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500 dark:bg-zinc-400"
+                  style={{ animationDelay: "0ms" }}
+                />
+                <span
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500 dark:bg-zinc-400"
+                  style={{ animationDelay: "150ms" }}
+                />
+                <span
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500 dark:bg-zinc-400"
+                  style={{ animationDelay: "300ms" }}
+                />
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <form
         id="ws-chat-form"
         onSubmit={handleFormSubmit}
@@ -381,7 +547,11 @@ export function ChatInput({
             ref={inputRef}
             type="text"
             value={safeInput}
-            onChange={(e) => onInputChange(e.target.value ?? "")}
+            onChange={(e) => {
+              const nextValue = e.target.value ?? "";
+              onInputChange(nextValue);
+              scheduleTypingBroadcast(nextValue);
+            }}
             onFocus={() => {
               setIsFocused(true);
               if (roomId) {

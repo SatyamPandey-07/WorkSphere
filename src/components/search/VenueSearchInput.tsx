@@ -1,5 +1,6 @@
 ﻿"use client";
 import React, { useId, useRef, useState } from "react";
+import { splitHighlightSegments } from "@/lib/search/venueSearchSanitizer";
 export interface VenueSearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -84,7 +85,20 @@ export const VenueSearchInput: React.FC<VenueSearchInputProps> = ({
                 }}
                 className="w-full px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                {item}
+                {splitHighlightSegments(item, value).map((seg, idx) =>
+                  seg.isMatch ? (
+                    <mark
+                      key={`${item}-${idx}`}
+                      className="rounded-sm bg-amber-200/70 px-0.5 text-slate-900 dark:bg-amber-400/30 dark:text-amber-100"
+                    >
+                      {seg.text}
+                    </mark>
+                  ) : (
+                    <React.Fragment key={`${item}-${idx}`}>
+                      {seg.text}
+                    </React.Fragment>
+                  ),
+                )}
               </button>
             </li>
           ))}

@@ -23,7 +23,10 @@ jobs:
 
               const labelsToAdd = [];
 
-              // 1. Ensure wocs label is present
+              // 1. Ensure woc-2027 and wocs labels are present
+              if (!existingLabels.includes('woc-2027')) {
+                labelsToAdd.push('woc-2027');
+              }
               if (!existingLabels.includes('wocs')) {
                 labelsToAdd.push('wocs');
               }

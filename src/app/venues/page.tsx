@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { VenueFilterBar } from "@/components/venues/VenueFilterBar";
 import { SplitPaneWorkspace } from "@/components/venues/SplitPaneWorkspace";
 import { useVenueFilterParams } from "@/hooks/useVenueFilterParams";
@@ -109,9 +110,11 @@ export default function VenuesDiscoveryPage() {
           </p>
         ) : (
           filteredVenues.map((venue) => (
-            <div
+            <Link
               key={venue.id}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-4 hover:border-emerald-500/50 transition cursor-pointer shadow-lg space-y-2"
+              href={`/venues/${venue.id}`}
+              aria-label={`${venue.name}, ${venue.noise}, ${venue.desks} desks available`}
+              className="block bg-slate-900 border border-slate-800 rounded-2xl p-4 hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 focus-visible:border-emerald-500/70 transition cursor-pointer shadow-lg space-y-2"
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="min-w-0 text-sm font-bold text-slate-100">
@@ -120,6 +123,7 @@ export default function VenuesDiscoveryPage() {
                 <span
                   data-testid="venue-noise-badge"
                   title={venue.noise}
+                  aria-label={`Noise level: ${venue.noise}`}
                   className="max-w-[60%] shrink-0 truncate whitespace-nowrap text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
                 >
                   {venue.noise}
@@ -127,15 +131,18 @@ export default function VenuesDiscoveryPage() {
               </div>
               <p className="text-xs text-slate-400">{venue.description}</p>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px] text-slate-500 font-mono pt-2 border-t border-slate-800/80">
-                <span className="whitespace-nowrap">📍 {venue.distance}</span>
+                <span className="whitespace-nowrap">
+                  <span aria-hidden="true">📍</span> {venue.distance}
+                </span>
                 <span
                   data-testid="venue-desks-status"
+                  aria-label={`${venue.desks} desks available`}
                   className="whitespace-nowrap text-emerald-400"
                 >
                   {venue.desks} Desks Available
                 </span>
               </div>
-            </div>
+            </Link>
           ))
         )}
       </div>

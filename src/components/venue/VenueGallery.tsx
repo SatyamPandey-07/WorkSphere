@@ -2,10 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
- fix/next-16-upgrade-and-api-exports
-
 import { sanitizeExternalHttpUrl } from "@/lib/utils";
- main
 
 export interface PhotoAttribution {
   photographer?: string;
@@ -30,18 +27,20 @@ export function VenueGallery({
 
   if (!photos || photos.length === 0) {
     return (
-      <div className={`relative w-full h-48 bg-slate-800 rounded-lg flex items-center justify-center text-slate-400 ${className}`}>
+      <div
+        className={`relative w-full h-48 bg-slate-800 rounded-lg flex items-center justify-center text-slate-400 ${className}`}
+      >
         No photos available
       </div>
     );
   }
 
   // Fallback to "Verified Contributor" if photographer is undefined or empty
-  const photographerName = attribution?.photographer?.trim() || "Verified Contributor";
- fix/next-16-upgrade-and-api-exports
-
-  const safePhotographerUrl = sanitizeExternalHttpUrl(attribution?.photographerUrl);
- main
+  const photographerName =
+    attribution?.photographer?.trim() || "Verified Contributor";
+  const safePhotographerUrl = sanitizeExternalHttpUrl(
+    attribution?.photographerUrl,
+  );
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -64,10 +63,17 @@ export function VenueGallery({
               key={idx}
               onClick={() => setSelectedIndex(idx)}
               className={`relative w-16 h-16 rounded-md overflow-hidden flex-shrink-0 border-2 transition-all ${
-                selectedIndex === idx ? "border-indigo-500 scale-95" : "border-transparent opacity-70 hover:opacity-100"
+                selectedIndex === idx
+                  ? "border-indigo-500 scale-95"
+                  : "border-transparent opacity-70 hover:opacity-100"
               }`}
             >
-              <Image src={photo} alt={`Thumbnail ${idx + 1}`} fill className="object-cover" />
+              <Image
+                src={photo}
+                alt={`Thumbnail ${idx + 1}`}
+                fill
+                className="object-cover"
+              />
             </button>
           ))}
         </div>
@@ -77,15 +83,9 @@ export function VenueGallery({
       {attribution && (
         <div className="text-xs text-slate-400 mt-1">
           Photo by{" "}
- fix/next-16-upgrade-and-api-exports
-          {attribution.photographerUrl ? (
-            <a
-              href={attribution.photographerUrl}
-
           {safePhotographerUrl ? (
             <a
               href={safePhotographerUrl}
- main
               target="_blank"
               rel="noopener noreferrer"
               className="underline hover:text-slate-200 transition-colors"

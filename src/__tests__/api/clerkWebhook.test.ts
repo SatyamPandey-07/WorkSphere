@@ -1,8 +1,6 @@
 import { POST } from "@/app/api/webhooks/clerk/route";
 import { prisma } from "@/lib/prisma";
 import { Webhook as StandardWebhook } from "standardwebhooks";
-docs/11084-release-checksum-verification
-
 import { randomBytes } from "node:crypto";
 
 jest.mock("@/lib/prisma", () => ({
@@ -620,8 +618,6 @@ describe("Clerk webhook user.updated null email handling (#9267)", () => {
       },
     });
   });
- docs/11084-release-checksum-verification
-
 
   it("handles user.updated when primary_email_address_id is omitted and email_addresses is empty", async () => {
     jest.clearAllMocks();
@@ -685,6 +681,4 @@ describe("Clerk webhook user.updated null email handling (#9267)", () => {
       },
     });
   });
-
-
 });

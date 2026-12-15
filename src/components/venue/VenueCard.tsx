@@ -1,6 +1,5 @@
 "use client";
 
- fix/next-16-upgrade-and-api-exports
 import React from "react";
 import Image from "next/image";
 import { PhotoAttribution } from "./VenueGallery";
@@ -28,7 +27,8 @@ export function VenueCard({
   onClick,
 }: VenueCardProps) {
   // Fallback check for photographer string
-  const photographerName = attribution?.photographer?.trim() || "Verified Contributor";
+  const photographerName =
+    attribution?.photographer?.trim() || "Verified Contributor";
 
   return (
     <div
@@ -586,4 +586,3 @@ export const VenueCard: React.FC<VenueCardProps> = ({
     </article>
   );
 };
- main

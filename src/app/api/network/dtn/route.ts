@@ -66,6 +66,9 @@ export async function POST(request: NextRequest) {
                             Buffer.from(item.payloadBase64, 'base64').length
                     ),
                     payloadBase64: item.payloadBase64,
+                    ...(typeof item.expectedFragmentDigest === 'string'
+                        ? { expectedFragmentDigest: item.expectedFragmentDigest }
+                        : {}),
                     creationTimestamp: Number(item.creationTimestamp ?? Date.now()),
                     lifetimeMs: Number(item.lifetimeMs ?? 3_600_000),
                     priority,

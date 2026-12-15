@@ -83,7 +83,7 @@ export interface DTNDeliveryReceipt {
 }
 
 export interface BundleIntegrityError {
-  code: "PAYLOAD_DIGEST_MISMATCH";
+  code: "PAYLOAD_DIGEST_MISMATCH" | "FRAGMENT_DIGEST_MISMATCH";
   expectedDigest: string;
   actualDigest: string;
 }
@@ -95,6 +95,10 @@ export interface IncomingFragment {
   fragmentOffset: number;
   totalPayloadLength: number;
   payloadBase64: string;
+  /** SHA-256 of the decoded fragment bytes. Optional for legacy senders. */
+  expectedFragmentDigest?: string;
+  /** Stable fragment offsets advertised by the sender for recovery requests. */
+  fragmentOffsets?: number[];
   expectedPayloadDigest?: string;
   creationTimestamp: number;
   lifetimeMs: number;
@@ -114,6 +118,7 @@ export interface StoredBundleRecord {
   expiresAtMs: number;
   status: BundleLifecycleStatus;
   fragments: Record<number, string>; // offset -> base64
+  fragmentDigests?: Record<number, string>; // offset -> SHA-256 of decoded bytes
   assembledPayloadBase64?: string;
   claimedByWorker?: string;
   deliveredAtMs?: number;
@@ -124,10 +129,28 @@ export interface StoredBundleRecord {
 export interface DTNInboxLimits {
   maxTotalPayloadBytes?: number;
   maxFragmentsPerBundle?: number;
+  maxRetransmissionAttempts?: number;
+}
+
+export interface DtnRecoveryPlan {
+  logicalBundleId: string;
+  missingOffsets: number[];
+  corruptedOffsets: number[];
+  retransmitOffsets: number[];
+  attempts: number;
+  exhausted: boolean;
 }
 
 function sha256Hex(input: string | Uint8Array): string {
   return createHash("sha256").update(input).digest("hex");
+}
+
+function decodeBase64(value: string): Buffer {
+  const decoded = Buffer.from(value, "base64");
+  if (decoded.toString("base64").replace(/=+$/, "") !== value.replace(/=+$/, "")) {
+    throw new Error("Invalid base64 fragment payload");
+  }
+  return decoded;
 }
 
 /**
@@ -138,12 +161,15 @@ export class DTNBundlesInbox {
   private bundles = new Map<string, StoredBundleRecord>();
   private maxTotalPayloadBytes: number;
   private maxFragmentsPerBundle: number;
+  private maxRetransmissionAttempts: number;
+  private retransmissionAttempts = new Map<string, number>();
   private receiptSeq = 0;
   private ingestSeq = 0;
 
   constructor(limits: DTNInboxLimits = {}) {
     this.maxTotalPayloadBytes = limits.maxTotalPayloadBytes ?? 1024 * 1024; // 1 MiB
     this.maxFragmentsPerBundle = limits.maxFragmentsPerBundle ?? 4096;
+    this.maxRetransmissionAttempts = limits.maxRetransmissionAttempts ?? 3;
   }
 
   public ingestFragment(
@@ -207,6 +233,7 @@ export class DTNBundlesInbox {
         expiresAtMs,
         status: "received",
         fragments: {},
+        fragmentDigests: {},
         receipts: [],
       };
       this.bundles.set(fragment.logicalBundleId, record);
@@ -223,6 +250,8 @@ export class DTNBundlesInbox {
         receipt: record.receipts.find((r) => r.kind === "application_delivery"),
       };
     }
+
+    record.fragmentDigests ??= {};
 
     if (record.totalPayloadLength !== fragment.totalPayloadLength) {
       return {
@@ -251,12 +280,13 @@ export class DTNBundlesInbox {
 
     const existingFrag = record.fragments[fragment.fragmentOffset];
     if (existingFrag !== undefined) {
-      const existingPayloadLength = Buffer.from(existingFrag, "base64").byteLength;
-      const incomingPayloadLength = Buffer.from(
-        fragment.payloadBase64,
-        "base64",
-      ).byteLength;
-      if (existingPayloadLength === incomingPayloadLength) {
+      const incomingBytes = decodeBase64(fragment.payloadBase64);
+      const incomingDigest = sha256Hex(incomingBytes);
+      const existingDigest =
+        record.fragmentDigests[fragment.fragmentOffset] ??
+        sha256Hex(decodeBase64(existingFrag));
+      record.fragmentDigests[fragment.fragmentOffset] = existingDigest;
+      if (existingDigest === incomingDigest) {
         return {
           accepted: true,
           status: record.status,
@@ -264,12 +294,30 @@ export class DTNBundlesInbox {
           duplicate: true,
         };
       }
+      if (fragment.expectedFragmentDigest !== undefined &&
+          incomingDigest !== fragment.expectedFragmentDigest.toLowerCase()) {
+        return this.fragmentIntegrityFailure(record, priority, fragment.expectedFragmentDigest, incomingDigest);
+      }
       return {
         accepted: false,
         status: record.status,
         priority: record.priority,
         error: `Conflicting fragment bytes at offset ${fragment.fragmentOffset}`,
       };
+    }
+
+    const decodedPayload = decodeBase64(fragment.payloadBase64);
+    const actualFragmentDigest = sha256Hex(decodedPayload);
+    if (
+      fragment.expectedFragmentDigest !== undefined &&
+      actualFragmentDigest !== fragment.expectedFragmentDigest.toLowerCase()
+    ) {
+      return this.fragmentIntegrityFailure(
+        record,
+        priority,
+        fragment.expectedFragmentDigest,
+        actualFragmentDigest,
+      );
     }
 
     if (Object.keys(record.fragments).length >= this.maxFragmentsPerBundle) {
@@ -282,6 +330,7 @@ export class DTNBundlesInbox {
     }
 
     record.fragments[fragment.fragmentOffset] = fragment.payloadBase64;
+    record.fragmentDigests[fragment.fragmentOffset] = actualFragmentDigest;
     record.status = "assembling";
 
     // Attempt assembly
@@ -331,6 +380,44 @@ export class DTNBundlesInbox {
       priority: record.priority,
       receipt: transportReceipt,
     };
+  }
+
+  /** Returns only offsets that need retransmission after a handoff/interruption. */
+  public getRecoveryPlan(
+    logicalBundleId: string,
+    expectedOffsets: readonly number[],
+  ): DtnRecoveryPlan {
+    const record = this.bundles.get(logicalBundleId);
+    const expected = [...new Set(expectedOffsets)].sort((a, b) => a - b);
+    const missingOffsets = record
+      ? expected.filter((offset) => record.fragments[offset] === undefined)
+      : expected;
+    const corruptedOffsets = record
+      ? expected.filter((offset) => {
+          const payload = record.fragments[offset];
+          const digest = record.fragmentDigests?.[offset];
+          return payload !== undefined && (!digest || sha256Hex(decodeBase64(payload)) !== digest);
+        })
+      : [];
+    const retransmitOffsets = [...new Set([...missingOffsets, ...corruptedOffsets])];
+    const attempts = this.retransmissionAttempts.get(logicalBundleId) ?? 0;
+    return {
+      logicalBundleId,
+      missingOffsets,
+      corruptedOffsets,
+      retransmitOffsets,
+      attempts,
+      exhausted: attempts >= this.maxRetransmissionAttempts,
+    };
+  }
+
+  /** Atomically advances the bounded retry budget for a recovery attempt. */
+  public recordRecoveryAttempt(logicalBundleId: string): DtnRecoveryPlan {
+    const attempts = (this.retransmissionAttempts.get(logicalBundleId) ?? 0) + 1;
+    this.retransmissionAttempts.set(logicalBundleId, attempts);
+    const record = this.bundles.get(logicalBundleId);
+    const offsets = record ? Object.keys(record.fragments).map(Number) : [];
+    return this.getRecoveryPlan(logicalBundleId, offsets);
   }
 
   /**
@@ -433,6 +520,27 @@ export class DTNBundlesInbox {
 
     if (cursor !== record.totalPayloadLength) return null;
     return Buffer.concat(chunks).toString("base64");
+  }
+
+  private fragmentIntegrityFailure(
+    record: StoredBundleRecord,
+    priority: BundlePriorityTier,
+    expectedDigest: string,
+    actualDigest: string,
+  ) {
+    record.status = "assembling";
+    record.lastError = "SHA-256 fragment digest mismatch";
+    return {
+      accepted: false,
+      status: "assembling" as BundleLifecycleStatus,
+      priority,
+      error: record.lastError,
+      integrityError: {
+        code: "FRAGMENT_DIGEST_MISMATCH" as const,
+        expectedDigest,
+        actualDigest,
+      },
+    };
   }
 
   /**
@@ -557,6 +665,12 @@ export class DTNBundlesInbox {
         record.status = record.assembledPayloadBase64 ? "ready" : "assembling";
         record.claimedByWorker = undefined;
       }
+      record.fragmentDigests ??= Object.fromEntries(
+        Object.entries(record.fragments).map(([offset, payload]) => [
+          offset,
+          sha256Hex(decodeBase64(payload)),
+        ]),
+      );
     }
   }
 }

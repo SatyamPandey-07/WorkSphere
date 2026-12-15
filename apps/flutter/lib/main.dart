@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:worksphere_app/app/router.dart';
 import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/core/auth/session_manager.dart';
+import 'package:worksphere_app/core/theme/theme_controller.dart';
 import 'package:worksphere_app/features/bookings/data/booking_sync_runtime.dart';
 
 Future<void> main() async {
@@ -21,12 +22,15 @@ Future<void> main() async {
     unlockGuard: biometricGuard,
     sessionManager: sessionManager,
   );
+  final themeController = WorkSphereThemeController();
+  await themeController.restore();
   final isAuthenticated = ValueNotifier<bool>(true);
   runApp(
     WorkSphereApp(
       isAuthenticated: isAuthenticated,
       bookingRuntime: bookingRuntime,
       sessionManager: sessionManager,
+      themeController: themeController,
     ),
   );
 }
@@ -36,12 +40,14 @@ class WorkSphereApp extends StatefulWidget {
     required this.isAuthenticated,
     required this.bookingRuntime,
     required this.sessionManager,
+    required this.themeController,
     super.key,
   });
 
   final ValueNotifier<bool> isAuthenticated;
   final BookingSyncRuntime bookingRuntime;
   final SecureSessionManager sessionManager;
+  final WorkSphereThemeController themeController;
 
   @override
   State<WorkSphereApp> createState() => _WorkSphereAppState();
@@ -58,6 +64,7 @@ class _WorkSphereAppState extends State<WorkSphereApp> {
   void dispose() {
     _router.dispose();
     widget.isAuthenticated.dispose();
+    widget.themeController.dispose();
     unawaited(widget.bookingRuntime.dispose());
     _sessionLifecycle.dispose();
     super.dispose();
@@ -65,10 +72,20 @@ class _WorkSphereAppState extends State<WorkSphereApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'WorkSphere',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      routerConfig: _router,
+    return AnimatedBuilder(
+      animation: widget.themeController,
+      builder: (context, _) {
+        final selectedTheme = themeDataFor(widget.themeController.theme);
+        return MaterialApp.router(
+          title: 'WorkSphere',
+          theme: selectedTheme,
+          darkTheme: themeDataFor(WorkSphereTheme.dark),
+          themeMode: widget.themeController.materialThemeMode,
+          highContrastTheme: themeDataFor(WorkSphereTheme.highContrast),
+          highContrastDarkTheme: themeDataFor(WorkSphereTheme.highContrast),
+          routerConfig: _router,
+        );
+      },
     );
   }
 }

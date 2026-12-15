@@ -6,6 +6,8 @@ import 'package:worksphere_app/features/bookings/presentation/booking_reservatio
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_screen.dart';
+import 'package:worksphere_app/features/settings/presentation/settings_screen.dart';
+import 'package:worksphere_app/core/theme/theme_controller.dart';
 
 /// Validates that [target] is a safe relative in-app route (starts with `/`
 /// and not `//`) to prevent open-redirect vulnerabilities.
@@ -200,13 +202,31 @@ class NotFoundScreen extends StatelessWidget {
 }
 
 class WorkSphereHomeScreen extends StatelessWidget {
-  const WorkSphereHomeScreen({super.key});
+  const WorkSphereHomeScreen({this.themeController, super.key});
+
+  final WorkSphereThemeController? themeController;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('WorkSphere')),
-      body: const Center(child: Text('Find your next workspace.')),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Find your next workspace.'),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              key: const Key('open_settings'),
+              onPressed: themeController == null
+                  ? null
+                  : () => context.go('/settings'),
+              icon: const Icon(Icons.settings),
+              label: const Text('Settings'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -219,6 +239,7 @@ GoRouter createAppRouter({
   VenuesScreenBuilder? venuesBuilder,
   WidgetBuilder? signInBuilder,
   BookingSyncWorker? bookingSyncWorker,
+  WorkSphereThemeController? themeController,
 }) {
   final venueRepository = VenueDiscoveryRepository(
     baseUri: Uri.parse(
@@ -241,12 +262,20 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/',
         name: homeRouteName,
-        builder: (context, state) => const WorkSphereHomeScreen(),
+        builder: (context, state) => WorkSphereHomeScreen(
+          themeController: themeController,
+        ),
       ),
       GoRoute(
         path: '/sign-in',
         builder: (context, state) =>
             signInBuilder?.call(context) ?? const SizedBox.shrink(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => SettingsScreen(
+          themeController: themeController ?? WorkSphereThemeController(),
+        ),
       ),
       GoRoute(
         path: '/venues',

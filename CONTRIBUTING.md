@@ -1,6 +1,6 @@
 # Contributing to WorkSphere
 
-Welcome to **WorkSphere**! Thank you for contributing to the project as part of Winter of Code Social (WOCS). This guide explains how to prepare your development environment, follow project standards, run tests, and submit pull requests.
+Welcome to **WorkSphere**! Thank you for contributing to the project as part of **Elite Coders Winter of Code 2027 (WoC 2027)**. This guide explains how to prepare your development environment, follow project standards, run tests, and submit pull requests.
 For the release workflow and draft publication procedure, see the [WorkSphere Release Process Guide](docs/contributing/RELEASE_PROCESS.md).
 For workflow triggers, blocking and advisory checks, and pull request validation behavior, see the [GitHub Actions CI Workflow Guide](docs/contributing/CI_WORKFLOW.md).
 
@@ -16,7 +16,7 @@ Before getting started, ensure you have the following:
 
 ## 2. Local Environment Setup
 
-Follow the [5-Minute Quickstart for WOCS 2026 Contributors](#5-minute-quickstart-for-wocs-2026-contributors) for the complete setup procedure, including:
+Follow the [5-Minute Quickstart for WoC 2027 Contributors](#5-minute-quickstart-for-woc-2027-contributors) for the complete setup procedure, including:
 
 - Forking and cloning the repository.
 - Configuring your `origin` and `upstream` Git remotes.
@@ -37,13 +37,17 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing to hel
 
 For standard mocking patterns (Clerk auth, Leaflet maps, Web Workers, IndexedDB, Next.js router) and instructions on avoiding memory leaks in Jest, refer to the [WorkSphere Testing Playbook](docs/TESTING_PLAYBOOK.md).
 
-## Testing Guidelines
+## Mentor PR Review Slots & Triage (WoC 2027)
 
-For standard mocking patterns (Clerk auth, Leaflet maps, Web Workers, IndexedDB, Next.js router) and instructions on avoiding memory leaks in Jest, refer to the [WorkSphere Testing Playbook](docs/TESTING_PLAYBOOK.md).
+To keep PR turnaround fast during **WoC 2027**:
+
+- **Starter Issues**: Look for unassigned issues tagged with `woc-2027` and `good first issue`, then comment `/claim` to self-assign.
+- **Daily Review Windows**: Maintainers and Mentors triage and review open `woc-2027` PRs daily in two slots: **14:00–16:00 IST** and **20:00–22:00 IST**.
+- **Before Requesting Review**: Ensure CI checks (`npm test`, `npm run lint`, `npx tsc --noEmit`) pass, link the issue (`closes #<issue_number>`), and briefly note any Mentor review slot preference or questions in the PR description.
 
 ## 📋 Table of Contents
 
-- [5-Minute Quickstart for WOCS 2026 Contributors](#5-minute-quickstart-for-wocs-2026-contributors)
+- [5-Minute Quickstart for WoC 2027 Contributors](#5-minute-quickstart-for-woc-2027-contributors)
   - [Common Setup FAQs](#common-setup-faqs)
 
 1. [Git Workflow & PRs](#1-git-workflow--prs)
@@ -58,9 +62,9 @@ For standard mocking patterns (Clerk auth, Leaflet maps, Web Workers, IndexedDB,
 
 ---
 
-## 5-Minute Quickstart for WOCS 2026 Contributors
+## 5-Minute Quickstart for WoC 2027 Contributors
 
-Welcome to **Winter of Code Social (WOCS 2026)**! This checklist gets your local development environment up and running in 5 minutes so you can start contributing right away. For competition details and points scoring, refer to the [WOCS Level Evaluation Guide](docs/WOCS_LEVEL_GUIDE.md).
+Welcome to **Elite Coders Winter of Code 2027 (WoC 2027)**! This checklist gets your local development environment up and running in 5 minutes so you can start contributing right away. Look for unassigned issues labeled `woc-2027` and `good first issue` to get started.
 
 ### 1. Fork and Clone
 
@@ -285,12 +289,12 @@ For WOCS tracking, eligible PRs must have the `wocs` label and exactly one WOCS 
 
 The repository's GitHub Actions configuration includes these checks; whether a status is a required branch-protection check is determined by the repository rules:
 
-| Workflow / job | What it checks | Configured behavior |
-|---|---|---|
-| **Continuous Integration** — `build-and-test` | Dependency installation, Prisma client generation, lint (`npm run lint`), TypeScript (`npx tsc --noEmit`), Jest (`npm test`), and the production build (`npm run build`). | Dependency installation, Prisma generation, and build are blocking workflow steps. Lint, TypeScript, and Jest are advisory steps configured to continue on error. |
-| **Continuous Integration** — **PostgreSQL Migration & Database Integration Checks** (`postgres-migration-and-integration`) | Prisma migrations and PostgreSQL integration tests (`npm run test:integration`). | The job is advisory (`continue-on-error`). |
-| **Continuous Integration** — **Run Playwright E2E Tests** (`e2e-test`) | Browser end-to-end tests (`npm run test:e2e`). | The job is advisory (`continue-on-error`). |
-| **PR Quality Check** — `check-pr` | Pull request issue-link validation and configured author checks. | A missing issue link produces a warning; the configured blocked-author check can fail the job. |
+| Workflow / job                                                                                                             | What it checks                                                                                                                                                            | Configured behavior                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Continuous Integration** — `build-and-test`                                                                              | Dependency installation, Prisma client generation, lint (`npm run lint`), TypeScript (`npx tsc --noEmit`), Jest (`npm test`), and the production build (`npm run build`). | Dependency installation, Prisma generation, and build are blocking workflow steps. Lint, TypeScript, and Jest are advisory steps configured to continue on error. |
+| **Continuous Integration** — **PostgreSQL Migration & Database Integration Checks** (`postgres-migration-and-integration`) | Prisma migrations and PostgreSQL integration tests (`npm run test:integration`).                                                                                          | The job is advisory (`continue-on-error`).                                                                                                                        |
+| **Continuous Integration** — **Run Playwright E2E Tests** (`e2e-test`)                                                     | Browser end-to-end tests (`npm run test:e2e`).                                                                                                                            | The job is advisory (`continue-on-error`).                                                                                                                        |
+| **PR Quality Check** — `check-pr`                                                                                          | Pull request issue-link validation and configured author checks.                                                                                                          | A missing issue link produces a warning; the configured blocked-author check can fail the job.                                                                    |
 
 The main Continuous Integration workflow excludes `docs/**` and Markdown-only changes through path filters, while the PR Quality Check has no such path exclusion. Required checks must pass before merging; advisory failures should still be reviewed and addressed, and a workflow skipped by its filters must not be reported as passed. See the [GitHub Actions CI Workflow Guide](docs/contributing/CI_WORKFLOW.md) for triggers and failure-handling details.
 
@@ -937,31 +941,31 @@ Once all eight steps pass:
 - [ ] PR description explains **what** changed and **why**, and references the issue (`Closes #N`)
 
 ## Architecture Documentation
- feature/nomad-break-buffers
- feature/nomad-break-buffers
 
- feature/booking-concurrency-lock
+feature/nomad-break-buffers
+feature/nomad-break-buffers
 
- feature/logarithmic-volume-curve
+feature/booking-concurrency-lock
 
- docs/git-worktree-guide
+feature/logarithmic-volume-curve
+
+docs/git-worktree-guide
 main
 main
- main
- main
+main
+main
 
 For details on multi-agent scoring and consensus workflows, see [docs/architecture/multi-agent-consensus.md](docs/architecture/multi-agent-consensus.md).
 
 ## Concurrent Development & Worktrees
 
- feature/nomad-break-buffers
+feature/nomad-break-buffers
 For guidelines on working on multiple issues concurrently using Git worktrees, see [docs/WORKTREE_GUIDE.md](docs/WORKTREE_GUIDE.md).
- feature/nomad-break-buffers
+feature/nomad-break-buffers
 
- feature/booking-concurrency-lock
+feature/booking-concurrency-lock
 
 feature/logarithmic-volume-curve
-
 
 For details on multi-agent scoring and consensus workflows, see [docs/architecture/multi-agent-consensus.md](docs/architecture/multi-agent-consensus.md).
 
@@ -970,10 +974,10 @@ main
 main
 main
 main
- main
 main
 main
- main
+main
+main
 
 ## Releases
 

@@ -119,5 +119,24 @@ jobs:
       - name: Create GitHub Release with release binaries
         uses: softprops/action-gh-release@v3
         with:
+          name: "🏢 WorkSphere ${{ github.ref_name }} — Flutter Production Release (WoC 2027)"
+          draft: false
+          make_latest: true
           generate_release_notes: true
+          body: |
+            ## 🏢 WorkSphere — Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine 🚀
+
+            **Elite Coders Winter of Code 2027 — Flutter Multi-Platform Release**
+
+            ### 📱 Download Android APK
+
+            Tap an `.apk` asset below to install directly on your Android device (`.aab` bundle is also attached for Play Store distribution).
+
+            ### ⚡ Core Platform Highlights
+
+            - **🤖 Multi-Agent AI Workspace Finder:** Sub-second conversational discovery across cafes, coworking spaces, and quiet libraries.
+            - **🗺️ Live Map & Eco-Routing:** Real-time walking isochrones, bicycle parking/bike-share overlays, and OpenStreetMap fallback.
+            - **📶 Wi-Fi & Acoustic Telemetry:** Interactive RSSI signal-strength heat indicator, jitter metrics, and ambient noise scoring.
+            - **🎫 NomadDeskPass & Offline Sync:** Cryptographic QR desk passcards with replay-nonce protection and offline booking drafts.
+            - **⚡ Real-Time Seat Availability & Solana Escrow:** Replayable SSE seat-hold updates and Solana escrow transaction status polling.
           files: dist/android/**/*

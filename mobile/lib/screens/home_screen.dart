@@ -52,10 +52,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('WorkSphere'),
-        leading: Icon(
-          Icons.hub_rounded,
-          color: colors.primary,
-        ),
+        leading: Icon(Icons.hub_rounded, color: colors.primary),
       ),
       body: SafeArea(
         child: Center(
@@ -68,7 +65,7 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   const Spacer(),
                   Icon(
-                    Icons.workspaces_outline_rounded,
+                    Icons.workspaces_outline,
                     size: 56,
                     color: colors.primary,
                   ),
@@ -81,10 +78,10 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     'Your spaces, people, and plans, all in one place.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: colors.onSurfaceVariant,
-                          height: 1.5,
-                        ),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyLarge
+                        ?.copyWith(color: colors.onSurfaceVariant, height: 1.5),
                   ),
                   const SizedBox(height: 28),
                   SizedBox(

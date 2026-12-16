@@ -41,10 +41,7 @@ class SharedPreferencesNomadDeskPassCache implements NomadDeskPassCache {
   @override
   Future<void> write(NomadDeskPass pass) async {
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(
-      '$_keyPrefix${pass.bookingId}',
-      pass.encode(),
-    );
+    await preferences.setString('$_keyPrefix${pass.bookingId}', pass.encode());
   }
 
   @override

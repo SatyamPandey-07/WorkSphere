@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -127,7 +126,8 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
             if (qrImageBytes != null)
               XFile.fromData(
                 qrImageBytes,
-                name: 'worksphere-pass-${Uri.encodeComponent(pass.bookingId)}.png',
+                name:
+                    'worksphere-pass-${Uri.encodeComponent(pass.bookingId)}.png',
                 mimeType: 'image/png',
               ),
           ],
@@ -208,7 +208,8 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
                                 child: Text(
                                   _errorMessage!,
                                   key: const ValueKey('pass-status'),
-                                  style: TextStyle(color: colors.onSurfaceVariant),
+                                  style:
+                                      TextStyle(color: colors.onSurfaceVariant),
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -216,80 +217,90 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
                               child: Card(
                                 child: Padding(
                                   padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.confirmation_number_outlined,
-                                        size: 36,
-                                        color: colors.primary,
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        'BOOKING ID',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelLarge
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                              letterSpacing: 1.2,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      SelectableText(
-                                        pass.bookingId,
-                                        key: const ValueKey('booking-id'),
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .headlineSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Row(
+                                  child: Center(
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
                                         children: [
-                                          Expanded(
-                                            child: Text(
-                                              pass.venueName.trim().isEmpty
-                                                  ? 'Venue details unavailable'
-                                                  : pass.venueName,
-                                              key: const ValueKey('venue-name'),
-                                              textAlign: TextAlign.center,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium,
-                                            ),
+                                          Icon(
+                                            Icons.confirmation_number_outlined,
+                                            size: 36,
+                                            color: colors.primary,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            'BOOKING ID',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelLarge
+                                                ?.copyWith(
+                                                  color:
+                                                      colors.onSurfaceVariant,
+                                                  letterSpacing: 1.2,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          SelectableText(
+                                            pass.bookingId,
+                                            key: const ValueKey('booking-id'),
+                                            textAlign: TextAlign.center,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .headlineSmall
+                                                ?.copyWith(
+                                                    fontWeight:
+                                                        FontWeight.w700),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  pass.venueName.trim().isEmpty
+                                                      ? 'Venue details unavailable'
+                                                      : pass.venueName,
+                                                  key: const ValueKey(
+                                                      'venue-name'),
+                                                  textAlign: TextAlign.center,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleMedium,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 16),
+                                          QrImageView(
+                                            data: pass.qrPayload,
+                                            size: 160,
+                                            semanticsLabel:
+                                                'QR code for booking ${pass.bookingId}',
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            'Show this code at the venue',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  color:
+                                                      colors.onSurfaceVariant,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          OutlinedButton.icon(
+                                            key: const ValueKey('pass-share'),
+                                            onPressed: () => _sharePass(pass),
+                                            icon: const Icon(
+                                                Icons.share_outlined),
+                                            label: const Text('Share Pass'),
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(height: 28),
-                                      QrImageView(
-                                        data: pass.qrPayload,
-                                        size: 220,
-                                        semanticsLabel:
-                                            'QR code for booking ${pass.bookingId}',
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        'Show this code at the venue',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      OutlinedButton.icon(
-                                            key: const ValueKey('pass-share'),
-                                            onPressed: () => _sharePass(pass),
-                                            icon: const Icon(Icons.share_outlined),
-                                            label: const Text('Share Pass'),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

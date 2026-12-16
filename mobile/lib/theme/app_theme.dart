@@ -11,10 +11,7 @@ abstract final class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: _brand,
       brightness: brightness,
-    ).copyWith(
-      secondary: _accent,
-      onSecondary: Colors.white,
-    );
+    ).copyWith(secondary: _accent, onSecondary: Colors.white);
     final baseTextTheme = ThemeData(
       brightness: brightness,
       useMaterial3: true,

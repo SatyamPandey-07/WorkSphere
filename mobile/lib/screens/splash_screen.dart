@@ -12,11 +12,7 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.hub_rounded,
-              size: 64,
-              color: colors.primary,
-            ),
+            Icon(Icons.hub_rounded, size: 64, color: colors.primary),
             const SizedBox(height: 16),
             Text(
               'WorkSphere',
@@ -25,9 +21,10 @@ class SplashScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Bringing work together',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 28),
             const SizedBox(

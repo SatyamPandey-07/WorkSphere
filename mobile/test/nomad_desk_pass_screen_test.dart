@@ -25,8 +25,9 @@ class _MemoryPassCache implements NomadDeskPassCache {
 }
 
 void main() {
-  testWidgets('renders booking ID, venue, and a scannable QR widget',
-      (tester) async {
+  testWidgets('renders booking ID, venue, and a scannable QR widget', (
+    tester,
+  ) async {
     final pass = NomadDeskPass.forBooking(
       bookingId: 'booking-123',
       venueName: 'Nomad House',
@@ -47,8 +48,9 @@ void main() {
     expect(find.byType(QrImageView), findsOneWidget);
   });
 
-  testWidgets('long venue title does not overflow a narrow screen',
-      (tester) async {
+  testWidgets('long venue title does not overflow a narrow screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -63,10 +65,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: NomadDeskPassScreen(
-          bookingId: pass.bookingId,
-          cache: cache,
-        ),
+        home: NomadDeskPassScreen(bookingId: pass.bookingId, cache: cache),
       ),
     );
     await tester.pumpAndSettle();
@@ -85,10 +84,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        home: NomadDeskPassScreen(
-          bookingId: pass.bookingId,
-          cache: cache,
-        ),
+        home: NomadDeskPassScreen(bookingId: pass.bookingId, cache: cache),
       ),
     );
     await tester.pumpAndSettle();
@@ -96,8 +92,9 @@ void main() {
     expect(find.text('Venue details unavailable'), findsOneWidget);
   });
 
-  testWidgets('shows cached pass data when the pass loader is offline',
-      (tester) async {
+  testWidgets('shows cached pass data when the pass loader is offline', (
+    tester,
+  ) async {
     final pass = NomadDeskPass.forBooking(
       bookingId: 'offline-booking',
       venueName: 'Cached Venue',
@@ -120,8 +117,9 @@ void main() {
     expect(find.textContaining('Showing the saved pass'), findsOneWidget);
   });
 
-  testWidgets('shows Share Pass and shares the booking summary and QR image',
-      (tester) async {
+  testWidgets('shows Share Pass and shares the booking summary and QR image', (
+    tester,
+  ) async {
     final pass = NomadDeskPass.forBooking(
       bookingId: 'booking-share-123',
       venueName: 'Nomad House',
@@ -158,6 +156,9 @@ void main() {
 
     expect(find.text('Share Pass'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pass-share')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
 
     expect(shareCalls, 1);
@@ -171,8 +172,9 @@ void main() {
     expect(sharedQrImage, isNotEmpty);
   });
 
-  testWidgets('omits null and empty venue addresses from shared content',
-      (tester) async {
+  testWidgets('omits null and empty venue addresses from shared content', (
+    tester,
+  ) async {
     for (final address in <String?>[null, '', '   ']) {
       final pass = NomadDeskPass(
         bookingId: 'booking-no-address',
@@ -201,6 +203,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pass-share')));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
       await tester.pumpAndSettle();
 
       expect(sharedText, contains('Booking ID: booking-no-address'));
@@ -235,6 +240,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pass-share')));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
 
     expect(

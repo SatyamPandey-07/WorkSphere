@@ -1048,6 +1048,12 @@ A massive thank you to all **150 brilliant contributors and bots** building Work
         <sub><b>Bushra-Mahek</b></sub>
       </a>
     </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Aadithya-kl">
+        <img src="https://avatars.githubusercontent.com/u/193328253?v=4" width="55px;" height="55px;" alt="Aadithya-kl" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Aadithya-kl</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 

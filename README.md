@@ -1979,7 +1979,6 @@ models. See [docs/GEMINI_INTEGRATION.md](docs/GEMINI_INTEGRATION.md) for the
 client contract, model choice, error handling, and test setup.
 
 ---
-
 ## 📁 Project Structure
 
 The repository is a Next.js monorepo. Below is the top-level layout followed by a plain-English description of every major directory.

@@ -35,7 +35,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-151%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-150%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
@@ -54,7 +54,7 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-151-active-rockstars"><b>👥 Contributors (151)</b></a> •
+  <a href="#-contributors-150-active-rockstars"><b>👥 Contributors (150)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
@@ -88,9 +88,9 @@ Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranke
 
 ---
 
-### 🚀 Contributors (151 Active Rockstars)
+### 🚀 Contributors (150 Active Rockstars)
 
-A massive thank you to all **151 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **150 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1087,6 +1087,13 @@ A massive thank you to all **151 brilliant contributors and bots** building Work
 
 ### ⚡ Cutting-Edge Platform & Telemetry Innovations (NEW)
 
+- **Bicycle Parking & Bike-Share Route Overlay**: Interactive route-map overlay displaying nearby bicycle parking and bike-share stations (`#11184`).
+- **Wi-Fi RSSI Signal Heat Indicator**: Interactive RSSI signal-strength heat indicator on venue detail cards (`#11183`).
+- **Latency-Weighted Pareto MeetingOptimizer**: Multi-objective Pareto scoring preset balancing commute time and network latency (`src/core/ai/MeetingOptimizer.ts`).
+- **Collaborative Typing Indicators & Whiteboard Presence**: Debounced real-time chat typing indicators and peer typing broadcasts across collaborative whiteboard channels (`#11182`, `#11157`).
+- **Accessibility & Flutter Theme Controller**: High-contrast mode toggle in venue navigation (`#11181`), keyboard-accessible `NomadPassportCoin` (`src/components/profile/NomadPassportCoin.tsx`), keyboard-focusable `/venues` discovery cards (`#11198`), and Flutter dark/light/high-contrast theme switcher (`apps/flutter/lib/core/theme/theme_controller.dart`).
+- **Selective DTN Fragment Recovery & Escrow Polling**: Selective recovery of corrupted DTN fragments (`src/core/network/DTNBundlesInbox.ts`), persistent replay-nonce pruning sweep (`#11124`), and Solana escrow transaction polling in Flutter (`#11118`).
+
 - **Dynamic Isochrone Walking Polygons**: Real-time 5/10/15-minute walking distance isochrone boundaries with PostGIS spatial integration and travel-time contour rendering (`src/lib/routing/ecoRoutingEngine.ts`).
 - **Real-Time Timezone-Aware Venue Opening Status**: Live opening status badges calculating venue open, closed, and closing-soon states according to the venue's local timezone rules (`src/lib/venues/hours.ts`).
 - **WiFi Ping Jitter & Stability Metrics**: Real-time packet variance and stability gauge tracking network jitter and latency spikes on nomadic connections (`src/lib/wifi/jitter.ts`).
@@ -1979,6 +1986,7 @@ models. See [docs/GEMINI_INTEGRATION.md](docs/GEMINI_INTEGRATION.md) for the
 client contract, model choice, error handling, and test setup.
 
 ---
+
 ## 📁 Project Structure
 
 The repository is a Next.js monorepo. Below is the top-level layout followed by a plain-English description of every major directory.

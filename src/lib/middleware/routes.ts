@@ -46,6 +46,11 @@ export const ROUTE_PERMISSIONS: RoutePermissionRule[] = [
 
   // Public APIs
   {
+    pattern: "/api/health",
+    isPublic: true,
+    description: "Application health check endpoint",
+  },
+  {
     pattern: "/api/venues(.*)",
     isPublic: true,
     description: "Venues search & details API",

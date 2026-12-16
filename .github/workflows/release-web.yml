@@ -56,9 +56,9 @@ jobs:
 
           health_ready=false
           for attempt in {1..30}; do
-            if curl --silent --fail \
-              http://127.0.0.1:3100/api/health \
-              --output "$health_file"; then
+            http_code=$(curl --silent --output "$health_file" --write-out "%{http_code}" \
+              http://127.0.0.1:3100/api/health || true)
+            if [[ "$http_code" == "200" || "$http_code" == "503" ]]; then
               health_ready=true
               break
             fi

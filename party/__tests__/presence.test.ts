@@ -1,5 +1,6 @@
 import WorkspaceServer from "../server";
 import type * as Party from "partykit/server";
+import { PEER_TYPING_DEBOUNCE_MS } from "@/lib/whiteboard/whiteboardCore";
 
 // Mock verifyToken
 jest.mock("@clerk/backend", () => ({
@@ -234,6 +235,7 @@ describe("WorkspaceServer Active Typing Presence Protocol (#3438)", () => {
 
     expect(server.getRoomPresence()).toHaveLength(0);
   });
+
   it("registers an initial heartbeat using the verified connection identity", () => {
     server.onMessage(
       JSON.stringify({
@@ -269,6 +271,7 @@ describe("WorkspaceServer Active Typing Presence Protocol (#3438)", () => {
 
     expect(server.getRoomPresence()).toHaveLength(0);
   });
+
   it("responds to request_presence with current room presence list", () => {
     // Register Alice
     server.onMessage(
@@ -392,5 +395,167 @@ describe("WorkspaceServer Active Typing Presence Protocol (#3438)", () => {
         connId: "conn-1",
       }),
     );
+  });
+});
+
+describe("WorkspaceServer Peer Typing Indicator Broadcast (#9258)", () => {
+  let mockRoom: Party.Room;
+  let mockConn1: Party.Connection;
+  let mockConn2: Party.Connection;
+  let server: WorkspaceServer;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+
+    mockConn1 = {
+      id: "conn-1",
+      state: { userId: "user-1", name: "Alice", role: "EDITOR" },
+      setState: jest.fn(),
+      send: jest.fn(),
+      addEventListener: jest.fn(),
+      close: jest.fn(),
+    } as unknown as Party.Connection;
+
+    mockConn2 = {
+      id: "conn-2",
+      state: { userId: "user-2", name: "Bob", role: "EDITOR" },
+      setState: jest.fn(),
+      send: jest.fn(),
+      addEventListener: jest.fn(),
+      close: jest.fn(),
+    } as unknown as Party.Connection;
+
+    const connections = new Map<string, Party.Connection>([
+      ["conn-1", mockConn1],
+      ["conn-2", mockConn2],
+    ]);
+
+    mockRoom = {
+      id: "canvas-board-9258",
+      getConnection: jest.fn((id) => connections.get(id)),
+      broadcast: jest.fn(),
+    } as unknown as Party.Room;
+
+    server = new WorkspaceServer(mockRoom);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("broadcasts PEER_TYPING to all other peers in the room and clears on debounce / explicit stop", () => {
+    // 1. Client emits PEER_TYPING(isTyping: true) on input
+    server.onMessage(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-1",
+        isTyping: true,
+        peerId: "user-1",
+        userName: "Alice",
+      }),
+      mockConn1,
+    );
+
+    expect(server.getActivePeerTypers()).toHaveLength(1);
+    expect(server.getActivePeerTypers()[0]).toMatchObject({
+      blockId: "note-1",
+      isTyping: true,
+      peerId: "user-1",
+      userName: "Alice",
+    });
+
+    expect(mockRoom.broadcast).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-1",
+        isTyping: true,
+        peerId: "user-1",
+        userName: "Alice",
+      }),
+      ["conn-1"],
+    );
+
+    // 2. Client debounce timer fires after 2.5s of inactivity -> emits isTyping: false
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const emitTyping = (isTyping: boolean) => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      server.onMessage(
+        JSON.stringify({
+          type: "PEER_TYPING",
+          blockId: "note-1",
+          isTyping,
+          peerId: "user-1",
+          userName: "Alice",
+        }),
+        mockConn1,
+      );
+      if (isTyping) {
+        debounceTimer = setTimeout(
+          () => emitTyping(false),
+          PEER_TYPING_DEBOUNCE_MS,
+        );
+      }
+    };
+
+    emitTyping(true);
+    expect(server.getActivePeerTypers()).toHaveLength(1);
+
+    jest.advanceTimersByTime(PEER_TYPING_DEBOUNCE_MS);
+    expect(server.getActivePeerTypers()).toHaveLength(0);
+    expect(mockRoom.broadcast).toHaveBeenLastCalledWith(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-1",
+        isTyping: false,
+        peerId: "user-1",
+        userName: "Alice",
+      }),
+      ["conn-1"],
+    );
+  });
+
+  it("immediately clears active typing indicators when a peer disconnects", () => {
+    server.onMessage(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-42",
+        isTyping: true,
+        peerId: "user-1",
+        userName: "Alice",
+      }),
+      mockConn1,
+    );
+
+    expect(server.getActivePeerTypers()).toHaveLength(1);
+
+    server.onClose(mockConn1);
+
+    expect(server.getActivePeerTypers()).toHaveLength(0);
+    expect(mockRoom.broadcast).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-42",
+        isTyping: false,
+        peerId: "user-1",
+        userName: "Alice",
+      }),
+      ["conn-1"],
+    );
+  });
+
+  it("rejects spoofed peerId mismatches against verified connection userId", () => {
+    server.onMessage(
+      JSON.stringify({
+        type: "PEER_TYPING",
+        blockId: "note-1",
+        isTyping: true,
+        peerId: "user-2",
+        userName: "Bob",
+      }),
+      mockConn1,
+    );
+
+    expect(server.getActivePeerTypers()).toHaveLength(0);
+    expect(mockRoom.broadcast).not.toHaveBeenCalled();
   });
 });

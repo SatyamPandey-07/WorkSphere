@@ -43,8 +43,9 @@ export async function applyCsrfProtection(
     return res;
   }
 
-  // Safe request: issue a token cookie if one isn't already set.
-  if (!existingCookie && !isCsrfExemptRoute(req)) {
+  // Safe page request: issue a token cookie if one isn't already set.
+  // Skip /api GETs so parallel API calls don't race and overwrite /api/auth/csrf-token.
+  if (!existingCookie && !isApiRoute && !isCsrfExemptRoute(req)) {
     try {
       const { cookieValue } = await issueCsrfToken();
       res.cookies.set(CSRF_COOKIE_NAME, cookieValue, {

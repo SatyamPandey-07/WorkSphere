@@ -14,10 +14,12 @@
   <img src="public/images/osci-logo.png" alt="OSCI 2026 - Open Source Contribution India" height="56" />
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   <img src="public/images/wocs-logo.png" alt="WOCS 2026 - Winter of Code Social (Code Social)" height="56" />
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="public/images/ecwoc-logo.jpg" alt="WoC 2027 - Elite Coders Winter of Code" height="56" />
 </p>
 
 <p align="center">
-  <b>🌟 Official Selected Project for <a href="https://github.com/SatyamPandey-07/WorkSphere">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://github.com/SatyamPandey-07/WorkSphere">OSCI 2026</a> (Open Source Contribution India) &amp; <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social) 🌟</b>
+  <b>🌟 Official Selected Project for <a href="https://github.com/SatyamPandey-07/WorkSphere">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://github.com/SatyamPandey-07/WorkSphere">OSCI 2026</a> (Open Source Contribution India), <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social) &amp; <a href="https://www.winterofcode.xyz/">WoC 2027</a> (Elite Coders Winter of Code) 🌟</b>
 </p>
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.3-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -33,11 +35,12 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-149%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-150%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
 [![Code Social](https://img.shields.io/badge/Code%20Social-WOCS%202026-F97316?style=flat-square)](https://woc.codesocial.tech)
+[![WoC 2027](https://img.shields.io/badge/Elite%20Coders-WoC%202027-6366F1?style=flat-square)](https://www.winterofcode.xyz/)
 [![CI Status](https://img.shields.io/badge/CI-Passing-brightgreen?style=flat-square&logo=githubactions)](https://github.com/SatyamPandey-07/WorkSphere/actions)
 [![Live Demo](https://img.shields.io/badge/Live-Deployment-success?style=flat-square&logo=vercel)](https://work-sphere-one.vercel.app/)
 
@@ -51,11 +54,22 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-149-active-rockstars"><b>👥 Contributors (149)</b></a> •
+  <a href="#-contributors-150-active-rockstars"><b>👥 Contributors (150)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
 </div>
+
+---
+
+### ⚡ Quick Start (60 Seconds)
+
+```bash
+git clone https://github.com/SatyamPandey-07/WorkSphere.git && cd WorkSphere && npm install --legacy-peer-deps
+cp .env.example .env.local && npm run dev
+```
+
+Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranked workspaces, real-time noise/WiFi telemetry, and instant seat booking! _(See [Quickstart & Environment Setup](#-quickstart) below for PostgreSQL/Redis & optional keys.)_
 
 ---
 
@@ -74,9 +88,9 @@
 
 ---
 
-### 🚀 Contributors (149 Active Rockstars)
+### 🚀 Contributors (150 Active Rockstars)
 
-A massive thank you to all **149 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **150 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1022,6 +1036,24 @@ A massive thank you to all **149 brilliant contributors and bots** building Work
         <sub><b>jerittajancy08-eng</b></sub>
       </a>
     </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/bhavana4123">
+        <img src="https://avatars.githubusercontent.com/u/167768051?v=4" width="55px;" height="55px;" alt="bhavana4123" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>bhavana4123</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Bushra-Mahek">
+        <img src="https://avatars.githubusercontent.com/u/185196115?v=4" width="55px;" height="55px;" alt="Bushra-Mahek" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Bushra-Mahek</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Aadithya-kl">
+        <img src="https://avatars.githubusercontent.com/u/193328253?v=4" width="55px;" height="55px;" alt="Aadithya-kl" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Aadithya-kl</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 
@@ -1060,6 +1092,13 @@ A massive thank you to all **149 brilliant contributors and bots** building Work
 ## ✨ Features
 
 ### ⚡ Cutting-Edge Platform & Telemetry Innovations (NEW)
+
+- **Bicycle Parking & Bike-Share Route Overlay**: Interactive route-map overlay displaying nearby bicycle parking and bike-share stations (`#11184`).
+- **Wi-Fi RSSI Signal Heat Indicator**: Interactive RSSI signal-strength heat indicator on venue detail cards (`#11183`).
+- **Latency-Weighted Pareto MeetingOptimizer**: Multi-objective Pareto scoring preset balancing commute time and network latency (`src/core/ai/MeetingOptimizer.ts`).
+- **Collaborative Typing Indicators & Whiteboard Presence**: Debounced real-time chat typing indicators and peer typing broadcasts across collaborative whiteboard channels (`#11182`, `#11157`).
+- **Accessibility & Flutter Theme Controller**: High-contrast mode toggle in venue navigation (`#11181`), keyboard-accessible `NomadPassportCoin` (`src/components/profile/NomadPassportCoin.tsx`), keyboard-focusable `/venues` discovery cards (`#11198`), and Flutter dark/light/high-contrast theme switcher (`apps/flutter/lib/core/theme/theme_controller.dart`).
+- **Selective DTN Fragment Recovery & Escrow Polling**: Selective recovery of corrupted DTN fragments (`src/core/network/DTNBundlesInbox.ts`), persistent replay-nonce pruning sweep (`#11124`), and Solana escrow transaction polling in Flutter (`#11118`).
 
 - **Dynamic Isochrone Walking Polygons**: Real-time 5/10/15-minute walking distance isochrone boundaries with PostGIS spatial integration and travel-time contour rendering (`src/lib/routing/ecoRoutingEngine.ts`).
 - **Real-Time Timezone-Aware Venue Opening Status**: Live opening status badges calculating venue open, closed, and closing-soon states according to the venue's local timezone rules (`src/lib/venues/hours.ts`).
@@ -1114,6 +1153,15 @@ A massive thank you to all **149 brilliant contributors and bots** building Work
 - **Bounded Solana RPC Latency Window & DTN Digest Verification**: Sliding-window per-endpoint latency tracking in `rpcClusterPool` and SHA-256 payload integrity checks in `DTNBundlesInbox`.
 - **Multi-Agent Cumulative Tool Budget Guard & ACL Lease Renewal**: `maxTotalToolDurationMs` execution budget enforcement (`src/lib/agents/MultiAgentOrchestrator.ts`) and permission-verified folder ACL lease renewals (`src/lib/realtime/folderAclLease.ts`).
 - **Stale Gateway Auditing & BookingDatePicker Today Shortcut**: Idle credential pruning via `listStaleCredentials` (`src/lib/telemetry/gatewayAuthRegistry.ts`) and DST-safe `T` today-jump shortcut (`src/components/bookings/BookingDatePicker.tsx`).
+- **WorkSphere Flutter Mobile & Desktop App**: Material 3 Flutter workspace (`mobile/`), GoRouter deep links, MapLibre spatial clustering, offline booking draft sync, NomadDeskPass QR passcard, and Flutter CORS support.
+- **Automated Web & Flutter GitHub Release Pipelines**: Categorized `.github/release.yml` changelogs, pre-tag release validation, checksummed web/Flutter artifact workflows, `/api/releases/latest`, and in-app What's New changelog modal.
+- **Deterministic Offline Conflict Surfacing & Idempotent DTN Replay**: Explicit conflict surfacing, backoff observability, and idempotent DTN replay guarantees (`#10975`).
+- **Single-Instance Yjs Resolution & Hardened Telemetry Ingestion**: Deduplicated Yjs bundle resolution (`#10972`) and hardened telemetry batch validation/auth (`#10973`).
+- **CodeRabbit Automated PR Review & WOCS Governance**: `.coderabbit.yaml` pre-merge review enforcement, `level 1` documentation label capping, and `main` branch protection.
+- **Session-Derived Work-Hop Ownership & QR Replay Guard**: Server-side authenticated session ownership enforcement for Work-Hop bundles (`src/lib/auth/sessionOwnership.ts`) and signed QR passcard clock-skew/replay-nonce validation (`#11052`).
+- **Flutter Coalesced Token Refresh & Biometric Clerk Auth**: In-flight 401 token refresh coalescing (`apps/flutter/lib/core/api/api_client.dart`) paired with secure Clerk JWT + biometric session management (`apps/flutter/lib/core/auth/session_manager.dart`).
+- **Flutter Live SSE Seat Availability & Amenity Filters**: Replayable Dart SSE seat-hold listener (`apps/flutter/lib/core/api/sse_client.dart`) and MapLibre-synchronized venue amenity filter chips (`#11034`).
+- **Release Version Health Telemetry & Copy-Checksum UI**: Active `appVersion` reporting in `/api/health` and footer (`src/lib/appVersion.ts`), plus one-click SHA-256 verification copy controls in the What's New modal (`#11033`).
 
 - **Client-Side Core Web Vitals Reporter**: Real-time performance telemetry tracking CLS, INP, LCP, FCP, and TTFB directly reporting to `/api/telemetry/vitals` with configurable sampling rates and privacy consent guards (`src/lib/telemetry/webVitalsReporter.ts`, `src/components/analytics/WebVitalsReporter.tsx`).
 - **WebRTC TURN Relay Dynamic Bandwidth Throttling**: Automatic throughput regulation and dynamic relay bandwidth throttling across peer-to-peer data channels to mitigate packet loss on constrained mobile uplinks (`src/lib/realtime/webrtc/meshConnection.ts`).

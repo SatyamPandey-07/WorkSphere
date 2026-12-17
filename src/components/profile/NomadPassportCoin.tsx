@@ -7,9 +7,7 @@ import styles from "./NomadPassportCoin.module.css";
 import { NomadPassportVerificationBadge } from "./NomadPassportVerificationBadge";
 
 export { NomadPassportVerificationBadge };
-export type {
-  NomadPassportVerificationBadgeProps,
-} from "./NomadPassportVerificationBadge";
+export type { NomadPassportVerificationBadgeProps } from "./NomadPassportVerificationBadge";
 
 export interface NomadPassportCoinProps {
   stamp?: PassportStamp;
@@ -166,17 +164,18 @@ function createCoinTexture(stamp: PassportStamp, reverse: boolean) {
   return texture;
 }
 
-
 type DisposablePassportResource = {
   dispose?: () => void;
   isTexture?: boolean;
 };
 
 type PassportCoinScene = {
-  traverse: (callback: (object: {
-    geometry?: DisposablePassportResource;
-    material?: DisposablePassportResource | DisposablePassportResource[];
-  }) => void) => void;
+  traverse: (
+    callback: (object: {
+      geometry?: DisposablePassportResource;
+      material?: DisposablePassportResource | DisposablePassportResource[];
+    }) => void,
+  ) => void;
 };
 
 type PassportCoinRenderer = {
@@ -486,7 +485,7 @@ export function NomadPassportCoin({
         type="button"
         aria-label={`${stamp.venueName || "Nomad passport"} coin. Hover or activate to reveal its attestation hash.`}
         aria-pressed={flipped}
-        className={`${styles.button} ${styles.perspective1000} ${
+        className={`${styles.button} ${styles.perspective1000} focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 focus-visible:ring-offset-4 focus-visible:ring-offset-slate-950 ${
           isCoinLoading
             ? "opacity-0 pointer-events-none"
             : "opacity-100 transition-opacity duration-300"
@@ -501,6 +500,13 @@ export function NomadPassportCoin({
           triggerHaptic(15);
         }}
         onBlur={() => setFlipped(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setFlipped((prev) => !prev);
+            triggerHaptic([10, 30, 10]);
+          }
+        }}
         onClick={() => {
           setFlipped((prev) => !prev);
           triggerHaptic([10, 30, 10]);

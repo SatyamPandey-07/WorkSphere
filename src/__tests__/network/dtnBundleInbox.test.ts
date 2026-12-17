@@ -151,3 +151,60 @@ describe('DTNBundlesInbox duplicate fragment lengths', () => {
     });
   });
 });
+
+describe('DTNBundlesInbox partial fragment recovery', () => {
+  const fragment = (offset: number, bytes: Buffer, digest = true): IncomingFragment => ({
+    logicalBundleId: 'bundle-recovery',
+    source: 'source-node',
+    destination: 'destination-node',
+    fragmentOffset: offset,
+    totalPayloadLength: 6,
+    payloadBase64: bytes.toString('base64'),
+    ...(digest
+      ? { expectedFragmentDigest: createHash('sha256').update(bytes).digest('hex') }
+      : {}),
+    creationTimestamp: 1_000,
+    lifetimeMs: 60_000,
+  });
+
+  it('verifies SHA-256 per fragment and rejects corrupted bytes', () => {
+    const inbox = new DTNBundlesInbox();
+    const valid = fragment(0, Buffer.from([1, 2]));
+    expect(inbox.ingestFragment(valid, 1_001).accepted).toBe(true);
+
+    const corrupted = fragment(2, Buffer.from([9, 9]));
+    corrupted.expectedFragmentDigest = createHash('sha256')
+      .update(Buffer.from([3, 4]))
+      .digest('hex');
+    expect(inbox.ingestFragment(corrupted, 1_002)).toMatchObject({
+      accepted: false,
+      status: 'assembling',
+      integrityError: { code: 'FRAGMENT_DIGEST_MISMATCH' },
+    });
+  });
+
+  it('reports only missing offsets and preserves verified fragments', () => {
+    const inbox = new DTNBundlesInbox();
+    inbox.ingestFragment(fragment(0, Buffer.from([1, 2])), 1_001);
+    inbox.ingestFragment(fragment(4, Buffer.from([5, 6])), 1_002);
+
+    expect(inbox.getRecoveryPlan('bundle-recovery', [0, 2, 4])).toMatchObject({
+      missingOffsets: [2],
+      corruptedOffsets: [],
+      retransmitOffsets: [2],
+      exhausted: false,
+    });
+    expect(inbox.getBundle('bundle-recovery')?.fragments[0]).toBe(
+      Buffer.from([1, 2]).toString('base64'),
+    );
+  });
+
+  it('bounds recovery attempts after an interrupted handoff', () => {
+    const inbox = new DTNBundlesInbox({ maxRetransmissionAttempts: 2 });
+    inbox.ingestFragment(fragment(0, Buffer.from([1, 2])), 1_001);
+    inbox.recordRecoveryAttempt('bundle-recovery');
+    expect(inbox.getRecoveryPlan('bundle-recovery', [0, 2]).exhausted).toBe(false);
+    inbox.recordRecoveryAttempt('bundle-recovery');
+    expect(inbox.getRecoveryPlan('bundle-recovery', [0, 2]).exhausted).toBe(true);
+  });
+});

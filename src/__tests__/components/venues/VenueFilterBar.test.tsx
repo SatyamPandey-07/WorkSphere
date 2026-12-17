@@ -173,4 +173,14 @@ describe("VenueFilterBar", () => {
     expect(wifiChip).toBeInTheDocument();
     expect(wifiChip).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("renders unique amenity filter chips without duplicate Standing Desk or External Monitor pills", () => {
+    render(<VenueFilterBar />);
+
+    const standingDeskButtons = screen.getAllByText(/^Standing Desk$/i);
+    expect(standingDeskButtons).toHaveLength(1);
+
+    const monitorButtons = screen.getAllByText(/External Monitor/i);
+    expect(monitorButtons).toHaveLength(1);
+  });
 });

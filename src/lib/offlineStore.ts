@@ -98,8 +98,11 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 // re-execute this block and register a new listener each time, but the
 // operations (db.close() and null assignments) are idempotent so duplicate
 // registrations are harmless.
-if (typeof window !== "undefined") {
-  window.addEventListener(
+if (
+  typeof globalThis !== "undefined" &&
+  typeof globalThis.addEventListener === "function"
+) {
+  globalThis.addEventListener(
     "beforeunload",
     () => {
       dbInstance?.close();
@@ -168,7 +171,8 @@ export function getDB(): Promise<IDBDatabase> {
       if (
         causeName === "SecurityError" ||
         (err instanceof Error &&
-          (err.name === "SecurityError" || err.message.includes("SecurityError")))
+          (err.name === "SecurityError" ||
+            err.message.includes("SecurityError")))
       ) {
         showPrivateBrowsingAlert();
       }

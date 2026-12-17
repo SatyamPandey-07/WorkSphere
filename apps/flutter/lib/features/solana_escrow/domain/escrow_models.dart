@@ -57,6 +57,34 @@ class EscrowSettlementResult {
   final String state;
 }
 
+enum EscrowTransactionPollStatus {
+  pending,
+  confirmed,
+  expired,
+}
+
+class EscrowTransactionStatus {
+  const EscrowTransactionStatus({
+    required this.status,
+    required this.reference,
+    this.signature,
+    this.slot,
+    this.message,
+    this.attempt = 0,
+  });
+
+  final EscrowTransactionPollStatus status;
+  final String reference;
+  final String? signature;
+  final int? slot;
+  final String? message;
+  final int attempt;
+
+  bool get isPending => status == EscrowTransactionPollStatus.pending;
+  bool get isConfirmed => status == EscrowTransactionPollStatus.confirmed;
+  bool get isExpired => status == EscrowTransactionPollStatus.expired;
+}
+
 enum WalletSigningFailureKind {
   rejected,
   timeout,

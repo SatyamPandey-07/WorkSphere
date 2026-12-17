@@ -58,7 +58,13 @@ function badRequest(error: string) {
 
 export async function POST(req: Request) {
   try {
-    const { userId } = await auth();
+    let userId: string | null = null;
+    try {
+      const authState = await auth();
+      userId = authState?.userId ?? null;
+    } catch {
+      userId = null;
+    }
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -218,7 +224,11 @@ export async function POST(req: Request) {
 
     for (const booking of bookings) {
       try {
-        const startsAt = parseBookingDateTime(booking.date, booking.time, timeZone);
+        const startsAt = parseBookingDateTime(
+          booking.date,
+          booking.time,
+          timeZone,
+        );
         if (!startsAt) {
           throw new Error("Unable to parse confirmed booking start time");
         }
@@ -253,7 +263,9 @@ export async function POST(req: Request) {
       venueId: venue.id,
       ...(firstPasscard ? { offlinePasscard: firstPasscard } : {}),
       ...(hasMultiple ? { offlinePasscards: passcards } : {}),
-      ...(passcardIssueError ? { offlinePasscardError: "Signing unavailable" } : {}),
+      ...(passcardIssueError
+        ? { offlinePasscardError: "Signing unavailable" }
+        : {}),
     });
   } catch (error) {
     if (error instanceof DuplicateBookingError) {

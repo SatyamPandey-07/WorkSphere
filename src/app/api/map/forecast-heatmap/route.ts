@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 type VenueData = {
@@ -265,6 +265,21 @@ export async function GET(request: Request) {
       data,
     });
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    const code = (error as { code?: string })?.code;
+    if (
+      code === "P1001" ||
+      code === "ECONNREFUSED" ||
+      msg.includes("ECONNREFUSED") ||
+      msg.includes("Can't reach database server")
+    ) {
+      return NextResponse.json({
+        success: true,
+        venueId: null,
+        data: [],
+        fallback: "database-unavailable",
+      });
+    }
     console.error("Forecast heatmap calculation failed:", error);
 
     return NextResponse.json(

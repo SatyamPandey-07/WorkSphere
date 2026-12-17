@@ -279,6 +279,47 @@ describe("offlineSyncQueue", () => {
   });
 
   describe("Cancellation", () => {
+    it("prevents concurrent processing while a cancelled handler is still in flight", async () => {
+      const queue = new OfflineSyncQueueManager({ concurrency: 1 });
+      queue.enqueue("i1", 1);
+      queue.enqueue("i2", 2);
+
+      let releaseHandler!: () => void;
+      let signalStarted!: () => void;
+      const handlerGate = new Promise<void>((resolve) => {
+        releaseHandler = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        signalStarted = resolve;
+      });
+      let processedCount = 0;
+
+      const firstRun = queue.process(async () => {
+        processedCount++;
+        signalStarted();
+        await handlerGate;
+      });
+
+      await started;
+      queue.cancel();
+
+      expect(queue.isProcessing()).toBe(true);
+
+      await queue.process(async () => {
+        processedCount++;
+      });
+
+      expect(processedCount).toBe(1);
+
+      releaseHandler();
+      await firstRun;
+
+      expect(queue.isProcessing()).toBe(false);
+      expect(processedCount).toBe(1);
+      expect(queue.getStats().pending).toBe(1);
+    });
+
+
     it("stops active processing when cancel() is invoked", async () => {
       const queue = new OfflineSyncQueueManager({ concurrency: 1 });
       queue.enqueue("i1", 1);

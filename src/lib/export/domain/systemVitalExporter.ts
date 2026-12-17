@@ -7,6 +7,10 @@ import {
   getFallbackMetricsSnapshot,
   type FallbackTelemetrySnapshot,
 } from "../../rateLimit/tokenBucketFallback";
+import {
+  getWebVitalsDiagnosticsSnapshot,
+  type WebVitalsDiagnosticsSnapshot,
+} from "../../telemetry/webVitalsDiagnostics";
 
 export interface LatencySample {
   route?: string;
@@ -34,6 +38,8 @@ export interface SystemVitalsSnapshot {
   crdtSnapshotCompression?: CompressionTelemetrySnapshot;
   /** In-memory rate-limit fallback telemetry (#10302, #10539) */
   rateLimitFallback?: FallbackTelemetrySnapshot;
+  /** Web Vitals clamping & non-finite drop diagnostics (#10631) */
+  webVitalsDiagnostics?: WebVitalsDiagnosticsSnapshot;
   generatedAt: string;
   windowSeconds: number;
   uptimeSeconds: number;
@@ -295,6 +301,7 @@ export function buildSystemVitalsSnapshot(
     },
     crdtSnapshotCompression: getCompressionTelemetry(),
     rateLimitFallback: resolveFallbackTelemetry(),
+    webVitalsDiagnostics: getWebVitalsDiagnosticsSnapshot(),
   };
 }
 
@@ -418,6 +425,22 @@ export function formatSystemVitalsPrometheus(
         `worksphere_rate_limit_fallback_last_activated_timestamp_ms ${fb.lastActivatedAtMs}`,
       );
     }
+  }
+
+  const wvd = snapshot.webVitalsDiagnostics;
+  if (wvd) {
+    lines.push(
+      "",
+      "# HELP worksphere_web_vitals_clamped_total Number of Web Vitals samples clamped to non-negative values",
+      "# TYPE worksphere_web_vitals_clamped_total counter",
+      `worksphere_web_vitals_clamped_total ${wvd.clampedCount}`,
+      "# HELP worksphere_web_vitals_dropped_non_finite_total Number of Web Vitals samples dropped for non-finite or invalid values",
+      "# TYPE worksphere_web_vitals_dropped_non_finite_total counter",
+      `worksphere_web_vitals_dropped_non_finite_total ${wvd.droppedNonFiniteCount}`,
+      "# HELP worksphere_web_vitals_sanitized_or_dropped_total Total Web Vitals samples clamped or dropped",
+      "# TYPE worksphere_web_vitals_sanitized_or_dropped_total counter",
+      `worksphere_web_vitals_sanitized_or_dropped_total ${wvd.totalSanitizedOrDropped}`,
+    );
   }
 
   return `${lines.join("\n")}\n`;

@@ -1,1 +1,708 @@
-﻿export interface SframeKeyMaterial { keyId: number; epoch: number; keyMaterial: Uint8Array; } export interface SframeHeaderMetadata { keyId: number; epoch: number; frameCounter: number; } export interface SframeDecryptResult { ok: boolean; payload?: Uint8Array; metadata?: SframeHeaderMetadata; reason?: string; } const FRAME_MAGIC = [0x53, 0x46, 0x30, 0x31] as const; const HEADER_SIZE = 14; const IV_SIZE = 12; const TAG_SIZE = 16; function normalizeBytes(input: Uint8Array | ArrayBuffer): Uint8Array { return input instanceof Uint8Array ? new Uint8Array(input) : new Uint8Array(input); } function expandKeyBytes(material: Uint8Array, epoch: number, keyId: number): Uint8Array { const out = new Uint8Array(32); let state = 0x9e3779b9 ^ ((epoch >>> 0) * 2654435761) ^ ((keyId & 0xffff) << 16); for (let i = 0; i < 32; i += 1) { const mByte = material.length > 0 ? material[i % material.length] : 0xa5; state = (Math.imul(state ^ (mByte + i + 1), 0x85ebca6b) ^ (state >>> 13)) >>> 0; const second = Math.imul(state ^ ((epoch + i) >>> 0), 0xc2b2ae35) >>> 0; out[i] = ((state ^ (second >>> 8)) & 0xff); } return out; } function buildIv(epoch: number, keyId: number, frameCounter: number, expandedKey: Uint8Array): Uint8Array { const iv = new Uint8Array(IV_SIZE); const view = new DataView(iv.buffer); view.setUint32(0, epoch >>> 0, false); view.setUint16(4, keyId & 0xffff, false); view.setUint32(6, frameCounter >>> 0, false); iv[10] = expandedKey[30] ^ ((frameCounter >>> 24) & 0xff); iv[11] = expandedKey[31] ^ ((epoch >>> 24) & 0xff); return iv; } function deriveKeystreamBlock(expandedKey: Uint8Array, iv: Uint8Array, blockIndex: number): Uint8Array { const block = new Uint8Array(32); let h = 0x811c9dc5 ^ (blockIndex >>> 0); for (let i = 0; i < IV_SIZE; i += 1) h = Math.imul(h ^ iv[i], 0x01000193) >>> 0; for (let i = 0; i < 32; i += 1) { h = Math.imul(h ^ expandedKey[i] ^ ((i + blockIndex) & 0xff), 0x01000193) >>> 0; block[i] = (h >>> ((i % 4) * 8)) & 0xff; } return block; } function computeAuthTag(expandedKey: Uint8Array, iv: Uint8Array, header: Uint8Array, ciphertext: Uint8Array): Uint8Array { const tag = new Uint8Array(TAG_SIZE); let acc = 0x243f6a88 ^ ((header.length << 8) | (ciphertext.length & 0xff)); for (let i = 0; i < expandedKey.length; i += 1) { acc = Math.imul(acc ^ expandedKey[i], 0x9e3779b1) >>> 0; tag[i % TAG_SIZE] ^= (acc >>> ((i % 4) * 8)) & 0xff; } for (let i = 0; i < iv.length; i += 1) { acc = Math.imul(acc ^ iv[i], 0x85ebca6b) >>> 0; tag[(i + 3) % TAG_SIZE] ^= (acc >>> 16) & 0xff; } for (let i = 0; i < header.length; i += 1) { acc = Math.imul(acc ^ header[i], 0xc2b2ae35) >>> 0; tag[(i + 7) % TAG_SIZE] ^= (acc >>> 8) & 0xff; } for (let i = 0; i < ciphertext.length; i += 1) { acc = Math.imul(acc ^ ciphertext[i] ^ (i & 0xff), 0x27d4eb2f) >>> 0; tag[i % TAG_SIZE] ^= (acc >>> 24) & 0xff; tag[(i + 5) % TAG_SIZE] ^= acc & 0xff; } return tag; } function constantTimeBytesEqual(a: Uint8Array, b: Uint8Array): boolean { if (a.length !== b.length) return false; let diff = 0; for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i]; return diff === 0; } function encodeHeader(meta: SframeHeaderMetadata): Uint8Array { const header = new Uint8Array(HEADER_SIZE); header[0] = FRAME_MAGIC[0]; header[1] = FRAME_MAGIC[1]; header[2] = FRAME_MAGIC[2]; header[3] = FRAME_MAGIC[3]; const view = new DataView(header.buffer); view.setUint32(4, meta.epoch >>> 0, false); view.setUint16(8, meta.keyId & 0xffff, false); view.setUint32(10, meta.frameCounter >>> 0, false); return header; } function decodeHeader(packet: Uint8Array): SframeHeaderMetadata | null { if (packet.length < HEADER_SIZE + TAG_SIZE || packet[0] !== FRAME_MAGIC[0] || packet[1] !== FRAME_MAGIC[1] || packet[2] !== FRAME_MAGIC[2] || packet[3] !== FRAME_MAGIC[3]) return null; const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength); return { epoch: view.getUint32(4, false), keyId: view.getUint16(8, false), frameCounter: view.getUint32(10, false) }; } export class SframeAudioEncryptor { private keyId: number; private epoch: number; private expandedKey: Uint8Array; private frameCounter = 0; constructor(initialKey: SframeKeyMaterial) { this.keyId = initialKey.keyId & 0xffff; this.epoch = initialKey.epoch >>> 0; this.expandedKey = expandKeyBytes(normalizeBytes(initialKey.keyMaterial), this.epoch, this.keyId); } public ratchetKey(nextKey: SframeKeyMaterial, resetCounter = false): void { this.keyId = nextKey.keyId & 0xffff; this.epoch = nextKey.epoch >>> 0; this.expandedKey = expandKeyBytes(normalizeBytes(nextKey.keyMaterial), this.epoch, this.keyId); if (resetCounter) this.frameCounter = 0; } public getState(): SframeHeaderMetadata { return { keyId: this.keyId, epoch: this.epoch, frameCounter: this.frameCounter }; } public encryptFrame(rawFrame: Uint8Array | ArrayBuffer): Uint8Array { const plaintext = normalizeBytes(rawFrame); const counter = this.frameCounter; this.frameCounter = (this.frameCounter + 1) >>> 0; const header = encodeHeader({ keyId: this.keyId, epoch: this.epoch, frameCounter: counter }); const iv = buildIv(this.epoch, this.keyId, counter, this.expandedKey); const ciphertext = new Uint8Array(plaintext.length); for (let offset = 0; offset < plaintext.length; offset += 32) { const blockIndex = Math.floor(offset / 32); const ks = deriveKeystreamBlock(this.expandedKey, iv, blockIndex); const end = Math.min(plaintext.length, offset + 32); for (let i = offset; i < end; i += 1) ciphertext[i] = plaintext[i] ^ ks[i - offset]; } const authTag = computeAuthTag(this.expandedKey, iv, header, ciphertext); const sealed = new Uint8Array(HEADER_SIZE + ciphertext.length + TAG_SIZE); sealed.set(header, 0); sealed.set(ciphertext, HEADER_SIZE); sealed.set(authTag, HEADER_SIZE + ciphertext.length); return sealed; } } export class SframeAudioDecryptor { private readonly keyRing = new Map<string, Uint8Array>(); private readonly highestCounterByEpochKey = new Map<string, number>(); constructor(keys: readonly SframeKeyMaterial[] = []) { for (const k of keys) this.registerKey(k); } private ringSlotKey(epoch: number, keyId: number): string { return `${epoch >>> 0}:${keyId & 0xffff}`; } public registerKey(key: SframeKeyMaterial): void { const normEpoch = key.epoch >>> 0; const normKeyId = key.keyId & 0xffff; this.keyRing.set(this.ringSlotKey(normEpoch, normKeyId), expandKeyBytes(normalizeBytes(key.keyMaterial), normEpoch, normKeyId)); } public decryptFrame(packet: Uint8Array | ArrayBuffer): SframeDecryptResult { try { const bytes = normalizeBytes(packet); const meta = decodeHeader(bytes); if (!meta) return { ok: false, reason: 'Invalid or truncated SFrame header' }; const slot = this.ringSlotKey(meta.epoch, meta.keyId); const expandedKey = this.keyRing.get(slot); if (!expandedKey) return { ok: false, metadata: meta, reason: `Unknown key material for epoch ${meta.epoch} and keyId ${meta.keyId}` }; const prevHighest = this.highestCounterByEpochKey.get(slot); if (prevHighest !== undefined && meta.frameCounter <= prevHighest) return { ok: false, metadata: meta, reason: `Stale or replayed frame counter ${meta.frameCounter} (expected > ${prevHighest})` }; const ciphertextLen = bytes.length - HEADER_SIZE - TAG_SIZE; const header = bytes.subarray(0, HEADER_SIZE); const ciphertext = bytes.subarray(HEADER_SIZE, HEADER_SIZE + ciphertextLen); const receivedTag = bytes.subarray(HEADER_SIZE + ciphertextLen); const iv = buildIv(meta.epoch, meta.keyId, meta.frameCounter, expandedKey); const expectedTag = computeAuthTag(expandedKey, iv, header, ciphertext); if (!constantTimeBytesEqual(receivedTag, expectedTag)) return { ok: false, metadata: meta, reason: 'Authentication tag mismatch: frame payload or header tampered' }; const plaintext = new Uint8Array(ciphertextLen); for (let offset = 0; offset < ciphertextLen; offset += 32) { const blockIndex = Math.floor(offset / 32); const ks = deriveKeystreamBlock(expandedKey, iv, blockIndex); const end = Math.min(ciphertextLen, offset + 32); for (let i = offset; i < end; i += 1) plaintext[i] = ciphertext[i] ^ ks[i - offset]; } this.highestCounterByEpochKey.set(slot, meta.frameCounter); return { ok: true, payload: plaintext, metadata: meta }; } catch (err) { return { ok: false, reason: err instanceof Error ? err.message : 'Frame decryption failed' }; } } } export default SframeAudioEncryptor;
+﻿/**
+ * SFrame-compatible WebRTC Audio Frame Authenticated Encryption Engine.
+ *
+ * Uses Web Crypto HKDF-SHA256 for per-(epoch, keyId) key & nonce-salt
+ * derivation, AES-256-GCM for authenticated encryption with header AAD,
+ * bounded sliding-window replay protection, counter-exhaustion guards,
+ * and bounded epoch/key-ring lifecycle management.
+ */
+
+import type { MeshEpochKeyRing } from '@/lib/realtime/meshKeyEpochFrames';
+import {
+  DEFAULT_MAX_FRAME_COUNTER,
+  DEFAULT_REPLAY_WINDOW_SIZE,
+  SlidingReplayWindow,
+  type ReplayCheckReasonCode,
+} from './replayWindow';
+
+export interface SframeKeyMaterial {
+  keyId: number;
+  epoch: number;
+  keyMaterial: Uint8Array | ArrayBuffer;
+}
+
+export interface SframeHeaderMetadata {
+  keyId: number;
+  epoch: number;
+  frameCounter: number;
+}
+
+export type SframeDecryptErrorCode =
+  | 'INVALID_HEADER'
+  | 'EPOCH_RETIRED'
+  | 'UNKNOWN_KEY'
+  | 'AUTH_TAG_MISMATCH'
+  | 'DECRYPT_FAILED'
+  | ReplayCheckReasonCode;
+
+export interface SframeDecryptResult {
+  ok: boolean;
+  payload?: Uint8Array;
+  metadata?: SframeHeaderMetadata;
+  errorCode?: SframeDecryptErrorCode;
+  reason?: string;
+}
+
+export interface SframeEncryptorOptions {
+  maxFrameCounter?: number;
+}
+
+export interface SframeDecryptorOptions {
+  windowSize?: number;
+  maxRetainedEpochs?: number;
+  maxFrameCounter?: number;
+  now?: () => number;
+}
+
+export interface RegisterKeyOptions {
+  createdAtMs?: number;
+  overlapExpiresAtMs?: number;
+}
+
+export class SframeCounterExhaustedError extends Error {
+  constructor(epoch: number, keyId: number, maxFrameCounter: number) {
+    super(
+      `SFrame frame counter exhausted for epoch ${epoch}, keyId ${keyId} (max ${maxFrameCounter}); ratchetKey() required`,
+    );
+    this.name = 'SframeCounterExhaustedError';
+  }
+}
+
+export const FRAME_MAGIC = [0x53, 0x46, 0x30, 0x32] as const; // "SF02"
+export const HEADER_SIZE = 14;
+export const IV_SIZE = 12;
+export const TAG_SIZE = 16;
+export const MIN_KEY_MATERIAL_BYTES = 16;
+export const DEFAULT_MAX_RETAINED_EPOCHS = 16;
+
+const MAX_RETIRED_EPOCH_HISTORY = 256;
+const MAX_UINT32 = 0xffffffff;
+const MAX_UINT16 = 0xffff;
+const HKDF_INFO = new TextEncoder().encode('WorkSphere-SFrame-AES-GCM-256-v2');
+const HKDF_SALT_PREFIX = new TextEncoder().encode('WSSFrame2');
+
+interface DerivedSframeKey {
+  aesKey: CryptoKey;
+  nonceSalt: Uint8Array;
+}
+
+interface DecryptorKeyEntry {
+  slotKey: string;
+  epoch: number;
+  keyId: number;
+  createdAtMs: number;
+  overlapExpiresAtMs?: number;
+  replayWindow: SlidingReplayWindow;
+  ready: Promise<DerivedSframeKey>;
+  derived?: DerivedSframeKey;
+}
+
+async function resolveSubtleCrypto(): Promise<SubtleCrypto> {
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
+    return globalThis.crypto.subtle;
+  }
+  const nodeCrypto = await import('crypto');
+  if (nodeCrypto.webcrypto?.subtle) {
+    return nodeCrypto.webcrypto.subtle as unknown as SubtleCrypto;
+  }
+  throw new Error('Web Crypto (crypto.subtle) is unavailable in the current runtime');
+}
+
+function cloneBytes(input: Uint8Array | ArrayBuffer): Uint8Array<ArrayBuffer> {
+  const source = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const copy = new Uint8Array(new ArrayBuffer(source.byteLength));
+  copy.set(source);
+  return copy;
+}
+
+function validateKeyMaterial(key: SframeKeyMaterial): {
+  epoch: number;
+  keyId: number;
+  rawMaterial: Uint8Array<ArrayBuffer>;
+} {
+  if (!key || typeof key !== 'object') {
+    throw new TypeError('SFrame key configuration must be an object');
+  }
+  if (!Number.isInteger(key.epoch) || key.epoch < 0 || key.epoch > MAX_UINT32) {
+    throw new RangeError(`epoch must be an integer in [0, ${MAX_UINT32}]`);
+  }
+  if (!Number.isInteger(key.keyId) || key.keyId < 0 || key.keyId > MAX_UINT16) {
+    throw new RangeError(`keyId must be an integer in [0, ${MAX_UINT16}]`);
+  }
+  if (!(key.keyMaterial instanceof Uint8Array) && !(key.keyMaterial instanceof ArrayBuffer)) {
+    throw new TypeError('keyMaterial must be a Uint8Array or ArrayBuffer');
+  }
+
+  const rawMaterial = cloneBytes(key.keyMaterial);
+  if (rawMaterial.byteLength < MIN_KEY_MATERIAL_BYTES) {
+    rawMaterial.fill(0);
+    throw new RangeError(
+      `keyMaterial must be at least ${MIN_KEY_MATERIAL_BYTES} bytes (received ${rawMaterial.byteLength})`,
+    );
+  }
+
+  return {
+    epoch: key.epoch,
+    keyId: key.keyId,
+    rawMaterial,
+  };
+}
+
+function buildHkdfSalt(epoch: number, keyId: number): Uint8Array<ArrayBuffer> {
+  const salt = new Uint8Array(new ArrayBuffer(HKDF_SALT_PREFIX.byteLength + 6));
+  salt.set(HKDF_SALT_PREFIX, 0);
+  const view = new DataView(salt.buffer);
+  view.setUint32(HKDF_SALT_PREFIX.byteLength, epoch >>> 0, false);
+  view.setUint16(HKDF_SALT_PREFIX.byteLength + 4, keyId & MAX_UINT16, false);
+  return salt;
+}
+
+async function deriveSframeKeySlot(
+  rawMaterial: Uint8Array<ArrayBuffer>,
+  epoch: number,
+  keyId: number,
+  usage: 'encrypt' | 'decrypt',
+): Promise<DerivedSframeKey> {
+  let derivedBytes: Uint8Array<ArrayBuffer> | null = null;
+  let aesKeyBytes: Uint8Array<ArrayBuffer> | null = null;
+
+  try {
+    const subtle = await resolveSubtleCrypto();
+    const baseKey = await subtle.importKey('raw', rawMaterial, 'HKDF', false, ['deriveBits']);
+    const salt = buildHkdfSalt(epoch, keyId);
+    const bits = await subtle.deriveBits(
+      {
+        name: 'HKDF',
+        hash: 'SHA-256',
+        salt,
+        info: HKDF_INFO,
+      },
+      baseKey,
+      44 * 8,
+    );
+
+    const bitView = new Uint8Array(bits);
+    derivedBytes = new Uint8Array(new ArrayBuffer(bitView.byteLength));
+    derivedBytes.set(bitView);
+    bitView.fill(0);
+
+    aesKeyBytes = new Uint8Array(new ArrayBuffer(32));
+    aesKeyBytes.set(derivedBytes.subarray(0, 32));
+
+    const nonceSalt = new Uint8Array(new ArrayBuffer(12));
+    nonceSalt.set(derivedBytes.subarray(32, 44));
+
+    const aesKey = await subtle.importKey(
+      'raw',
+      aesKeyBytes,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      [usage],
+    );
+
+    return { aesKey, nonceSalt };
+  } finally {
+    rawMaterial.fill(0);
+    derivedBytes?.fill(0);
+    aesKeyBytes?.fill(0);
+  }
+}
+
+function buildAesGcmIv(
+  epoch: number,
+  keyId: number,
+  frameCounter: number,
+  nonceSalt: Uint8Array,
+): Uint8Array<ArrayBuffer> {
+  const iv = new Uint8Array(new ArrayBuffer(IV_SIZE));
+  const view = new DataView(iv.buffer);
+  view.setUint32(0, epoch >>> 0, false);
+  view.setUint16(4, keyId & MAX_UINT16, false);
+  view.setUint16(6, 0, false);
+  view.setUint32(8, frameCounter >>> 0, false);
+
+  for (let i = 0; i < IV_SIZE; i += 1) {
+    iv[i] ^= nonceSalt[i];
+  }
+  return iv;
+}
+
+function encodeHeader(meta: SframeHeaderMetadata): Uint8Array<ArrayBuffer> {
+  const header = new Uint8Array(new ArrayBuffer(HEADER_SIZE));
+  header[0] = FRAME_MAGIC[0];
+  header[1] = FRAME_MAGIC[1];
+  header[2] = FRAME_MAGIC[2];
+  header[3] = FRAME_MAGIC[3];
+  const view = new DataView(header.buffer);
+  view.setUint32(4, meta.epoch >>> 0, false);
+  view.setUint16(8, meta.keyId & MAX_UINT16, false);
+  view.setUint32(10, meta.frameCounter >>> 0, false);
+  return header;
+}
+
+function decodeHeader(packet: Uint8Array): SframeHeaderMetadata | null {
+  if (
+    packet.length < HEADER_SIZE + TAG_SIZE ||
+    packet[0] !== FRAME_MAGIC[0] ||
+    packet[1] !== FRAME_MAGIC[1] ||
+    packet[2] !== FRAME_MAGIC[2] ||
+    packet[3] !== FRAME_MAGIC[3]
+  ) {
+    return null;
+  }
+
+  const view = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
+  return {
+    epoch: view.getUint32(4, false),
+    keyId: view.getUint16(8, false),
+    frameCounter: view.getUint32(10, false),
+  };
+}
+
+function slotKeyFor(epoch: number, keyId: number): string {
+  return `${epoch >>> 0}:${keyId & MAX_UINT16}`;
+}
+
+export class SframeAudioEncryptor {
+  private keyId: number;
+  private epoch: number;
+  private frameCounter = 0;
+  private readonly maxFrameCounter: number;
+  private slotPromise: Promise<DerivedSframeKey>;
+  private activeSlot?: DerivedSframeKey;
+  private disposed = false;
+
+  constructor(initialKey: SframeKeyMaterial, options: SframeEncryptorOptions = {}) {
+    const maxCounter = options.maxFrameCounter ?? DEFAULT_MAX_FRAME_COUNTER;
+    if (!Number.isInteger(maxCounter) || maxCounter < 0 || maxCounter > DEFAULT_MAX_FRAME_COUNTER) {
+      throw new RangeError(
+        `maxFrameCounter must be an integer in [0, ${DEFAULT_MAX_FRAME_COUNTER}]`,
+      );
+    }
+
+    this.maxFrameCounter = maxCounter;
+    const validated = validateKeyMaterial(initialKey);
+    this.epoch = validated.epoch;
+    this.keyId = validated.keyId;
+    this.slotPromise = deriveSframeKeySlot(
+      validated.rawMaterial,
+      this.epoch,
+      this.keyId,
+      'encrypt',
+    ).then((slot) => {
+      if (this.disposed) {
+        slot.nonceSalt.fill(0);
+      } else {
+        this.activeSlot = slot;
+      }
+      return slot;
+    });
+  }
+
+  public ratchetKey(nextKey: SframeKeyMaterial, resetCounter = false): void {
+    if (this.disposed) {
+      throw new Error('Cannot ratchet a disposed SframeAudioEncryptor');
+    }
+
+    const validated = validateKeyMaterial(nextKey);
+    this.epoch = validated.epoch;
+    this.keyId = validated.keyId;
+    if (resetCounter) {
+      this.frameCounter = 0;
+    }
+
+    const previousSlot = this.activeSlot;
+    this.activeSlot = undefined;
+    const nextPromise = deriveSframeKeySlot(
+      validated.rawMaterial,
+      this.epoch,
+      this.keyId,
+      'encrypt',
+    ).then((slot) => {
+      if (this.disposed || this.slotPromise !== nextPromise) {
+        slot.nonceSalt.fill(0);
+      } else {
+        this.activeSlot = slot;
+      }
+      return slot;
+    });
+
+    this.slotPromise = nextPromise;
+    previousSlot?.nonceSalt.fill(0);
+  }
+
+  public getState(): SframeHeaderMetadata {
+    return {
+      keyId: this.keyId,
+      epoch: this.epoch,
+      frameCounter: this.frameCounter,
+    };
+  }
+
+  public async encryptFrame(rawFrame: Uint8Array | ArrayBuffer): Promise<Uint8Array> {
+    if (this.disposed) {
+      throw new Error('Cannot encrypt with a disposed SframeAudioEncryptor');
+    }
+
+    if (this.frameCounter > this.maxFrameCounter) {
+      throw new SframeCounterExhaustedError(this.epoch, this.keyId, this.maxFrameCounter);
+    }
+
+    // Reserve counter and snapshot epoch/key synchronously before awaiting Web Crypto
+    // so concurrent encryptFrame() calls or mid-flight ratchetKey() never collide.
+    const counter = this.frameCounter;
+    const epoch = this.epoch;
+    const keyId = this.keyId;
+    const slotPromise = this.slotPromise;
+    this.frameCounter += 1;
+
+    const plaintext = cloneBytes(rawFrame);
+    const slot = await slotPromise;
+    const header = encodeHeader({ keyId, epoch, frameCounter: counter });
+    const iv = buildAesGcmIv(epoch, keyId, counter, slot.nonceSalt);
+    const subtle = await resolveSubtleCrypto();
+
+    const encrypted = await subtle.encrypt(
+      {
+        name: 'AES-GCM',
+        iv,
+        additionalData: header,
+        tagLength: TAG_SIZE * 8,
+      },
+      slot.aesKey,
+      plaintext,
+    );
+
+    const encryptedBytes = new Uint8Array(encrypted);
+    const sealed = new Uint8Array(HEADER_SIZE + encryptedBytes.byteLength);
+    sealed.set(header, 0);
+    sealed.set(encryptedBytes, HEADER_SIZE);
+    return sealed;
+  }
+
+  public dispose(): void {
+    this.disposed = true;
+    this.activeSlot?.nonceSalt.fill(0);
+    this.activeSlot = undefined;
+  }
+}
+
+export class SframeAudioDecryptor {
+  private readonly keyRing = new Map<string, DecryptorKeyEntry>();
+  private readonly retiredEpochs = new Set<number>();
+  private readonly windowSize: number;
+  private readonly maxRetainedEpochs: number;
+  private readonly maxFrameCounter: number;
+  private readonly nowClock: () => number;
+
+  constructor(
+    keys: readonly SframeKeyMaterial[] = [],
+    options: SframeDecryptorOptions = {},
+  ) {
+    this.windowSize = options.windowSize ?? DEFAULT_REPLAY_WINDOW_SIZE;
+    // Validate windowSize eagerly via SlidingReplayWindow construction.
+    new SlidingReplayWindow({ windowSize: this.windowSize });
+
+    const maxRetained = options.maxRetainedEpochs ?? DEFAULT_MAX_RETAINED_EPOCHS;
+    if (!Number.isInteger(maxRetained) || maxRetained < 1) {
+      throw new RangeError('maxRetainedEpochs must be a positive integer');
+    }
+
+    const maxCounter = options.maxFrameCounter ?? DEFAULT_MAX_FRAME_COUNTER;
+    if (!Number.isInteger(maxCounter) || maxCounter < 0 || maxCounter > DEFAULT_MAX_FRAME_COUNTER) {
+      throw new RangeError(
+        `maxFrameCounter must be an integer in [0, ${DEFAULT_MAX_FRAME_COUNTER}]`,
+      );
+    }
+
+    this.maxRetainedEpochs = maxRetained;
+    this.maxFrameCounter = maxCounter;
+    this.nowClock = options.now ?? (() => Date.now());
+
+    for (const k of keys) {
+      this.registerKey(k);
+    }
+  }
+
+  private markEpochRetired(epoch: number): void {
+    if (this.retiredEpochs.has(epoch)) {
+      this.retiredEpochs.delete(epoch);
+    }
+    this.retiredEpochs.add(epoch);
+    if (this.retiredEpochs.size > MAX_RETIRED_EPOCH_HISTORY) {
+      const oldest = this.retiredEpochs.values().next().value;
+      if (oldest !== undefined) {
+        this.retiredEpochs.delete(oldest);
+      }
+    }
+  }
+
+  private evictEntry(entry: DecryptorKeyEntry, markRetired: boolean): void {
+    this.keyRing.delete(entry.slotKey);
+    entry.replayWindow.reset();
+    entry.derived?.nonceSalt.fill(0);
+    entry.derived = undefined;
+    if (markRetired) {
+      this.markEpochRetired(entry.epoch);
+    }
+  }
+
+  private enforceRetentionLimit(): void {
+    while (this.keyRing.size > this.maxRetainedEpochs) {
+      const oldest = this.keyRing.values().next().value;
+      if (!oldest) break;
+      this.evictEntry(oldest, true);
+    }
+  }
+
+  public registerKey(key: SframeKeyMaterial, options: RegisterKeyOptions = {}): void {
+    const validated = validateKeyMaterial(key);
+    const slotKey = slotKeyFor(validated.epoch, validated.keyId);
+    const nowMs = options.createdAtMs ?? this.nowClock();
+
+    const existing = this.keyRing.get(slotKey);
+    if (existing) {
+      this.evictEntry(existing, false);
+    }
+    this.retiredEpochs.delete(validated.epoch);
+
+    const replayWindow = new SlidingReplayWindow({
+      windowSize: this.windowSize,
+      maxCounter: this.maxFrameCounter,
+    });
+
+    const entry: DecryptorKeyEntry = {
+      slotKey,
+      epoch: validated.epoch,
+      keyId: validated.keyId,
+      createdAtMs: nowMs,
+      overlapExpiresAtMs: options.overlapExpiresAtMs,
+      replayWindow,
+      ready: Promise.resolve({} as DerivedSframeKey),
+    };
+
+    entry.ready = deriveSframeKeySlot(
+      validated.rawMaterial,
+      validated.epoch,
+      validated.keyId,
+      'decrypt',
+    ).then((derived) => {
+      if (this.keyRing.get(slotKey) !== entry) {
+        derived.nonceSalt.fill(0);
+      } else {
+        entry.derived = derived;
+      }
+      return derived;
+    });
+
+    this.keyRing.set(slotKey, entry);
+    this.enforceRetentionLimit();
+  }
+
+  /**
+   * Marks all keys for `epoch` as retiring after `overlapWindowMs`.
+   * When `overlapWindowMs <= 0`, keys for `epoch` are evicted immediately.
+   */
+  public retireEpoch(epoch: number, overlapWindowMs = 0, nowMs = this.nowClock()): number {
+    if (!Number.isInteger(epoch) || epoch < 0 || epoch > MAX_UINT32) {
+      throw new RangeError(`epoch must be an integer in [0, ${MAX_UINT32}]`);
+    }
+
+    let affected = 0;
+    for (const entry of [...this.keyRing.values()]) {
+      if (entry.epoch !== epoch) continue;
+      affected += 1;
+      if (!Number.isFinite(overlapWindowMs) || overlapWindowMs <= 0) {
+        this.evictEntry(entry, true);
+      } else {
+        entry.overlapExpiresAtMs = nowMs + Math.floor(overlapWindowMs);
+      }
+    }
+    return affected;
+  }
+
+  /**
+   * Prunes keys whose overlap grace window has expired.
+   */
+  public pruneExpiredKeys(nowMs = this.nowClock()): number {
+    let pruned = 0;
+    for (const entry of [...this.keyRing.values()]) {
+      if (
+        typeof entry.overlapExpiresAtMs === 'number' &&
+        nowMs > entry.overlapExpiresAtMs
+      ) {
+        this.evictEntry(entry, true);
+        pruned += 1;
+      }
+    }
+    return pruned;
+  }
+
+  /**
+   * Synchronizes binary epoch key entries from a `MeshEpochKeyRing` instance
+   * and prunes any expired overlap epochs.
+   */
+  public syncFromMeshKeyRing(
+    meshKeyRing: MeshEpochKeyRing,
+    keyId = 0,
+    nowMs = this.nowClock(),
+  ): { registered: number; pruned: number } {
+    const pruned = meshKeyRing.pruneExpiredOverlapKeys(nowMs);
+    const retainedEpochs =
+      typeof meshKeyRing.getRetainedEpochs === 'function'
+        ? meshKeyRing.getRetainedEpochs()
+        : [meshKeyRing.getActiveEpoch()];
+    let registered = 0;
+
+    for (const epoch of retainedEpochs) {
+      const entry = meshKeyRing.getKeyEntry(epoch);
+      if (!entry) continue;
+      if (
+        !(entry.keyMaterial instanceof Uint8Array) &&
+        !(entry.keyMaterial instanceof ArrayBuffer)
+      ) {
+        continue;
+      }
+
+      const existing = this.keyRing.get(slotKeyFor(entry.keyEpoch, keyId));
+      if (existing) {
+        if (entry.overlapExpiresAtMs !== undefined) {
+          existing.overlapExpiresAtMs = entry.overlapExpiresAtMs;
+        }
+        continue;
+      }
+
+      this.registerKey(
+        {
+          epoch: entry.keyEpoch,
+          keyId,
+          keyMaterial: entry.keyMaterial,
+        },
+        {
+          createdAtMs: entry.createdAtMs,
+          overlapExpiresAtMs: entry.overlapExpiresAtMs,
+        },
+      );
+      registered += 1;
+    }
+
+    const localPruned = this.pruneExpiredKeys(nowMs);
+    return { registered, pruned: pruned + localPruned };
+  }
+
+  public getRetainedSlotCount(): number {
+    return this.keyRing.size;
+  }
+
+  public async decryptFrame(packet: Uint8Array | ArrayBuffer): Promise<SframeDecryptResult> {
+    try {
+      const bytes = cloneBytes(packet);
+      const meta = decodeHeader(bytes);
+      if (!meta) {
+        return {
+          ok: false,
+          errorCode: 'INVALID_HEADER',
+          reason: 'Invalid or truncated SFrame header',
+        };
+      }
+
+      const nowMs = this.nowClock();
+      const slot = slotKeyFor(meta.epoch, meta.keyId);
+      const entry = this.keyRing.get(slot);
+
+      if (!entry) {
+        if (this.retiredEpochs.has(meta.epoch)) {
+          return {
+            ok: false,
+            metadata: meta,
+            errorCode: 'EPOCH_RETIRED',
+            reason: `Key material for epoch ${meta.epoch} has been retired`,
+          };
+        }
+        return {
+          ok: false,
+          metadata: meta,
+          errorCode: 'UNKNOWN_KEY',
+          reason: `Unknown key material for epoch ${meta.epoch} and keyId ${meta.keyId}`,
+        };
+      }
+
+      if (
+        typeof entry.overlapExpiresAtMs === 'number' &&
+        nowMs > entry.overlapExpiresAtMs
+      ) {
+        this.evictEntry(entry, true);
+        return {
+          ok: false,
+          metadata: meta,
+          errorCode: 'EPOCH_RETIRED',
+          reason: `Key material for epoch ${meta.epoch} expired past overlap window`,
+        };
+      }
+
+      // Pre-check replay window WITHOUT mutating replay state so tampered or forged
+      // frames cannot advance highestCounter or set replay bits.
+      const preCheck = entry.replayWindow.canAccept(meta.frameCounter);
+      if (!preCheck.ok) {
+        return {
+          ok: false,
+          metadata: meta,
+          errorCode: preCheck.reasonCode,
+          reason: preCheck.reason,
+        };
+      }
+
+      const derived = await entry.ready;
+      const header = bytes.subarray(0, HEADER_SIZE);
+      const ciphertextWithTag = bytes.subarray(HEADER_SIZE);
+      const iv = buildAesGcmIv(meta.epoch, meta.keyId, meta.frameCounter, derived.nonceSalt);
+      const subtle = await resolveSubtleCrypto();
+
+      let plaintextBuffer: ArrayBuffer;
+      try {
+        plaintextBuffer = await subtle.decrypt(
+          {
+            name: 'AES-GCM',
+            iv,
+            additionalData: header,
+            tagLength: TAG_SIZE * 8,
+          },
+          derived.aesKey,
+          ciphertextWithTag,
+        );
+      } catch {
+        return {
+          ok: false,
+          metadata: meta,
+          errorCode: 'AUTH_TAG_MISMATCH',
+          reason: 'Authentication tag mismatch: frame payload or header tampered',
+        };
+      }
+
+      // Commit counter only after AEAD authentication succeeds.
+      const commit = entry.replayWindow.accept(meta.frameCounter);
+      if (!commit.ok) {
+        return {
+          ok: false,
+          metadata: meta,
+          errorCode: commit.reasonCode,
+          reason: commit.reason,
+        };
+      }
+
+      return {
+        ok: true,
+        payload: new Uint8Array(plaintextBuffer),
+        metadata: meta,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        errorCode: 'DECRYPT_FAILED',
+        reason: err instanceof Error ? err.message : 'Frame decryption failed',
+      };
+    }
+  }
+}
+
+export default SframeAudioEncryptor;

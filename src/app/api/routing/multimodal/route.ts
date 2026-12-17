@@ -11,6 +11,11 @@ import {
   calculateEcoRoute,
   areValidCoordinates,
   generateMultiModalRouteCards,
+  findNearbyBikeParking,
+  computeBikeCommuteWithLockup,
+  generateDefaultVenueBikeStations,
+  DEFAULT_BIKE_PARKING_RADIUS_METERS,
+  type BikeParkingStationInput,
 } from "@/lib/routing/ecoRoutingEngine";
 
 export async function POST(request: NextRequest) {
@@ -28,6 +33,9 @@ export async function POST(request: NextRequest) {
       endLat,
       endLng,
       radiusMeters = 1000,
+      bikeParkingRadiusMeters = DEFAULT_BIKE_PARKING_RADIUS_METERS,
+      includeMicroMobilityInfrastructure = true,
+      bikeStations,
       elevationProfile,
       elevationGainMeters,
       weightKg,
@@ -124,6 +132,31 @@ export async function POST(request: NextRequest) {
       unitPreference,
     });
 
+    // 5. Match secured bike racks and bike-share stations within 300m of venue
+    const showMicroMobilityInfra = includeMicroMobilityInfrastructure !== false;
+    const candidateBikeStations: BikeParkingStationInput[] = Array.isArray(
+      bikeStations,
+    )
+      ? bikeStations
+      : generateDefaultVenueBikeStations({ lat: endLat, lng: endLng });
+
+    const bikeParkingMarkers = showMicroMobilityInfra
+      ? findNearbyBikeParking(
+          { lat: endLat, lng: endLng },
+          candidateBikeStations,
+          { maxRadiusMeters: bikeParkingRadiusMeters },
+        )
+      : [];
+
+    const bikeCommute = showMicroMobilityInfra
+      ? computeBikeCommuteWithLockup(
+          { lat: startLat, lng: startLng },
+          { lat: endLat, lng: endLng },
+          candidateBikeStations,
+          { maxRadiusMeters: bikeParkingRadiusMeters },
+        )
+      : null;
+
     return NextResponse.json(
       {
         success: true,
@@ -138,6 +171,13 @@ export async function POST(request: NextRequest) {
         availableVehicles: vehicles,
         routeCards,
         recommendationCards: routeCards,
+        bikeParkingMarkers,
+        bikeCommute,
+        microMobilityInfrastructure: {
+          visible: showMicroMobilityInfra,
+          radiusMeters: bikeParkingRadiusMeters,
+          markerCount: bikeParkingMarkers.length,
+        },
       },
       { status: 200 },
     );

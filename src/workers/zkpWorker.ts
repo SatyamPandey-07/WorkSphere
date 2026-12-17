@@ -1,11 +1,19 @@
 export const WASM_PAGE_BYTES = 64 * 1024;
 export const MAX_ZKP_WITNESS_BYTES = 16 * 1024 * 1024;
 
+/**
+ * UI-to-worker proof request handled by `attachZkpWorker`.
+ *
+ * The UI sends a `prove` message with a job ID and optional witness and memory
+ * limits. The worker replies with either a `result` or an `error` message,
+ * preserving the job ID. This request/response path does not report progress.
+ */
 export interface ZkpProverContext {
   memory: WebAssembly.Memory;
   witness?: unknown;
 }
 
+/** Fields accepted on the `prove` request sent to the worker. */
 export interface ZkpWorkerRequestMessage {
   type: "prove";
   jobId: string;
@@ -15,6 +23,10 @@ export interface ZkpWorkerRequestMessage {
   prover?: (context: ZkpProverContext) => unknown | Promise<unknown>;
 }
 
+/**
+ * Responses posted back to the UI for a `prove` request.
+ * Errors carry a machine-readable code and a displayable message.
+ */
 export type ZkpWorkerResponseMessage =
   | { type: "result"; jobId: string; result: unknown }
   | {
@@ -191,6 +203,21 @@ export function attachZkpWorker(
   return controller;
 }
 
+/**
+ * Queue progress protocol emitted by `ZkpWorkerQueueRunner`.
+ *
+ * `emit` is the transport boundary: this runner itself does not post these
+ * messages to a Worker scope. A UI connected through a worker adapter receives
+ * the emitted object as `MessageEvent.data`, uses `jobId`/`studentId` to
+ * associate it with the active job, and reads `progress` for the displayed
+ * percentage. `seq` orders updates within that job and `timestamp` records
+ * when the update was produced.
+ *
+ * Each job emits `progress` messages followed by one `complete` message.
+ * Progress percentages are floored step fractions; completion always reports
+ * 100. This callback-based progress protocol is separate from the `prove`
+ * request/response protocol handled by `attachZkpWorker` above.
+ */
 export interface ZkpWorkerOutboundMessage {
   type: "progress" | "complete";
   jobId: string;
@@ -207,6 +234,11 @@ export interface ZkpWorkerQueueJob {
   steps?: number;
 }
 
+/**
+ * Serializes queued jobs and emits per-step progress followed by completion.
+ * Configure `emit` to forward messages to the UI; this class does not emit
+ * error messages or connect directly to a Worker message scope.
+ */
 export class ZkpWorkerQueueRunner {
   private queueTail: Promise<void> = Promise.resolve();
   private readonly defaultSteps: number;

@@ -7,6 +7,7 @@ import Image from "next/image";
 import { MessageSquare, Send, Check, Loader2 } from "lucide-react";
 import FAQAccordion from "@/components/ui/FAQAccordion";
 import { HighContrastToggle } from "@/components/HighContrastToggle";
+import { getAppVersion } from "@/lib/appVersion";
 
 function Github({ className }: { className?: string }) {
   return (
@@ -32,7 +33,22 @@ function Linkedin({ className }: { className?: string }) {
   );
 }
 
+function getShortCommitSha(): string | null {
+  const rawSha =
+    process.env.NEXT_PUBLIC_GIT_COMMIT_SHA ||
+    process.env.NEXT_PUBLIC_COMMIT_SHA ||
+    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ||
+    process.env.VERCEL_GIT_COMMIT_SHA;
+  const trimmed = rawSha?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  return trimmed.slice(0, 7);
+}
+
 export default function SiteFooter() {
+  const appVersion = getAppVersion();
+  const shortCommitSha = getShortCommitSha();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<
     "idle" | "loading" | "success" | "error"
@@ -328,6 +344,27 @@ export default function SiteFooter() {
               id="footer-high-contrast-toggle"
             />
           </div>
+          <span
+            title={shortCommitSha ? `Commit ${shortCommitSha}` : undefined}
+            aria-label={
+              shortCommitSha
+                ? `Application version ${appVersion} (commit ${shortCommitSha})`
+                : `Application version ${appVersion}`
+            }
+            data-commit-sha={shortCommitSha ?? undefined}
+            tabIndex={shortCommitSha ? 0 : undefined}
+            className="group relative inline-flex items-center rounded-full border border-zinc-300/50 dark:border-white/10 px-2 py-0.5 font-mono text-[10px] tracking-wide text-zinc-500 dark:text-white/40 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-blue-500"
+          >
+            {appVersion}
+            {shortCommitSha && (
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-zinc-200 bg-zinc-900 px-2 py-1 font-mono text-[10px] text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 dark:border-white/10 dark:bg-zinc-800"
+              >
+                Commit {shortCommitSha}
+              </span>
+            )}
+          </span>
           <p>© {new Date().getFullYear()} WorkSphere</p>
         </div>
       </div>

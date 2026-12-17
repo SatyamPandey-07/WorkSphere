@@ -47,6 +47,7 @@ import {
 } from "@/components/bookings/BookingList";
 import { CopyBookingReferenceButton } from "@/components/bookings/CopyBookingReferenceButton";
 import { globalSyncQueue } from "@/worker/bookingSync";
+import { apiFetch } from "@/lib/apiClient";
 
 type _Step = "details" | "payment" | "processing" | "success" | "history";
 
@@ -381,7 +382,7 @@ export function BookingModal({
     }
 
     try {
-      const response = await fetch("/api/bookings/confirm", {
+      const response = await apiFetch("/api/bookings/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(reservationPayload),
@@ -414,7 +415,7 @@ export function BookingModal({
       if (guests.length > 0 && data.bookingId) {
         setGuestInviteStatus("sending");
         try {
-          const res = await fetch(`/api/bookings/${data.bookingId}/guests`, {
+          const res = await apiFetch(`/api/bookings/${data.bookingId}/guests`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

@@ -175,3 +175,57 @@ export function sanitizeVenueSearchQuery(query: unknown): string {
     .trim()
     .slice(0, 100);
 }
+
+/**
+ * Escapes all ECMAScript regular expression metacharacters in a string
+ * so it can be safely passed to `new RegExp(...)`.
+ */
+export function escapeRegExp(value: unknown): string {
+  if (typeof value !== "string" || value.length === 0) return "";
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Builds a safe case-insensitive RegExp from user search input,
+ * returning null when the trimmed query is empty.
+ */
+export function createSafeSearchRegex(
+  query: unknown,
+  flags = "gi",
+): RegExp | null {
+  if (typeof query !== "string") return null;
+  const trimmed = query.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+  if (!trimmed) return null;
+  return new RegExp(`(${escapeRegExp(trimmed)})`, flags);
+}
+
+export interface HighlightSegment {
+  text: string;
+  isMatch: boolean;
+}
+
+/**
+ * Splits `text` into highlighted and non-highlighted segments using an
+ * escaped regular expression so metacharacters like `(`, `[`, `*`, `+`
+ * never throw SyntaxError.
+ */
+export function splitHighlightSegments(
+  text: string,
+  query: unknown,
+): HighlightSegment[] {
+  if (typeof text !== "string" || text.length === 0) {
+    return [];
+  }
+  const regex = createSafeSearchRegex(query, "gi");
+  if (!regex) {
+    return [{ text, isMatch: false }];
+  }
+
+  const parts = text.split(regex);
+  return parts
+    .map((part, index) => ({
+      text: part,
+      isMatch: index % 2 === 1,
+    }))
+    .filter((segment) => segment.text.length > 0);
+}

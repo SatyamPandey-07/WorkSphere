@@ -1,7 +1,10 @@
 "use client";
 
 import { Fragment, useCallback, useRef, type ReactNode } from "react";
-import type { ShapeData } from "@/hooks/useCanvasWhiteboard";
+import type {
+  PeerTypingIndicator,
+  ShapeData,
+} from "@/hooks/useCanvasWhiteboard";
 
 interface StickyNotesProps {
   notes: ShapeData[];
@@ -9,6 +12,8 @@ interface StickyNotesProps {
   onAcquireLease?: (noteId: string) => Promise<boolean>;
   onReleaseLease?: (noteId: string) => void;
   noteLeaseOwners?: Record<string, string>;
+  peerTyping?: Record<string, PeerTypingIndicator>;
+  onTypingChange?: (blockId: string, isTyping: boolean) => void;
   userId?: string;
 }
 
@@ -95,23 +100,34 @@ export function StickyNotes({
   onAcquireLease,
   onReleaseLease,
   noteLeaseOwners = {},
+  peerTyping = {},
+  onTypingChange,
   userId,
 }: StickyNotesProps) {
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      {notes.map((note) => (
-        <StickyNote
-          key={note.id}
-          note={note}
-          onUpdate={onUpdate}
-          onAcquireLease={onAcquireLease}
-          onReleaseLease={onReleaseLease}
-          lockedByOther={Boolean(
-            noteLeaseOwners[note.id] &&
-              noteLeaseOwners[note.id] !== userId,
-          )}
-        />
-      ))}
+      {notes.map((note) => {
+        const activeTyper = peerTyping[note.id];
+        const remoteTyper =
+          activeTyper && activeTyper.isTyping && activeTyper.peerId !== userId
+            ? activeTyper
+            : undefined;
+        return (
+          <StickyNote
+            key={note.id}
+            note={note}
+            onUpdate={onUpdate}
+            onAcquireLease={onAcquireLease}
+            onReleaseLease={onReleaseLease}
+            onTypingChange={onTypingChange}
+            typingIndicator={remoteTyper}
+            lockedByOther={Boolean(
+              noteLeaseOwners[note.id] &&
+                noteLeaseOwners[note.id] !== userId,
+            )}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -121,12 +137,16 @@ function StickyNote({
   onUpdate,
   onAcquireLease,
   onReleaseLease,
+  onTypingChange,
+  typingIndicator,
   lockedByOther,
 }: {
   note: ShapeData;
   onUpdate: StickyNotesProps["onUpdate"];
   onAcquireLease: StickyNotesProps["onAcquireLease"];
   onReleaseLease: StickyNotesProps["onReleaseLease"];
+  onTypingChange: StickyNotesProps["onTypingChange"];
+  typingIndicator?: PeerTypingIndicator;
   lockedByOther: boolean;
 }) {
   const bounds = getBounds(note);
@@ -267,9 +287,8 @@ function StickyNote({
   };
 
   return (
-    <article
-      data-testid={`sticky-note-${note.id}`}
-      className="pointer-events-auto absolute overflow-hidden rounded-md border border-amber-300 bg-amber-100 text-zinc-900 shadow-lg dark:border-amber-700 dark:bg-amber-200"
+    <div
+      className="pointer-events-none absolute"
       style={{
         left: bounds.x,
         top: bounds.y,
@@ -277,40 +296,84 @@ function StickyNote({
         height: bounds.height,
       }}
     >
-      <div
-        className="flex h-7 cursor-grab items-center justify-between border-b border-amber-300/70 bg-amber-300/60 px-2 text-[10px] font-semibold uppercase tracking-wide active:cursor-grabbing"
-        onPointerDown={handleDragStart}
-        onPointerMove={handleDragMove}
-        onPointerUp={handleDragEnd}
-        onPointerCancel={handleDragEnd}
+      {typingIndicator && (
+        <div
+          data-testid={`peer-typing-indicator-${note.id}`}
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute -top-6 left-0 z-20 inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-400/70 bg-zinc-900/90 px-2 py-0.5 text-[10px] font-medium text-amber-200 shadow-sm backdrop-blur-xs"
+        >
+          {typingIndicator.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={typingIndicator.avatarUrl}
+              alt={typingIndicator.userName}
+              className="h-3.5 w-3.5 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-[9px] font-bold text-zinc-950"
+            >
+              {typingIndicator.userName.charAt(0).toUpperCase()}
+            </span>
+          )}
+          <span className="truncate">{typingIndicator.userName}</span>
+          <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+            <span className="h-1 w-1 animate-pulse rounded-full bg-amber-300" />
+            <span className="h-1 w-1 animate-pulse rounded-full bg-amber-300 [animation-delay:150ms]" />
+            <span className="h-1 w-1 animate-pulse rounded-full bg-amber-300 [animation-delay:300ms]" />
+          </span>
+        </div>
+      )}
+      <article
+        data-testid={`sticky-note-${note.id}`}
+        className="pointer-events-auto relative h-full w-full overflow-hidden rounded-md border border-amber-300 bg-amber-100 text-zinc-900 shadow-lg dark:border-amber-700 dark:bg-amber-200"
       >
-        <span className="truncate pr-1">Sticky note</span>
-        <span aria-hidden="true" className="shrink-0">↕</span>
-      </div>
-      <div className="grid h-[calc(100%-1.75rem)] grid-rows-1 overflow-hidden pt-1">
-        <div className="grid min-h-0 grid-cols-2 gap-1 p-2">
-          <textarea
-            aria-label={`Edit sticky note ${note.id}`}
-            value={note.text ?? ""}
-            disabled={lockedByOther}
-            onChange={(event) => onUpdate(note.id, { text: event.target.value })}
-            className="min-h-0 min-w-0 resize-none rounded border border-amber-300/60 bg-amber-50/70 p-1 text-xs outline-none focus:ring-1 focus:ring-amber-500 dark:bg-amber-100/70"
-          />
-          <div className="min-w-0 overflow-auto rounded border border-amber-300/40 bg-white/30 p-1 text-xs">
-            <MarkdownPreview markdown={note.text ?? ""} />
+        <div
+          className="flex h-7 cursor-grab items-center justify-between border-b border-amber-300/70 bg-amber-300/60 px-2 text-[10px] font-semibold uppercase tracking-wide active:cursor-grabbing"
+          onPointerDown={handleDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={handleDragEnd}
+          onPointerCancel={handleDragEnd}
+        >
+          <span className="truncate pr-1">Sticky note</span>
+          <span aria-hidden="true" className="shrink-0">↕</span>
+        </div>
+        <div className="grid h-[calc(100%-1.75rem)] grid-rows-1 overflow-hidden pt-1">
+          <div className="grid min-h-0 grid-cols-2 gap-1 p-2">
+            <textarea
+              aria-label={`Edit sticky note ${note.id}`}
+              value={note.text ?? ""}
+              disabled={lockedByOther}
+              onChange={(event) => {
+                onUpdate(note.id, { text: event.target.value });
+                onTypingChange?.(note.id, true);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  onTypingChange?.(note.id, false);
+                }
+              }}
+              onBlur={() => onTypingChange?.(note.id, false)}
+              className="min-h-0 min-w-0 resize-none rounded border border-amber-300/60 bg-amber-50/70 p-1 text-xs outline-none focus:ring-1 focus:ring-amber-500 dark:bg-amber-100/70"
+            />
+            <div className="min-w-0 overflow-auto rounded border border-amber-300/40 bg-white/30 p-1 text-xs">
+              <MarkdownPreview markdown={note.text ?? ""} />
+            </div>
           </div>
         </div>
-      </div>
-      <button
-        type="button"
-        aria-label={`Resize sticky note ${note.id}`}
-        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize bg-amber-400/70"
-        disabled={lockedByOther}
-        onPointerDown={handleResizeStart}
-        onPointerMove={handleResizeMove}
-        onPointerUp={handleResizeEnd}
-        onPointerCancel={handleResizeEnd}
-      />
-    </article>
+        <button
+          type="button"
+          aria-label={`Resize sticky note ${note.id}`}
+          className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize bg-amber-400/70"
+          disabled={lockedByOther}
+          onPointerDown={handleResizeStart}
+          onPointerMove={handleResizeMove}
+          onPointerUp={handleResizeEnd}
+          onPointerCancel={handleResizeEnd}
+        />
+      </article>
+    </div>
   );
 }

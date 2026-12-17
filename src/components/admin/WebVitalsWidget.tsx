@@ -11,7 +11,7 @@ import {
   recordWebVital,
   MetricSummary,
 } from "@/lib/webVitalsCollector";
-import { downloadWebVitalsCSV } from "@/lib/export/domain/systemVitalsExporter";
+import { downloadWebVitalsCSV } from "@/lib/export/domain/webVitalsExporter";
 import { TelemetryOscilloscope } from "./TelemetryOscilloscope";
 import { WebGpuCapabilityPanel } from "./WebGpuCapabilityPanel";
 

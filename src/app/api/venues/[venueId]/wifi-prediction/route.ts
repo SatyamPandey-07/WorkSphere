@@ -2,6 +2,30 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { apiError } from "@/lib/apiResponse";
 
+export type RssiSignalTier =
+  "Excellent" | "Good" | "Fair" | "Poor" | "Unavailable";
+
+export interface RssiSignalSummary {
+  avgRssiDbm: number | null;
+  tier: RssiSignalTier;
+  sampleCount: number;
+  videoCallReady: boolean;
+  codeSyncReady: boolean;
+}
+
+export function classifyRssiDbm(
+  rssiDbm: number | null | undefined,
+): RssiSignalTier {
+  if (typeof rssiDbm !== "number" || !Number.isFinite(rssiDbm)) {
+    return "Unavailable";
+  }
+  const clamped = Math.max(-100, Math.min(-30, rssiDbm));
+  if (clamped > -55) return "Excellent";
+  if (clamped >= -68) return "Good";
+  if (clamped >= -80) return "Fair";
+  return "Poor";
+}
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ venueId: string }> },
@@ -47,8 +71,16 @@ export async function GET(
       }
     > = {};
 
+    const rssiSamples: number[] = [];
+
     telemetryData.forEach((entry) => {
       if (!entry || !entry.timestamp) return;
+      const rawRssi =
+        (entry as { rssiDbm?: unknown; rssi?: unknown }).rssiDbm ??
+        (entry as { rssi?: unknown }).rssi;
+      if (typeof rawRssi === "number" && Number.isFinite(rawRssi)) {
+        rssiSamples.push(Math.max(-100, Math.min(-30, Math.round(rawRssi))));
+      }
       const date = new Date(entry.timestamp);
       if (isNaN(date.getTime())) return;
       const hour = date.getUTCHours();
@@ -166,7 +198,22 @@ export async function GET(
       venueBaseSpeed,
     };
 
-    return NextResponse.json({ predictions, metadata });
+    const avgRssiDbm =
+      rssiSamples.length > 0
+        ? Math.round(
+            rssiSamples.reduce((sum, v) => sum + v, 0) / rssiSamples.length,
+          )
+        : null;
+    const rssiTier = classifyRssiDbm(avgRssiDbm);
+    const rssiSummary: RssiSignalSummary = {
+      avgRssiDbm,
+      tier: rssiTier,
+      sampleCount: rssiSamples.length,
+      videoCallReady: rssiTier === "Excellent" || rssiTier === "Good",
+      codeSyncReady: rssiTier !== "Poor" && rssiTier !== "Unavailable",
+    };
+
+    return NextResponse.json({ predictions, metadata, rssiSummary });
   } catch (error) {
     console.error("Wifi prediction error:", error);
     return apiError(

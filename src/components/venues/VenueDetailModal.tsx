@@ -68,7 +68,10 @@ export function VenueDetailModal({
   const [copyFeedback, setCopyFeedback] = useState<
     "idle" | "success" | "error"
   >("idle");
-  const [statusReferenceTime, setStatusReferenceTime] = useState<Date | null>(null);
+  const backdropMouseDownRef = useRef(false);
+  const [statusReferenceTime, setStatusReferenceTime] = useState<Date | null>(
+    null,
+  );
   const hasVenue = Boolean(venue);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyRequestIdRef = useRef(0);
@@ -138,10 +141,7 @@ export function VenueDetailModal({
     ? Boolean(erroredUrls[currentPhotoUrl])
     : false;
   const openingHours =
-    venue.openingHours ||
-    venue.opening_hours ||
-    venue.hours ||
-    null;
+    venue.openingHours || venue.opening_hours || venue.hours || null;
   const openingStatus =
     statusReferenceTime && openingHours
       ? getVenueOpeningStatus(
@@ -242,15 +242,27 @@ export function VenueDetailModal({
     showCopyFeedback(copied ? "success" : "error");
   };
 
+  const handleBackdropMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    backdropMouseDownRef.current = e.target === e.currentTarget;
+  };
+
+  const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const startedOnBackdrop = backdropMouseDownRef.current;
+    backdropMouseDownRef.current = false;
+    if (startedOnBackdrop && e.target === e.currentTarget) {
+      onClose();
+    }
+  };
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="venue-detail-modal-title"
+      data-testid="venue-detail-modal-backdrop"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      onMouseDown={handleBackdropMouseDown}
+      onClick={handleBackdropClick}
     >
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-2xl">
         <button

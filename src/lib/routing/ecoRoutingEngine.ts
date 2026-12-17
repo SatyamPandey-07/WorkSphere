@@ -713,3 +713,269 @@ export function generateWalkingIsochrone(
     },
   };
 }
+
+// ─── Bike Parking & Bike-Share Proximity Matching (#9725) ───────────────────
+
+export const DEFAULT_BIKE_PARKING_RADIUS_METERS = 300;
+export const DEFAULT_BIKE_LOCKUP_SECONDS = 90;
+export const DEFAULT_CYCLING_SPEED_KMH = 16.0;
+
+export type BikeStationKind = "bike_rack" | "bike_share";
+
+export interface BikeParkingStationInput {
+  id: string;
+  name: string;
+  kind?: BikeStationKind;
+  lat: number;
+  lng: number;
+  capacity?: number | null;
+  availableDocks?: number | null;
+  availableBikes?: number | null;
+  isCovered?: boolean;
+  isSecured?: boolean;
+}
+
+export interface NearbyBikeParkingSpot {
+  id: string;
+  name: string;
+  kind: BikeStationKind;
+  lat: number;
+  lng: number;
+  distanceToVenueMeters: number;
+  walkingTransferSeconds: number;
+  lockupSeconds: number;
+  capacity: number | null;
+  availableDocks: number | null;
+  availableBikes: number | null;
+  isCovered: boolean;
+  isSecured: boolean;
+}
+
+export interface BikeCommuteSummary {
+  station: NearbyBikeParkingSpot | null;
+  cyclingDistanceMeters: number;
+  cyclingDurationSeconds: number;
+  lockupSeconds: number;
+  walkingTransferSeconds: number;
+  totalCommuteSeconds: number;
+}
+
+function normalizeNonNegativeInt(
+  value: number | null | undefined,
+): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return Math.round(value);
+}
+
+/**
+ * Finds bike racks and bike-share stations within `maxRadiusMeters` (default 300m)
+ * of a venue, sorted by closest walking distance to the venue entrance.
+ */
+export function findNearbyBikeParking(
+  venueLocation: RouteCoordinates | null | undefined,
+  stations: readonly BikeParkingStationInput[] | null | undefined,
+  options: {
+    maxRadiusMeters?: number;
+    walkingSpeedKmH?: number;
+    lockupSeconds?: number;
+  } = {},
+): NearbyBikeParkingSpot[] {
+  if (!areValidCoordinates(venueLocation) || !Array.isArray(stations)) {
+    return [];
+  }
+
+  const maxRadiusMeters =
+    typeof options.maxRadiusMeters === "number" &&
+    Number.isFinite(options.maxRadiusMeters) &&
+    options.maxRadiusMeters > 0
+      ? options.maxRadiusMeters
+      : DEFAULT_BIKE_PARKING_RADIUS_METERS;
+
+  const walkingSpeedKmH =
+    typeof options.walkingSpeedKmH === "number" &&
+    Number.isFinite(options.walkingSpeedKmH) &&
+    options.walkingSpeedKmH > 0
+      ? options.walkingSpeedKmH
+      : ISOCHRONE_WALKING_SPEED_KMH;
+
+  const lockupSeconds =
+    typeof options.lockupSeconds === "number" &&
+    Number.isFinite(options.lockupSeconds) &&
+    options.lockupSeconds >= 0
+      ? Math.round(options.lockupSeconds)
+      : DEFAULT_BIKE_LOCKUP_SECONDS;
+
+  const walkingSpeedMps = (walkingSpeedKmH * 1000) / 3600;
+  const matched: NearbyBikeParkingSpot[] = [];
+
+  for (const station of stations) {
+    if (
+      !station ||
+      typeof station.id !== "string" ||
+      typeof station.name !== "string" ||
+      !areValidCoordinates({ lat: station.lat, lng: station.lng })
+    ) {
+      continue;
+    }
+
+    const distanceMeters = Math.round(
+      haversineKm(
+        venueLocation.lat,
+        venueLocation.lng,
+        station.lat,
+        station.lng,
+      ) * 1000,
+    );
+
+    if (distanceMeters > maxRadiusMeters) {
+      continue;
+    }
+
+    const walkingTransferSeconds =
+      walkingSpeedMps > 0 ? Math.round(distanceMeters / walkingSpeedMps) : 0;
+
+    matched.push({
+      id: station.id,
+      name: station.name,
+      kind: station.kind === "bike_share" ? "bike_share" : "bike_rack",
+      lat: station.lat,
+      lng: station.lng,
+      distanceToVenueMeters: distanceMeters,
+      walkingTransferSeconds,
+      lockupSeconds,
+      capacity: normalizeNonNegativeInt(station.capacity),
+      availableDocks: normalizeNonNegativeInt(station.availableDocks),
+      availableBikes: normalizeNonNegativeInt(station.availableBikes),
+      isCovered: Boolean(station.isCovered),
+      isSecured: station.isSecured !== false,
+    });
+  }
+
+  matched.sort((a, b) => {
+    if (a.distanceToVenueMeters !== b.distanceToVenueMeters) {
+      return a.distanceToVenueMeters - b.distanceToVenueMeters;
+    }
+    return a.id.localeCompare(b.id);
+  });
+
+  return matched;
+}
+
+/**
+ * Computes total bike commute duration including cycling leg to the nearest
+ * bike rack/dock within radius, bike lockup overhead, and walking transfer to the venue.
+ */
+export function computeBikeCommuteWithLockup(
+  origin: RouteCoordinates | null | undefined,
+  venueLocation: RouteCoordinates | null | undefined,
+  stations: readonly BikeParkingStationInput[] | null | undefined,
+  options: {
+    maxRadiusMeters?: number;
+    cyclingSpeedKmH?: number;
+    walkingSpeedKmH?: number;
+    lockupSeconds?: number;
+  } = {},
+): BikeCommuteSummary | null {
+  if (!areValidCoordinates(origin) || !areValidCoordinates(venueLocation)) {
+    return null;
+  }
+
+  const cyclingSpeedKmH =
+    typeof options.cyclingSpeedKmH === "number" &&
+    Number.isFinite(options.cyclingSpeedKmH) &&
+    options.cyclingSpeedKmH > 0
+      ? options.cyclingSpeedKmH
+      : DEFAULT_CYCLING_SPEED_KMH;
+  const cyclingSpeedMps = (cyclingSpeedKmH * 1000) / 3600;
+
+  const nearby = findNearbyBikeParking(venueLocation, stations, options);
+  const closest = nearby[0] ?? null;
+
+  if (closest) {
+    const cyclingDistanceMeters = Math.round(
+      haversineKm(origin.lat, origin.lng, closest.lat, closest.lng) * 1000,
+    );
+    const cyclingDurationSeconds =
+      cyclingSpeedMps > 0
+        ? Math.round(cyclingDistanceMeters / cyclingSpeedMps)
+        : 0;
+    const totalCommuteSeconds =
+      cyclingDurationSeconds +
+      closest.lockupSeconds +
+      closest.walkingTransferSeconds;
+
+    return {
+      station: closest,
+      cyclingDistanceMeters,
+      cyclingDurationSeconds,
+      lockupSeconds: closest.lockupSeconds,
+      walkingTransferSeconds: closest.walkingTransferSeconds,
+      totalCommuteSeconds,
+    };
+  }
+
+  const directDistanceMeters = Math.round(
+    haversineKm(origin.lat, origin.lng, venueLocation.lat, venueLocation.lng) *
+      1000,
+  );
+  const cyclingDurationSeconds =
+    cyclingSpeedMps > 0
+      ? Math.round(directDistanceMeters / cyclingSpeedMps)
+      : 0;
+  const lockupSeconds =
+    typeof options.lockupSeconds === "number" &&
+    Number.isFinite(options.lockupSeconds) &&
+    options.lockupSeconds >= 0
+      ? Math.round(options.lockupSeconds)
+      : DEFAULT_BIKE_LOCKUP_SECONDS;
+
+  return {
+    station: null,
+    cyclingDistanceMeters: directDistanceMeters,
+    cyclingDurationSeconds,
+    lockupSeconds,
+    walkingTransferSeconds: 0,
+    totalCommuteSeconds: cyclingDurationSeconds + lockupSeconds,
+  };
+}
+
+/**
+ * Generates deterministic local bike rack and bike-share dock markers around a venue
+ * when external dock feeds are not supplied by the caller.
+ */
+export function generateDefaultVenueBikeStations(
+  venueLocation: RouteCoordinates,
+): BikeParkingStationInput[] {
+  if (!areValidCoordinates(venueLocation)) {
+    return [];
+  }
+
+  return [
+    {
+      id: "bike-rack-entrance",
+      name: "Covered Bike Rack (Main Entrance)",
+      kind: "bike_rack",
+      lat: Number((venueLocation.lat + 0.0007).toFixed(6)),
+      lng: Number((venueLocation.lng + 0.0005).toFixed(6)),
+      capacity: 14,
+      availableDocks: 8,
+      availableBikes: null,
+      isCovered: true,
+      isSecured: true,
+    },
+    {
+      id: "bike-share-hub",
+      name: "City Bike-Share Dock",
+      kind: "bike_share",
+      lat: Number((venueLocation.lat - 0.0014).toFixed(6)),
+      lng: Number((venueLocation.lng + 0.0011).toFixed(6)),
+      capacity: 20,
+      availableDocks: 9,
+      availableBikes: 11,
+      isCovered: false,
+      isSecured: true,
+    },
+  ];
+}

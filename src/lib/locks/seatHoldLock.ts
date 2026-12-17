@@ -828,6 +828,226 @@ export async function renewSeatWebLock(
   return acquireSeatWebLock(venueId, seatId, userId, userName, ttlSeconds);
 }
 
+export const SEAT_HOLD_EXTENSION_SECONDS = 300;
+export const SEAT_HOLD_MIN_REMAINING_SECONDS = 60;
+
+export interface ExtendSeatHoldResult {
+  success: boolean;
+  lock?: SeatLockData;
+  remainingSeconds?: number;
+  reason?:
+    | "NOT_FOUND"
+    | "UNAUTHORIZED"
+    | "ALREADY_EXTENDED"
+    | "TOO_CLOSE_TO_EXPIRY"
+    | "INVALID_LOCK"
+    | "ERROR";
+}
+
+/**
+ * Atomic compare-and-extend Lua script for seat hold leases (#10642).
+ * Performs ownership check, constant-time/exact fence token verification,
+ * single-extension guard, remaining-TTL threshold check (> 60s), and
+ * TTL + expiresAt update in one indivisible Redis execution.
+ *
+ * KEYS[1] = lock key (`seat:hold:${venueId}:${seatId}`)
+ * ARGV[1] = requesting userId
+ * ARGV[2] = expected fencingToken string
+ * ARGV[3] = current epoch ms (now)
+ * ARGV[4] = extension duration in seconds (300)
+ * ARGV[5] = minimum remaining seconds required (60)
+ */
+export const SEAT_LOCK_EXTEND_LUA = `
+local current = redis.call('GET', KEYS[1])
+if not current then
+  return { 'NOT_FOUND' }
+end
+
+local ok, decoded = pcall(cjson.decode, current)
+if not ok or type(decoded) ~= 'table' or type(decoded.expiresAt) ~= 'number' then
+  return { 'INVALID_LOCK' }
+end
+
+local nowMs = tonumber(ARGV[3])
+if nowMs >= decoded.expiresAt then
+  redis.call('DEL', KEYS[1])
+  return { 'NOT_FOUND' }
+end
+
+if decoded.userId ~= ARGV[1] then
+  return { 'UNAUTHORIZED' }
+end
+
+local storedToken = tostring(decoded.fencingToken or '')
+local providedToken = tostring(ARGV[2] or '')
+if storedToken == '' or providedToken == '' or storedToken ~= providedToken then
+  return { 'UNAUTHORIZED' }
+end
+
+if decoded.extensionUsed == true then
+  return { 'ALREADY_EXTENDED' }
+end
+
+local remainingMs = decoded.expiresAt - nowMs
+local remainingSec = math.ceil(remainingMs / 1000)
+local minRemainingSec = tonumber(ARGV[5])
+if remainingSec <= minRemainingSec then
+  return { 'TOO_CLOSE_TO_EXPIRY', tostring(remainingSec) }
+end
+
+local extensionSec = tonumber(ARGV[4])
+local newExpiresAt = decoded.expiresAt + (extensionSec * 1000)
+local newTtlSec = math.max(1, math.ceil((newExpiresAt - nowMs) / 1000))
+
+decoded.expiresAt = newExpiresAt
+decoded.extensionUsed = true
+decoded.version = (tonumber(decoded.version) or 1) + 1
+
+local encoded = cjson.encode(decoded)
+redis.call('SET', KEYS[1], encoded, 'EX', newTtlSec)
+return { 'OK', encoded, tostring(newTtlSec) }
+`;
+
+function timingSafeTokenEquals(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Atomically extends an active seat hold lease by 5 minutes (300s) once,
+ * enforcing fence token equality and remaining-lease checks inside Redis Lua
+ * so concurrent extendSeatHold calls cannot race.
+ */
+export async function extendSeatHold(
+  venueId: string,
+  seatId: string,
+  userId: string,
+  fencingToken: string,
+): Promise<ExtendSeatHoldResult> {
+  const trimmedToken =
+    typeof fencingToken === "string" ? fencingToken.trim() : "";
+  if (!venueId || !seatId || !userId || !trimmedToken) {
+    return { success: false, reason: "UNAUTHORIZED" };
+  }
+
+  const key = getLockKey(venueId, seatId);
+  const now = Date.now();
+  const redis = getRedis();
+
+  if (redis) {
+    try {
+      const rawResult = await redis.eval(
+        SEAT_LOCK_EXTEND_LUA,
+        [key],
+        [
+          userId,
+          trimmedToken,
+          String(now),
+          String(SEAT_HOLD_EXTENSION_SECONDS),
+          String(SEAT_HOLD_MIN_REMAINING_SECONDS),
+        ],
+      );
+
+      const tuple = Array.isArray(rawResult) ? rawResult : ["ERROR"];
+      const status = String(tuple[0] ?? "ERROR");
+
+      if (status === "OK") {
+        const updatedLock = parseLockValue(tuple[1]);
+        if (!updatedLock) {
+          return { success: false, reason: "INVALID_LOCK" };
+        }
+        const remainingSeconds =
+          tuple[2] !== undefined
+            ? Number(tuple[2])
+            : Math.max(0, Math.ceil((updatedLock.expiresAt - now) / 1000));
+        scheduleSeatHoldExpiration(venueId, seatId, updatedLock.expiresAt);
+        return {
+          success: true,
+          lock: updatedLock,
+          remainingSeconds,
+        };
+      }
+
+      if (status === "TOO_CLOSE_TO_EXPIRY") {
+        return {
+          success: false,
+          reason: "TOO_CLOSE_TO_EXPIRY",
+          remainingSeconds:
+            tuple[1] !== undefined ? Number(tuple[1]) : undefined,
+        };
+      }
+
+      if (
+        status === "NOT_FOUND" ||
+        status === "UNAUTHORIZED" ||
+        status === "ALREADY_EXTENDED" ||
+        status === "INVALID_LOCK"
+      ) {
+        return {
+          success: false,
+          reason: status,
+        };
+      }
+
+      return { success: false, reason: "ERROR" };
+    } catch (err) {
+      console.warn(
+        `[SeatLock] Redis extendSeatHold failed for ${venueId}:${seatId}:`,
+        err,
+      );
+      return { success: false, reason: "ERROR" };
+    }
+  }
+
+  // Atomic synchronous check-and-mutate on single-threaded JS Map fallback
+  pruneMemoryLocks(now);
+  const existing = memoryLocks.get(key);
+  if (!existing || now >= existing.expiresAt) {
+    memoryLocks.delete(key);
+    return { success: false, reason: "NOT_FOUND" };
+  }
+
+  if (
+    existing.userId !== userId ||
+    !existing.fencingToken ||
+    !timingSafeTokenEquals(existing.fencingToken, trimmedToken)
+  ) {
+    return { success: false, reason: "UNAUTHORIZED" };
+  }
+
+  if (existing.extensionUsed) {
+    return { success: false, reason: "ALREADY_EXTENDED" };
+  }
+
+  const remainingSeconds = Math.ceil((existing.expiresAt - now) / 1000);
+  if (remainingSeconds <= SEAT_HOLD_MIN_REMAINING_SECONDS) {
+    return {
+      success: false,
+      reason: "TOO_CLOSE_TO_EXPIRY",
+      remainingSeconds,
+    };
+  }
+
+  const updatedLock: SeatLockData = {
+    ...existing,
+    expiresAt: existing.expiresAt + SEAT_HOLD_EXTENSION_SECONDS * 1000,
+    extensionUsed: true,
+    version: (existing.version || 1) + 1,
+  };
+
+  memoryLocks.set(key, updatedLock);
+  scheduleSeatHoldExpiration(venueId, seatId, updatedLock.expiresAt);
+
+  return {
+    success: true,
+    lock: { ...updatedLock },
+    remainingSeconds: Math.ceil((updatedLock.expiresAt - now) / 1000),
+  };
+}
+
 export interface SeatLockHeartbeatOptions {
   venueId: string;
   seatId: string;

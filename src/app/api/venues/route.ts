@@ -12,19 +12,14 @@ import { analyzeVenueImage } from "@/lib/agents/VisionAgent";
 import { rateLimit, getRateLimitInfo } from "@/lib/rateLimit";
 import { ensureUserExists } from "@/lib/auth";
 import { emitWebhookEvent } from "@/lib/webhooks/deliver";
-import {
-  normalizeSearchQuery,
-  sanitizeSearchQuery,
-  splitSearchList,
-} from "@/lib/searchSanitizer";
-import { trackEvent } from "@/lib/analytics";
+import { sanitizeSearchQuery, splitSearchList } from "@/lib/searchSanitizer";
 import { getFuzzyThreshold, isFuzzyMatch } from "@/lib/search/fuzzySearch";
 import {
   indexVenueSearchEmbedding,
-  scheduleTrendingVenueSearchPrefetch,
   searchVenuesWithRrf,
   labelFuzzySuggestions,
 } from "@/lib/search/hybridVenueSearch";
+import { dataAgent } from "@/lib/ai/chatAgents";
 
 // Search/autocomplete is expected to fire on every keystroke (debounced client-side
 // to ~250-300ms), which can mean several requests per second while someone types a
@@ -108,7 +103,13 @@ export async function GET(req: NextRequest) {
     // Identify the caller (signed-in user, else IP) and rate limit before touching
     // the DB. Keyed separately from other routes so it doesn't share a budget with
     // auth/chat rate limits.
-    const { userId } = await auth();
+    let userId: string | null = null;
+    try {
+      const authState = await auth();
+      userId = authState?.userId ?? null;
+    } catch {
+      userId = null;
+    }
     const ip =
       req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
       req.headers.get("x-real-ip") ??
@@ -162,13 +163,13 @@ export async function GET(req: NextRequest) {
       const maxLngParam = searchParams.get("maxLng");
       const where: any = {};
       const andConditions: any[] = [];
-      const selectedAmenities = new Set(
+      const _selectedAmenities = new Set(
         (searchParams.get("amenities") ?? searchParams.get("filters") ?? "")
           .split(",")
           .map((amenity) => amenity.trim().toLowerCase())
           .filter(Boolean),
       );
-      const isEnabled = (key: string) =>
+      const _isEnabled = (key: string) =>
         searchParams.get(key) === "true" || searchParams.get(key) === "1";
 
       if (
@@ -813,6 +814,53 @@ export async function GET(req: NextRequest) {
       ? makeSearchResponse(req, userId, querySearch, body)
       : NextResponse.json(body);
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    const code = (error as { code?: string })?.code;
+    const isDbUnavailable =
+      code === "P1001" ||
+      code === "P1000" ||
+      code === "ECONNREFUSED" ||
+      msg.includes("ECONNREFUSED") ||
+      msg.includes("Can't reach database server");
+
+    if (isDbUnavailable) {
+      const sp = req.nextUrl.searchParams;
+      const lat = Number(sp.get("lat"));
+      const lng = Number(sp.get("lng"));
+      const radius = Number(sp.get("radius")) || 5000;
+      const category = sp.get("category") || undefined;
+      const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
+
+      let fallbackVenues: unknown[] = [];
+      if (hasCoords) {
+        try {
+          const result = await dataAgent({
+            location: { lat, lng },
+            radius,
+            category: category as any,
+          });
+          fallbackVenues = result.venues.map((v) => ({
+            ...v,
+            latitude: v.lat,
+            longitude: v.lng,
+          }));
+        } catch {
+          fallbackVenues = [];
+        }
+      }
+
+      return NextResponse.json({
+        venues: fallbackVenues,
+        pagination: {
+          page: 1,
+          limit: 20,
+          total: fallbackVenues.length,
+          totalPages: fallbackVenues.length > 0 ? 1 : 0,
+        },
+        fallback: "openstreetmap",
+      });
+    }
+
     console.error("GET /api/venues error:", error);
     return NextResponse.json(
       { error: "Failed to fetch venues" },
@@ -824,7 +872,13 @@ export async function GET(req: NextRequest) {
 // POST /api/venues - Add crowdsourced venue
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await auth();
+    let userId: string | null = null;
+    try {
+      const authState = await auth();
+      userId = authState?.userId ?? null;
+    } catch {
+      userId = null;
+    }
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

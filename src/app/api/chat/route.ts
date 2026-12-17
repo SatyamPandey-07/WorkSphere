@@ -10,11 +10,9 @@ import {
   setSemanticCache,
 } from "@/lib/cache/semanticCache";
 import {
-  LLM_MODEL,
   actionAgent,
   contextAgent,
   dataAgent,
-  getGroqClient,
   isLlmConfigured,
   isRateLimitError,
   offlineConversationReply,
@@ -188,12 +186,23 @@ async function prepareCompressedHistory(
   userId?: string | null,
 ): Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> {
   try {
-    const rawMessages = messages.map((m) => ({ role: m.role, content: m.content }));
-    const { deduplicated } = await deduplicateContext(rawMessages, userId ?? undefined);
-    const { compressed } = await compressContext(deduplicated, userId ?? undefined);
+    const rawMessages = messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+    const { deduplicated } = await deduplicateContext(
+      rawMessages,
+      userId ?? undefined,
+    );
+    const { compressed } = await compressContext(
+      deduplicated,
+      userId ?? undefined,
+    );
 
     return compressed.map((m) => ({
-      role: (m.role === "system" || m.role === "user" || m.role === "assistant" ? m.role : "assistant") as "system" | "user" | "assistant",
+      role: (m.role === "system" || m.role === "user" || m.role === "assistant"
+        ? m.role
+        : "assistant") as "system" | "user" | "assistant",
       content: sanitizeUserInput(m.content),
     }));
   } catch (err) {
@@ -219,7 +228,13 @@ function venueFacts(venues: RankedVenue[]) {
 // ============================================================
 export async function POST(req: Request) {
   try {
-    const { userId } = await auth();
+    let userId: string | null = null;
+    try {
+      const authState = await auth();
+      userId = authState?.userId ?? null;
+    } catch {
+      userId = null;
+    }
     const forwarded = req.headers.get("x-forwarded-for");
     const identifier = userId || forwarded?.split(",")[0] || "anonymous";
 
@@ -307,7 +322,10 @@ export async function POST(req: Request) {
     // ====== GENERAL CONVERSATION ======
     if (decision.skipAgents) {
       const fallback = offlineConversationReply(userMessage);
-      const compressedHistory = await prepareCompressedHistory(messages, userId);
+      const compressedHistory = await prepareCompressedHistory(
+        messages,
+        userId,
+      );
       const complexity =
         decision.complexity ?? classifyQueryComplexity(userMessage, messages);
       return streamResponse(

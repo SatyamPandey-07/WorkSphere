@@ -10,14 +10,16 @@ import {
 
 export const FLAG_DETAILS_MIN_LENGTH = 10;
 export const FLAG_DETAILS_MAX_LENGTH = 500;
+export const FLAG_DETAILS_WARN_THRESHOLD = 450;
 
-export const FLAG_REASON_OPTIONS: { value: VenueFlagReason; label: string }[] = [
-  { value: "closed", label: "Venue Permanently or Temporarily Closed" },
-  { value: "incorrect_info", label: "Incorrect Hours, Address, or Info" },
-  { value: "loud_noise", label: "Excessive Noise / Not Work-Friendly" },
-  { value: "wifi_broken", label: "Broken or Unusable WiFi" },
-  { value: "other", label: "Other Issue" },
-];
+export const FLAG_REASON_OPTIONS: { value: VenueFlagReason; label: string }[] =
+  [
+    { value: "closed", label: "Venue Permanently or Temporarily Closed" },
+    { value: "incorrect_info", label: "Incorrect Hours, Address, or Info" },
+    { value: "loud_noise", label: "Excessive Noise / Not Work-Friendly" },
+    { value: "wifi_broken", label: "Broken or Unusable WiFi" },
+    { value: "other", label: "Other Issue" },
+  ];
 
 export interface VenueFlagModalProps {
   isOpen: boolean;
@@ -83,15 +85,21 @@ export function VenueFlagModal({
   }, [isOpen, onClose]);
 
   const sanitizedDetails = sanitizeVenueFlagDetails(details);
+  const charCount = sanitizedDetails.length;
+  const isNearLimit =
+    charCount >= FLAG_DETAILS_WARN_THRESHOLD &&
+    charCount <= FLAG_DETAILS_MAX_LENGTH;
+  const isOverLimit = charCount > FLAG_DETAILS_MAX_LENGTH;
+  const isAtLimit = charCount === FLAG_DETAILS_MAX_LENGTH;
   const isLengthValid =
-    sanitizedDetails.length >= FLAG_DETAILS_MIN_LENGTH &&
-    sanitizedDetails.length <= FLAG_DETAILS_MAX_LENGTH;
+    charCount >= FLAG_DETAILS_MIN_LENGTH &&
+    charCount <= FLAG_DETAILS_MAX_LENGTH;
   const isSubmitDisabled = !isLengthValid || isSubmitting;
 
   const showError =
     (isTouched || details.length > 0) &&
-    (sanitizedDetails.length < FLAG_DETAILS_MIN_LENGTH ||
-      sanitizedDetails.length > FLAG_DETAILS_MAX_LENGTH);
+    (charCount < FLAG_DETAILS_MIN_LENGTH ||
+      charCount > FLAG_DETAILS_MAX_LENGTH);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +208,7 @@ export function VenueFlagModal({
             <textarea
               id="venue-flag-details"
               data-testid="venue-flag-details"
+              aria-describedby="venue-flag-char-counter"
               rows={4}
               value={details}
               onChange={(e) => setDetails(e.target.value)}
@@ -215,7 +224,7 @@ export function VenueFlagModal({
                   className="flex items-center gap-1 text-red-500"
                 >
                   <AlertCircle className="w-3.5 h-3.5" />
-                  {sanitizedDetails.length > FLAG_DETAILS_MAX_LENGTH
+                  {isOverLimit
                     ? "Details cannot exceed 500 characters."
                     : "Details must be at least 10 characters after removing HTML tags."}
                 </span>
@@ -224,10 +233,33 @@ export function VenueFlagModal({
                   HTML and script tags are automatically stripped.
                 </span>
               )}
-              <span className="text-zinc-400">
-                {sanitizedDetails.length}/{FLAG_DETAILS_MAX_LENGTH}
+              <span
+                id="venue-flag-char-counter"
+                data-testid="venue-flag-char-counter"
+                className={cn(
+                  "tabular-nums transition-colors",
+                  isOverLimit
+                    ? "text-red-500 font-medium"
+                    : isNearLimit
+                      ? "text-amber-600 dark:text-amber-400 font-medium"
+                      : "text-zinc-400",
+                )}
+              >
+                {charCount} / {FLAG_DETAILS_MAX_LENGTH}
               </span>
             </div>
+            <span
+              role="status"
+              aria-live="polite"
+              data-testid="venue-flag-limit-announcement"
+              className="sr-only"
+            >
+              {isAtLimit
+                ? `Maximum character limit of ${FLAG_DETAILS_MAX_LENGTH} characters reached.`
+                : isOverLimit
+                  ? `Maximum character limit of ${FLAG_DETAILS_MAX_LENGTH} characters exceeded.`
+                  : ""}
+            </span>
           </div>
 
           {sanitizedDetails.length > 0 && (

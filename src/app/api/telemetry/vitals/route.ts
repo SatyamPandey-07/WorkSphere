@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { trackEvent } from "@/lib/analytics";
+import { recordWebVitalDroppedNonFinite } from "@/lib/telemetry/webVitalsDiagnostics";
 import {
   checkTokenBucketRateLimit,
   getClientIp,
@@ -29,7 +30,7 @@ export const webVitalsPayloadSchema = z
     navigationType: z.enum(navigationTypes),
     deviceType: z.enum(["mobile", "tablet", "desktop", "unknown"]),
     metricId: z.string().min(1).max(128).optional(),
-    timestamp: z.number().int().positive(),
+    timestamp: z.number().finite().int().positive(),
   })
   .strict();
 
@@ -134,10 +135,28 @@ export async function POST(request: NextRequest) {
       !Number.isFinite(value) ||
       value < 0
     ) {
+      recordWebVitalDroppedNonFinite();
       return NextResponse.json(
         {
           error:
             "Invalid metric value: value must be a non-negative finite number",
+        },
+        { status: 400 },
+      );
+    }
+
+    const timestamp = bodyRecord?.timestamp;
+    if (
+      typeof timestamp !== "number" ||
+      Number.isNaN(timestamp) ||
+      !Number.isFinite(timestamp) ||
+      timestamp <= 0
+    ) {
+      recordWebVitalDroppedNonFinite();
+      return NextResponse.json(
+        {
+          error:
+            "Invalid timestamp: timestamp must be a positive finite number",
         },
         { status: 400 },
       );

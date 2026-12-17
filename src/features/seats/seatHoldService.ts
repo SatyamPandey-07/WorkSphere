@@ -2,6 +2,7 @@ import {
   getSeatWebLock,
   releaseSeatWebLock,
 } from "@/lib/locks/seatHoldLock";
+import { getRedis } from "@/lib/redis";
 
 /**
  * Converts an explicit UTC/offset timestamp into epoch milliseconds.
@@ -246,7 +247,6 @@ export type ConfirmSeatPaymentResult<T> =
   | { status: "IN_PROGRESS" };
 
 async function resolveDefaultRedis(): Promise<SeatHoldRedis | null> {
-  const { getRedis } = await import("@/lib/redis");
   const client = getRedis();
   if (!client) return null;
   return {
@@ -373,6 +373,8 @@ export type ExtendSeatHoldFenceResult =
       status: "REJECTED";
       reason: "MISSING" | "NOT_OWNER" | "STALE_TOKEN" | "INVALID_TOKEN";
       currentFencingToken?: string;
+      expectedFenceToken?: string;
+      receivedFenceToken?: string;
     };
 
 function parsePositiveFenceToken(
@@ -459,11 +461,14 @@ export async function extendSeatHoldWithFenceToken(
       return { status: "REJECTED", reason: "NOT_OWNER" };
     }
     if (numericCode === -2) {
+      const expected =
+        currentToken !== undefined ? String(currentToken) : undefined;
       return {
         status: "REJECTED",
         reason: "STALE_TOKEN",
-        currentFencingToken:
-          currentToken !== undefined ? String(currentToken) : undefined,
+        currentFencingToken: expected,
+        expectedFenceToken: expected,
+        receivedFenceToken: parsedIncoming.toString(),
       };
     }
     if (numericCode === -3) {
@@ -486,10 +491,13 @@ export async function extendSeatHoldWithFenceToken(
     : BigInt(0);
 
   if (parsedIncoming <= currentToken) {
+    const expected = currentToken.toString();
     return {
       status: "REJECTED",
       reason: "STALE_TOKEN",
-      currentFencingToken: currentToken.toString(),
+      currentFencingToken: expected,
+      expectedFenceToken: expected,
+      receivedFenceToken: parsedIncoming.toString(),
     };
   }
 
@@ -507,3 +515,5 @@ export async function extendSeatHoldWithFenceToken(
     expiresAt: newExpiresAt,
   };
 }
+
+export const extendSeatHold = extendSeatHoldWithFenceToken;

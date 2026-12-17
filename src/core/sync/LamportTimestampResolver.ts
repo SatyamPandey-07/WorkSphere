@@ -1,3 +1,11 @@
+/**
+ * A Hybrid Logical Clock (HLC) timestamp.
+ *
+ * `wallMs` is the physical-time component and `logical` is a bounded logical
+ * counter used when physical time cannot distinguish two events. `nodeId` is
+ * a deterministic final tie-breaker; it does not provide causal information.
+ * HLC ordering is lexicographic: `(wallMs, logical, nodeId)`.
+ */
 export interface HybridLogicalTimestamp {
   wallMs: number;
   logical: number;
@@ -56,6 +64,11 @@ function normalizeNonNegativeOption(
   return Math.floor(value);
 }
 
+/**
+ * Compares HLC values lexicographically by physical time, logical counter,
+ * then node id. Returns a negative value, zero, or a positive value when `a`
+ * sorts before, equals, or after `b` respectively.
+ */
 export function compareHlc(
   a: Pick<HybridLogicalTimestamp, "wallMs" | "logical" | "nodeId">,
   b: Pick<HybridLogicalTimestamp, "wallMs" | "logical" | "nodeId">,
@@ -66,6 +79,51 @@ export function compareHlc(
   return a.nodeId < b.nodeId ? -1 : 1;
 }
 
+/**
+ * Resolves local and remote events using an HLC.
+ *
+ * ## Causal ordering
+ *
+ * A local event is generated with [tick]. A remote event is merged with
+ * [receiveRemote]. Both operations keep the resolver timestamp monotonic:
+ * the next physical component is the maximum of the previous local wall time,
+ * the accepted remote wall time, and the current physical clock. When that
+ * maximum is already represented by the local and/or remote timestamp, the
+ * logical component advances beyond the relevant counter. Therefore, if an
+ * event is observed before a later local/received event, the later event sorts
+ * after it with [compareHlc]. The HLC is a total ordering with a node-id
+ * tie-breaker; it is not a complete causal history and equal ordering does not
+ * prove that two events are causally related.
+ *
+ * ## Physical and logical components
+ *
+ * `wallMs` follows the physical clock when it moves forward. If the physical
+ * clock is equal to or behind the resolver's wall time, `wallMs` is retained
+ * and `logical` is incremented. On a receive, if both local and remote clocks
+ * have the selected wall time, the counter becomes
+ * `max(localLogical, remoteLogical) + 1`; if only one has it, that counter is
+ * incremented. A forward physical-time change resets the logical counter to
+ * zero. When the counter would exceed `maxLogicalCounter`, it saturates and
+ * the resolver moves `wallMs` forward by one millisecond before resetting the
+ * counter. This preserves monotonic ordering but does not represent the exact
+ * event count.
+ *
+ * ## Drift bound and limitations
+ *
+ * A remote wall time more than `maxClockDriftMs` ahead of the physical time is
+ * clamped to `physicalNowMs + maxClockDriftMs`; the receive still succeeds and
+ * reports `clampedSkew: true`. A warning can be emitted at the configured
+ * threshold, with `willClamp` indicating that this bound will be exceeded.
+ * Warnings are throttled per remote peer and are telemetry only. The resolver
+ * does not estimate clock offset, correct the operating-system clock, or
+ * reject a remote timestamp solely because it is too far in the future.
+ *
+ * Invalid remote wall times are rejected as corrupted input and cause a local
+ * tick. Invalid/oversized remote logical values are clamped; the result marks
+ * `saturatedLogical: true`. These safeguards bound state, but the HLC cannot
+ * guarantee real-time accuracy or causality when messages are missing,
+ * malicious, or created by a peer whose node id is not stable.
+ */
 export class LamportTimestampResolver {
   public readonly nodeId: string;
   public readonly maxLogicalCounter: number;
@@ -107,6 +165,7 @@ export class LamportTimestampResolver {
     this.logical = 0;
   }
 
+  /** Returns the resolver's current monotonic HLC state without advancing it. */
   public getCurrentTimestamp(): HybridLogicalTimestamp {
     return { wallMs: this.wallMs, logical: this.logical, nodeId: this.nodeId };
   }
@@ -122,6 +181,10 @@ export class LamportTimestampResolver {
     return { value: safeCandidate, saturated: false };
   }
 
+  /**
+   * Advances the local HLC for a new event. Backward/equal physical time is
+   * represented by retaining `wallMs` and increasing `logical`.
+   */
   public tick(physicalNowMs: number = this.nowFn()): HybridLogicalTimestamp {
     const now = normalizeNonNegativeInt(physicalNowMs, this.wallMs);
     if (now > this.wallMs) {
@@ -141,8 +204,8 @@ export class LamportTimestampResolver {
   }
 
   /**
-   * Emits a throttled warning for remote HLC timestamps sufficiently far ahead
-   * of the local wall clock. It does not mutate this resolver's HLC state.
+   * Reports future remote skew without changing HLC state. Warnings are
+   * throttled per peer; equality with the warning threshold is included.
    */
   public observeRemoteClockSkew(
     remote: Partial<HybridLogicalTimestamp> | null | undefined,
@@ -211,6 +274,10 @@ export class LamportTimestampResolver {
     return warning;
   }
 
+  /**
+   * Merges a remote HLC into local state, applying the configured future-wall
+   * clamp and returning flags describing corruption, saturation, and clamping.
+   */
   public receiveRemote(
     remote: Partial<HybridLogicalTimestamp> | null | undefined,
     physicalNowMs: number = this.nowFn(),

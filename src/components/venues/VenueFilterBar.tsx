@@ -51,7 +51,11 @@ export interface VenueFilterOption {
 export interface VenueFilterBarProps {
   filters?: VenueFilterOption[];
   selectedIds?: string[];
+  selectedFilters?: string[];
   onToggleFilter?: (id: string, nextActive: boolean) => void;
+  selectedCategory?: string;
+  onSelectCategory?: (category: string) => void;
+  syncWithUrl?: boolean;
   searchQuery?: string;
   existingSearchParams?: string;
   resultCount?: number;
@@ -106,7 +110,11 @@ export const DEFAULT_VENUE_AMENITY_FILTERS: VenueFilterOption[] = [
 export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   filters = DEFAULT_VENUE_AMENITY_FILTERS,
   selectedIds,
+  selectedFilters,
   onToggleFilter,
+  selectedCategory,
+  onSelectCategory,
+  syncWithUrl = true,
   searchQuery,
   existingSearchParams = "",
   resultCount,
@@ -117,14 +125,17 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   onRadiusChange,
   showRadiusFilter = true,
 }) => {
+  const controlledSelectedIds = selectedFilters ?? selectedIds;
   const { radius: preferenceRadius, setRadius } = useSearchPreferences({
     initialRadius: propRadius,
     onRadiusChange,
   });
 
   const activeRadius = propRadius !== undefined ? propRadius : preferenceRadius;
+  const [internalCategory, setInternalCategory] = useState("all");
+  const activeCategory = selectedCategory ?? internalCategory;
   const [internalSelected, setInternalSelected] = useState<Set<string>>(() => {
-    const initial = new Set<string>(selectedIds ?? []);
+    const initial = new Set<string>(controlledSelectedIds ?? []);
     const params = new URLSearchParams(existingSearchParams);
     filters.forEach((f) => {
       const val = params.get(f.paramKey);
@@ -148,8 +159,34 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   });
 
   const activeSet = useMemo(() => {
-    return selectedIds !== undefined ? new Set(selectedIds) : internalSelected;
-  }, [selectedIds, internalSelected]);
+    return controlledSelectedIds !== undefined
+      ? new Set(controlledSelectedIds)
+      : internalSelected;
+  }, [controlledSelectedIds, internalSelected]);
+
+  const handleSelectCategory = useCallback(
+    (category: string) => {
+      if (selectedCategory === undefined) {
+        setInternalCategory(category);
+      }
+      onSelectCategory?.(category);
+
+      if (syncWithUrl && onQueryParamsChange) {
+        const params = buildVenueSearchParams(
+          { category },
+          existingSearchParams,
+        );
+        onQueryParamsChange(params.toString());
+      }
+    },
+    [
+      selectedCategory,
+      onSelectCategory,
+      syncWithUrl,
+      onQueryParamsChange,
+      existingSearchParams,
+    ],
+  );
 
   const hasMountedRef = useRef(false);
   const [announcement, setAnnouncement] = useState("");
@@ -193,7 +230,7 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
         nextSet.delete(item.id);
       }
 
-      if (selectedIds === undefined) {
+      if (controlledSelectedIds === undefined) {
         setInternalSelected(nextSet);
       }
 
@@ -225,16 +262,19 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
         }
       });
 
-      onQueryParamsChange?.(params.toString());
+      if (syncWithUrl) {
+        onQueryParamsChange?.(params.toString());
+      }
     },
     [
       activeSet,
-      selectedIds,
+      controlledSelectedIds,
       onToggleFilter,
       searchQuery,
       existingSearchParams,
       filters,
       onQueryParamsChange,
+      syncWithUrl,
     ],
   );
 
@@ -253,6 +293,34 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       >
         {announcement}
       </span>
+
+      <div
+        role="group"
+        aria-label="Venue categories"
+        className="inline-flex flex-wrap gap-2"
+      >
+        {DEFAULT_VENUE_CATEGORIES.map((category) => {
+          const Icon = category.icon;
+          const isActive = activeCategory === category.id;
+          return (
+            <button
+              key={category.id}
+              type="button"
+              aria-pressed={isActive}
+              data-testid={`venue-category-chip-${category.id}`}
+              onClick={() => handleSelectCategory(category.id)}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                isActive
+                  ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              }`}
+            >
+              {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+              <span>{category.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {filters.map((item) => {
         const isActive = activeSet.has(item.id);

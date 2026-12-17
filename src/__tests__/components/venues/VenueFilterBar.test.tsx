@@ -1,9 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import {
-  DEFAULT_VENUE_CATEGORIES,
-  VenueFilterBar,
-} from "@/components/venues/VenueFilterBar";
+import { VenueFilterBar } from "@/components/venues/VenueFilterBar";
 
 describe("VenueFilterBar", () => {
   beforeEach(() => {
@@ -14,22 +11,55 @@ describe("VenueFilterBar", () => {
     jest.useRealTimers();
   });
 
-  it("defines the supported venue categories", () => {
-    expect(DEFAULT_VENUE_CATEGORIES.map(({ id }) => id)).toEqual([
-      "all",
-      "cafe",
-      "coworking",
-      "library",
-    ]);
+  it("switches between all supported venue categories", () => {
+    const onSelectCategory = jest.fn();
+    const onQueryParamsChange = jest.fn();
+    const { rerender } = render(
+      <VenueFilterBar
+        selectedCategory="all"
+        onSelectCategory={onSelectCategory}
+        existingSearchParams="q=workspace"
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    const categories = ["all", "cafe", "coworking", "library"];
+    for (const category of categories) {
+      const categoryChip = screen.getByTestId(
+        `venue-category-chip-${category}`,
+      );
+      fireEvent.click(categoryChip);
+
+      expect(onSelectCategory).toHaveBeenLastCalledWith(category);
+      expect(onQueryParamsChange).toHaveBeenLastCalledWith(
+        category === "all" ? "q=workspace" : `q=workspace&category=${category}`,
+      );
+
+      rerender(
+        <VenueFilterBar
+          selectedCategory={category}
+          onSelectCategory={onSelectCategory}
+          existingSearchParams="q=workspace"
+          onQueryParamsChange={onQueryParamsChange}
+          showRadiusFilter={false}
+        />,
+      );
+      expect(
+        screen.getByTestId(`venue-category-chip-${category}`),
+      ).toHaveAttribute("aria-pressed", "true");
+    }
+
+    expect(onSelectCategory.mock.calls).toEqual(
+      categories.map((category) => [category]),
+    );
   });
 
   it("reports amenity activation and deactivation through the callback", () => {
     const onToggleFilter = jest.fn();
     render(<VenueFilterBar onToggleFilter={onToggleFilter} />);
 
-    const petFriendlyChip = screen.getByTestId(
-      "venue-filter-chip-dogFriendly",
-    );
+    const petFriendlyChip = screen.getByTestId("venue-filter-chip-dogFriendly");
     fireEvent.click(petFriendlyChip);
     fireEvent.click(petFriendlyChip);
 
@@ -45,7 +75,11 @@ describe("VenueFilterBar", () => {
     );
 
     rerender(
-      <VenueFilterBar resultCount={3} announcementDebounceMs={100} searchQuery="cafe" />,
+      <VenueFilterBar
+        resultCount={3}
+        announcementDebounceMs={100}
+        searchQuery="cafe"
+      />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("");
 

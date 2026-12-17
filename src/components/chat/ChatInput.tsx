@@ -547,8 +547,6 @@ export function ChatInput({
             ref={inputRef}
             type="text"
             value={safeInput}
- fix/9734-ime-composition-enter
-            onChange={(e) => onInputChange(e.target.value ?? "")}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.keyCode === 229) {
                 if (e.key === "Enter") {
@@ -556,12 +554,11 @@ export function ChatInput({
                 }
                 return;
               }
-
+            }}
             onChange={(e) => {
               const nextValue = e.target.value ?? "";
               onInputChange(nextValue);
               scheduleTypingBroadcast(nextValue);
- main
             }}
             onFocus={() => {
               setIsFocused(true);

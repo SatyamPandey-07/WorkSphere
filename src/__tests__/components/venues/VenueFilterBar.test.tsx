@@ -1,6 +1,9 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { VenueFilterBar } from "@/components/venues/VenueFilterBar";
+import {
+  DEFAULT_VENUE_CATEGORIES,
+  VenueFilterBar,
+} from "@/components/venues/VenueFilterBar";
 
 describe("VenueFilterBar", () => {
   beforeEach(() => {
@@ -9,6 +12,63 @@ describe("VenueFilterBar", () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it("defines the supported venue categories", () => {
+    expect(DEFAULT_VENUE_CATEGORIES.map(({ id }) => id)).toEqual([
+      "all",
+      "cafe",
+      "coworking",
+      "library",
+    ]);
+  });
+
+  it("reports amenity activation and deactivation through the callback", () => {
+    const onToggleFilter = jest.fn();
+    render(<VenueFilterBar onToggleFilter={onToggleFilter} />);
+
+    const petFriendlyChip = screen.getByTestId(
+      "venue-filter-chip-dogFriendly",
+    );
+    fireEvent.click(petFriendlyChip);
+    fireEvent.click(petFriendlyChip);
+
+    expect(onToggleFilter.mock.calls).toEqual([
+      ["dogFriendly", true],
+      ["dogFriendly", false],
+    ]);
+  });
+
+  it("announces the result count after the debounce interval", () => {
+    const { rerender } = render(
+      <VenueFilterBar resultCount={3} announcementDebounceMs={100} />,
+    );
+
+    rerender(
+      <VenueFilterBar resultCount={3} announcementDebounceMs={100} searchQuery="cafe" />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("");
+
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "3 venues match the selected filters.",
+    );
+  });
+
+  it("announces when no venues match", () => {
+    const { rerender } = render(<VenueFilterBar resultCount={1} />);
+    rerender(<VenueFilterBar resultCount={0} />);
+
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No venues match the selected filters.",
+    );
   });
 
   it("toggles amenity chips, updates aria-pressed, and preserves existing query params", () => {

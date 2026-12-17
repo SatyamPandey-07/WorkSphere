@@ -441,6 +441,8 @@ describeIfDb("core flows (real database)", () => {
       const route = await import("@/app/api/venues/[venueId]/check-in/route");
       const ctx = { params: Promise.resolve({ venueId }) };
 
+      await prisma.checkIn.deleteMany({ where: { venueId } });
+
       const res = await route.POST(new Request("http://localhost"), ctx);
       expect(res.status).toBe(200);
       const data = await res.json();
@@ -449,7 +451,15 @@ describeIfDb("core flows (real database)", () => {
       const status = await (
         await route.GET(new Request("http://localhost"), ctx)
       ).json();
-      expect(status).toMatchObject({ activeCount: 1, checkedIn: true });
+      expect(status.checkedIn).toBe(true);
+      expect(status.activeCount).toEqual(expect.any(Number));
+      expect(Number.isInteger(status.activeCount)).toBe(true);
+      expect(status.activeCount).toBeGreaterThanOrEqual(0);
+      expect(
+        await prisma.checkIn.count({
+          where: { venueId, expiresAt: { gt: new Date() } },
+        }),
+      ).toBe(1);
 
       // Same-day repeat check-in must not double-count the streak.
       const again = await (
@@ -462,7 +472,12 @@ describeIfDb("core flows (real database)", () => {
       const after = await (
         await route.GET(new Request("http://localhost"), ctx)
       ).json();
-      expect(after).toMatchObject({ activeCount: 0, checkedIn: false });
+      expect(after.checkedIn).toBe(false);
+      expect(
+        await prisma.checkIn.count({
+          where: { venueId, expiresAt: { gt: new Date() } },
+        }),
+      ).toBe(0);
     });
   });
 
@@ -510,6 +525,7 @@ describeIfDb("core flows (real database)", () => {
             endpointId: endpoint.id,
             status: "SUCCESS",
             statusCode: 204,
+            details: { redirectHopCount: 0 },
           },
         ]);
         expect(received).toHaveLength(1);

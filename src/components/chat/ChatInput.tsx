@@ -382,6 +382,14 @@ export function ChatInput({
             type="text"
             value={safeInput}
             onChange={(e) => onInputChange(e.target.value ?? "")}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                }
+                return;
+              }
+            }}
             onFocus={() => {
               setIsFocused(true);
               if (roomId) {

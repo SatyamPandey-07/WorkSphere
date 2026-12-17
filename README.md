@@ -1783,6 +1783,8 @@ If you see "switched to temporary in-memory sync queue", a `VersionError` or a `
 
 ### Run All Tests
 
+Run the Jest unit tests with `npm test` before submitting UI/utility pull requests.
+
 ```bash
 npm test
 ```

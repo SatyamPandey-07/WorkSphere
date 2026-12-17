@@ -24,34 +24,38 @@ describe("VenueFilterBar", () => {
       />,
     );
 
-    const categories = ["all", "cafe", "coworking", "library"];
-    for (const category of categories) {
-      const categoryChip = screen.getByTestId(
-        `venue-category-chip-${category}`,
-      );
+    const categories = [
+      { id: "all", label: "All" },
+      { id: "cafe", label: "Cafes" },
+      { id: "coworking", label: "Coworking" },
+      { id: "library", label: "Libraries" },
+    ];
+    for (const { id, label } of categories) {
+      const categoryChip = screen.getByRole("button", { name: label });
       fireEvent.click(categoryChip);
 
-      expect(onSelectCategory).toHaveBeenLastCalledWith(category);
+      expect(onSelectCategory).toHaveBeenLastCalledWith(id);
       expect(onQueryParamsChange).toHaveBeenLastCalledWith(
-        category === "all" ? "q=workspace" : `q=workspace&category=${category}`,
+        id === "all" ? "q=workspace" : `q=workspace&category=${id}`,
       );
 
       rerender(
         <VenueFilterBar
-          selectedCategory={category}
+          selectedCategory={id}
           onSelectCategory={onSelectCategory}
           existingSearchParams="q=workspace"
           onQueryParamsChange={onQueryParamsChange}
           showRadiusFilter={false}
         />,
       );
-      expect(
-        screen.getByTestId(`venue-category-chip-${category}`),
-      ).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     }
 
     expect(onSelectCategory.mock.calls).toEqual(
-      categories.map((category) => [category]),
+      categories.map(({ id }) => [id]),
     );
   });
 
@@ -59,7 +63,9 @@ describe("VenueFilterBar", () => {
     const onToggleFilter = jest.fn();
     render(<VenueFilterBar onToggleFilter={onToggleFilter} />);
 
-    const petFriendlyChip = screen.getByTestId("venue-filter-chip-dogFriendly");
+    const petFriendlyChip = screen.getByRole("button", {
+      name: "Pet Friendly",
+    });
     fireEvent.click(petFriendlyChip);
     fireEvent.click(petFriendlyChip);
 
@@ -67,6 +73,84 @@ describe("VenueFilterBar", () => {
       ["dogFriendly", true],
       ["dogFriendly", false],
     ]);
+  });
+
+  it("restores category selection from the query when uncontrolled", () => {
+    render(
+      <VenueFilterBar
+        existingSearchParams="category=cafe"
+        showRadiusFilter={false}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Cafes" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("preserves amenity selection when changing category", () => {
+    const onQueryParamsChange = jest.fn();
+    const { rerender } = render(
+      <VenueFilterBar
+        existingSearchParams="q=workspace"
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Pet Friendly" }));
+    const params = onQueryParamsChange.mock.lastCall?.[0];
+    rerender(
+      <VenueFilterBar
+        existingSearchParams={params}
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cafes" }));
+
+    const updatedParams = new URLSearchParams(
+      onQueryParamsChange.mock.lastCall?.[0],
+    );
+    expect(updatedParams.get("q")).toBe("workspace");
+    expect(updatedParams.get("amenities")).toBe("dogFriendly");
+    expect(updatedParams.get("category")).toBe("cafe");
+    expect(updatedParams.get("dogFriendly")).toBe("true");
+  });
+
+  it("preserves category selection when toggling an amenity", () => {
+    const onQueryParamsChange = jest.fn();
+    const { rerender } = render(
+      <VenueFilterBar
+        existingSearchParams="q=workspace"
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Cafes" }));
+    const params = onQueryParamsChange.mock.lastCall?.[0];
+    rerender(
+      <VenueFilterBar
+        existingSearchParams={params}
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pet Friendly" }));
+
+    const updatedParams = new URLSearchParams(
+      onQueryParamsChange.mock.lastCall?.[0],
+    );
+    expect(updatedParams.get("q")).toBe("workspace");
+    expect(updatedParams.get("amenities")).toBe("dogFriendly");
+    expect(updatedParams.get("category")).toBe("cafe");
+    expect(updatedParams.get("dogFriendly")).toBe("true");
   });
 
   it("announces the result count after the debounce interval", () => {

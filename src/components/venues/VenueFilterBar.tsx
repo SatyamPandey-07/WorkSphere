@@ -132,7 +132,12 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   });
 
   const activeRadius = propRadius !== undefined ? propRadius : preferenceRadius;
-  const [internalCategory, setInternalCategory] = useState("all");
+  const [internalCategory, setInternalCategory] = useState(() => {
+    const category = new URLSearchParams(existingSearchParams).get("category");
+    return (
+      DEFAULT_VENUE_CATEGORIES.find((item) => item.id === category)?.id ?? "all"
+    );
+  });
   const activeCategory = selectedCategory ?? internalCategory;
   const [internalSelected, setInternalSelected] = useState<Set<string>>(() => {
     const initial = new Set<string>(controlledSelectedIds ?? []);
@@ -173,9 +178,20 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
 
       if (syncWithUrl && onQueryParamsChange) {
         const params = buildVenueSearchParams(
-          { category },
+          { category, amenities: Array.from(activeSet) },
           existingSearchParams,
         );
+        filters.forEach((filter) => {
+          if (activeSet.has(filter.id)) {
+            if (filter.paramKey === "minWifiSpeed") {
+              params.set(filter.paramKey, "100");
+            } else {
+              params.set(filter.paramKey, "true");
+            }
+          } else {
+            params.delete(filter.paramKey);
+          }
+        });
         onQueryParamsChange(params.toString());
       }
     },
@@ -185,6 +201,8 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       syncWithUrl,
       onQueryParamsChange,
       existingSearchParams,
+      activeSet,
+      filters,
     ],
   );
 
@@ -244,6 +262,7 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       const params = buildVenueSearchParams(
         {
           q: searchQuery,
+          category: activeCategory,
           amenities: Array.from(nextSet),
           minWifiSpeed: isLightningWifiActive ? 100 : undefined,
         },
@@ -272,6 +291,7 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       onToggleFilter,
       searchQuery,
       existingSearchParams,
+      activeCategory,
       filters,
       onQueryParamsChange,
       syncWithUrl,

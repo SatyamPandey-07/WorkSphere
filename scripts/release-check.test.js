@@ -7,8 +7,13 @@ const {
   runReleaseCheck,
 } = require('./release-check.cjs');
 
-function createPackageDirectory({ packageVersion = '1.2.3', lockVersion } = {}) {
-  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'worksphere-release-check-'));
+function createPackageDirectory({
+  packageVersion = '1.2.3',
+  lockVersion,
+} = {}) {
+  const rootDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'worksphere-release-check-'),
+  );
   const resolvedLockVersion = lockVersion ?? packageVersion;
   fs.writeFileSync(
     path.join(rootDir, 'package.json'),
@@ -62,9 +67,51 @@ describe('release validation script', () => {
     });
 
     expect(report.exitCode).toBe(0);
-    expect(output.log.mock.calls.map(([message]) => message).join('\n')).toMatch(
+    expect(
+      output.log.mock.calls.map(([message]) => message).join('\n'),
+    ).toMatch(
       /Lint\s+\|\s+PASS[\s\S]*Typecheck\s+\|\s+PASS[\s\S]*Build\s+\|\s+PASS[\s\S]*package\.json version parity\s+\|\s+PASS/,
     );
+  });
+
+  test('prints a structured JSON report when --json is provided', () => {
+    const output = { log: jest.fn(), error: jest.fn() };
+    const rootDir = makePackageDirectory();
+    const report = main({
+      argv: ['--dry-run', '--json'],
+      rootDir,
+      runCommand: successfulCommand,
+      output,
+    });
+
+    expect(report.exitCode).toBe(0);
+    expect(output.error).not.toHaveBeenCalled();
+    expect(output.log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(output.log.mock.calls[0][0])).toEqual(report);
+    expect(output.log.mock.calls[0][0]).not.toContain('DRY RUN');
+  });
+
+  test('includes validation failures in the JSON report', () => {
+    const output = { log: jest.fn(), error: jest.fn() };
+    const rootDir = makePackageDirectory();
+    const report = main({
+      argv: ['--dry-run', '--json'],
+      rootDir,
+      runCommand: (command) =>
+        command === 'tsc'
+          ? { status: 2, stdout: '', stderr: 'type error' }
+          : successfulCommand(command),
+      output,
+    });
+
+    const jsonReport = JSON.parse(output.log.mock.calls[0][0]);
+    expect(jsonReport.exitCode).toBe(1);
+    expect(jsonReport.results).toContainEqual({
+      name: 'Typecheck',
+      passed: false,
+      detail: 'type error',
+    });
+    expect(report.exitCode).toBe(jsonReport.exitCode);
   });
 
   test.each(['npm', 'tsc', 'next'])(
@@ -86,7 +133,9 @@ describe('release validation script', () => {
           : failedCommand === 'tsc'
             ? 'Typecheck'
             : 'Build';
-      expect(report.results.find(({ name }) => name === failedName)).toMatchObject({
+      expect(
+        report.results.find(({ name }) => name === failedName),
+      ).toMatchObject({
         passed: false,
         detail: `${failedCommand} failed`,
       });
@@ -107,7 +156,9 @@ describe('release validation script', () => {
 
     expect(checkVersionParity(rootDir)).toMatchObject({
       passed: false,
-      detail: expect.stringContaining('Update package-lock.json from package.json.'),
+      detail: expect.stringContaining(
+        'Update package-lock.json from package.json.',
+      ),
     });
   });
 
@@ -117,7 +168,10 @@ describe('release validation script', () => {
     const tagDirectory = path.join(rootDir, '.git', 'refs', 'tags');
     fs.mkdirSync(tagDirectory, { recursive: true });
     fs.writeFileSync(path.join(tagDirectory, 'v1.2.3'), 'existing tag ref');
-    const tagBefore = fs.readFileSync(path.join(tagDirectory, 'v1.2.3'), 'utf8');
+    const tagBefore = fs.readFileSync(
+      path.join(tagDirectory, 'v1.2.3'),
+      'utf8',
+    );
     const invokedCommands = [];
 
     const report = main({

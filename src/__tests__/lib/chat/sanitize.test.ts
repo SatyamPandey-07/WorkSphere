@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { sanitizeChatImageMarkdown } from '@/lib/chat/sanitize';
 import { MessageItem } from '@/components/chat/MessageItem';
@@ -18,12 +18,7 @@ describe('chat markdown image sanitization', () => {
     const sanitized = sanitizeChatImageMarkdown(`![workspace](${trustedUrl})`);
     expect(sanitized).toBe(`![workspace](${trustedUrl})`);
 
-    render(
-      <MessageItem
-        senderName="Aarav"
-        content={`![workspace](${trustedUrl}) ![pixel](https://attacker.com/tracking.gif)`}
-      />
-    );
+    render(React.createElement(MessageItem, { senderName: 'Aarav', content: `![workspace](${trustedUrl}) ![pixel](https://attacker.com/tracking.gif)` }));
 
     const img = screen.getByTestId('chat-trusted-image') as HTMLImageElement;
     expect(img.src).toBe(trustedUrl);

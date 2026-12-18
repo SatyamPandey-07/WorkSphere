@@ -210,20 +210,6 @@ export function useBleProximity(
   const smoothedRssiRef = useRef<number | null>(null);
   const advertisementListenerRef = useRef<((event: any) => void) | null>(null);
 
-  // Check browser capability on mount
-  useEffect(() => {
-    isMountedRef.current = true;
-    const supported = isBluetoothApiSupported();
-    setIsSupported(supported);
-    if (!supported) {
-      setStatus("unsupported");
-    }
-
-    return () => {
-      isMountedRef.current = false;
-      stopScanningInternal();
-    };
-  }, []);
 
   const resetSmoothing = useCallback(() => {
     smoothedRssiRef.current = null;
@@ -306,6 +292,21 @@ export function useBleProximity(
     advertisementListenerRef.current = null;
     smoothedRssiRef.current = null;
   }, []);
+
+  // Check browser capability on mount
+  useEffect(() => {
+    isMountedRef.current = true;
+    const supported = isBluetoothApiSupported();
+    setIsSupported(supported);
+    if (!supported) {
+      setStatus("unsupported");
+    }
+
+    return () => {
+      isMountedRef.current = false;
+      stopScanningInternal();
+    };
+  }, [stopScanningInternal]);
 
   const stopScanning = useCallback(() => {
     stopScanningInternal();

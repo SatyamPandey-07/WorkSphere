@@ -1,5 +1,7 @@
 # Real-Time Collaborative Canvas Whiteboard Architecture & WebSocket Protocol
 
+For the Yjs aliases used by Next.js and how to check constructor identity, see [Yjs bundle resolution](./YJS_BUNDLE_RESOLUTION.md).
+
 ## 1. Overview & System Goals
 
 The **WorkSphere Real-Time Collaborative Canvas Whiteboard** provides multi-user, low-latency, conflict-free visual brainstorming, diagramming, and collaborative sketching. It operates across mobile and desktop environments with offline resiliency, sub-50ms peer update propagation, smooth remote cursor rendering, and granular undo/redo histories.

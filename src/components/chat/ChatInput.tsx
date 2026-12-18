@@ -547,6 +547,14 @@ export function ChatInput({
             ref={inputRef}
             type="text"
             value={safeInput}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                }
+                return;
+              }
+            }}
             onChange={(e) => {
               const nextValue = e.target.value ?? "";
               onInputChange(nextValue);

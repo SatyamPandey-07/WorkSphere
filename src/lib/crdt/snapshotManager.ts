@@ -1275,10 +1275,16 @@ export function compactDeltaUpdatesWithThreshold(
     deltas.length > maxDeltaCount || beforeBytes > maxTotalBytes;
 
   const mergedUpdate = Y.mergeUpdates(deltas as Uint8Array[]);
-  const retainedHistory =
-    maxUndoHistory === 0
-      ? []
-      : deltas.slice(Math.max(0, deltas.length - maxUndoHistory));
+  const historyStart = Math.max(0, deltas.length - Math.floor(maxUndoHistory));
+  let retainedHistory: Uint8Array[] = [];
+  if (maxUndoHistory > 0 && Math.floor(maxUndoHistory) > 0) {
+    retainedHistory = deltas.slice(historyStart);
+    if (historyStart > 0) {
+      // Keep the discarded prefix as a checkpoint so replay retains unchanged
+      // metadata (such as the local cursor) and dependencies of later updates.
+      retainedHistory[0] = Y.mergeUpdates(deltas.slice(0, historyStart + 1));
+    }
+  }
 
   return {
     compacted: shouldCompact,

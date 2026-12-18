@@ -64,6 +64,33 @@ describe("CRDT Delta Compaction & Bounded History", () => {
     expect(result.retainedHistory).toHaveLength(1);
   });
 
+  it("preserves active local cursor metadata when the history window is trimmed", () => {
+    const doc = new Y.Doc();
+    const deltas: Uint8Array[] = [];
+    doc.on("update", (update: Uint8Array) => deltas.push(update));
+
+    const cursors = doc.getMap<{ x: number; y: number }>("cursors");
+    const shapes = doc.getMap<number>("shapes");
+    cursors.set("local", { x: 12, y: 24 });
+    for (let i = 0; i < 8; i++) {
+      shapes.set("rect", i);
+    }
+
+    const result = compactDeltaUpdatesWithThreshold(deltas, {
+      maxDeltaCount: 3,
+      maxUndoHistory: 3,
+    });
+    expect(result.compacted).toBe(true);
+    expect(result.retainedHistory).toHaveLength(3);
+
+    const restored = new Y.Doc();
+    for (const update of result.retainedHistory) Y.applyUpdate(restored, update);
+    expect(restored.getMap("cursors").get("local")).toEqual({ x: 12, y: 24 });
+    expect(restored.getMap("shapes").get("rect")).toBe(7);
+    restored.destroy();
+    doc.destroy();
+  });
+
   it("exposes { compactedCount, lastCompactedBytes, undoDepth } telemetry stats from canvasProvider", async () => {
     const doc = new Y.Doc();
     const shapes = doc.getMap<Record<string, unknown>>("shapes");

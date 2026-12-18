@@ -20,6 +20,7 @@ export function useRealtimeSync({
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const unmountedRef = useRef(false);
+  const connectRef = useRef<() => void>(() => {});
 
   const clearTimers = useCallback(() => {
     if (reconnectTimerRef.current) {
@@ -74,7 +75,7 @@ export function useRealtimeSync({
       if (retriesRef.current < maxRetries) {
         const delay = baseDelay * Math.pow(2, retriesRef.current);
         retriesRef.current += 1;
-        reconnectTimerRef.current = setTimeout(connect, delay);
+        reconnectTimerRef.current = setTimeout(() => connectRef.current(), delay);
       }
     };
 
@@ -84,6 +85,9 @@ export function useRealtimeSync({
       }
     };
   }, [url, maxRetries, baseDelay, heartbeatInterval]);
+
+  // Keep reconnect callbacks pointed at the latest connection function.
+  connectRef.current = connect;
 
   useEffect(() => {
     unmountedRef.current = false;

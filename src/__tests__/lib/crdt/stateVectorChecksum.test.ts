@@ -150,4 +150,4 @@ describe('StateVectorChecksumVerifier', () => {
       misses: 1,
     });
   });
-\n});
+});

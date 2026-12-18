@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_loading.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_map_view.dart';
 
 class VenueDiscoveryScreen extends StatefulWidget {
@@ -193,11 +194,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   Widget _buildBody(BuildContext context) {
     final filteredVenues = _amenityFilterController.filterVenues(_venues);
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          key: Key('venue_discovery_loading'),
-        ),
-      );
+      return const VenueDiscoveryLoading(key: Key('venue_discovery_loading'));
     }
 
     if (_errorMessage != null && _venues.isEmpty) {

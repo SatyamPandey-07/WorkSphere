@@ -241,7 +241,10 @@ export async function decompressYjsGzip(input: Uint8Array): Promise<Uint8Array> 
   }
 }
 
-async function decompressGzipFallback(compressedBody: Uint8Array, _uncompressedSize: number): Promise<Uint8Array> {
+async function decompressGzipFallback(
+  compressedBody: Uint8Array,
+  _uncompressedSize: number,
+): Promise<Uint8Array> {
   try {
     const { gunzipSync } = await import("node:zlib");
     return new Uint8Array(gunzipSync(compressedBody));

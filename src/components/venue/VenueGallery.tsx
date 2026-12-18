@@ -48,7 +48,7 @@ export function VenueGallery({
       <div className="relative w-full h-64 overflow-hidden rounded-lg bg-slate-900">
         <Image
           src={photos[selectedIndex]}
-          alt={`${alt} - ${selectedIndex + 1}`}
+          alt={`${alt.trim() || "Venue photo"} - ${selectedIndex + 1}`}
           fill
           className="object-cover transition-all duration-300"
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -70,7 +70,7 @@ export function VenueGallery({
             >
               <Image
                 src={photo}
-                alt={`Thumbnail ${idx + 1}`}
+                alt={`${alt.trim() || "Venue photo"} - thumbnail ${idx + 1}`}
                 fill
                 className="object-cover"
               />

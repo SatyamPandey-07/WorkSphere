@@ -81,20 +81,20 @@ describe('Venue Rating Aggregator & VenueCard Badge (Zero-Review NaN Fix)', () =
     test('VenueCard renders "New" instead of "NaN" when venue has 0 reviews', () => {
         render(
             <VenueCard
-        venue={{
-            id: 'venue-bavdhan-01',
-            name: 'Third Wave Coffee Bavdhan',
-            address: 'Bavdhan, Pune',
-            rating: null,
-            reviewCount: 0,
-            wifiSpeedMbps: 145,
-            noiseDb: 46,
-        }}
-      />
-    );
+                venue={{
+                    id: 'venue-bavdhan-01',
+                    name: 'Third Wave Coffee Bavdhan',
+                    address: 'Bavdhan, Pune',
+                    rating: null,
+                    reviewCount: 0,
+                    wifiSpeedMbps: 145,
+                    noiseDb: 46,
+                }}
+            />
+        );
 
     const badge = screen.getByTestId('venue-rating-badge');
     expect(badge).toHaveTextContent('New');
-    expect(badge.textContent).not.toContain('NaN');
-});
+        expect(badge.textContent).not.toContain('NaN');
+    });
 });

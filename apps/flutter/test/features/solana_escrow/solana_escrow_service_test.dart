@@ -547,4 +547,68 @@ void main() {
       );
     });
   });
+
+  group('Solana Explorer links and confirmation progress', () {
+    late SolanaEscrowService service;
+
+    setUp(() {
+      service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => null,
+      );
+    });
+
+    test('creates a devnet Explorer URL with the cluster query', () {
+      final link = service.explorerLinkForSignature(
+        signature: validSignature,
+        cluster: SolanaExplorerCluster.devnet,
+      );
+
+      expect(link.uri.host, 'explorer.solana.com');
+      expect(link.uri.path, '/tx/$validSignature');
+      expect(link.uri.queryParameters, {'cluster': 'devnet'});
+      expect(link.url, contains('cluster=devnet'));
+    });
+
+    test('creates a mainnet-beta Explorer URL without a cluster query', () {
+      final link = service.explorerLinkForSignature(
+        signature: validSignature,
+      );
+
+      expect(link.uri.path, '/tx/$validSignature');
+      expect(link.uri.queryParameters, isEmpty);
+      expect(link.url, 'https://explorer.solana.com/tx/$validSignature');
+    });
+
+    test('trims signatures and rejects invalid signatures', () {
+      final link = service.explorerLinkForSignature(
+        signature: '  $validSignature  ',
+      );
+      expect(link.signature, validSignature);
+      expect(
+        () => service.explorerLinkForSignature(signature: 'not-a-signature'),
+        throwsArgumentError,
+      );
+    });
+
+    test('exposes normalized progress for polling states', () {
+      const pending = EscrowTransactionStatus(
+        status: EscrowTransactionPollStatus.pending,
+        reference: 'ref_progress',
+      );
+      const confirmed = EscrowTransactionStatus(
+        status: EscrowTransactionPollStatus.confirmed,
+        reference: 'ref_progress',
+      );
+      const expired = EscrowTransactionStatus(
+        status: EscrowTransactionPollStatus.expired,
+        reference: 'ref_progress',
+      );
+
+      expect(pending.progress, 0.5);
+      expect(confirmed.progress, 1.0);
+      expect(expired.progress, 0.0);
+    });
+  });
+
 }

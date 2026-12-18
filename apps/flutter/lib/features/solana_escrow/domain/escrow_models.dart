@@ -6,6 +6,35 @@ enum SolanaCurrency {
   final String apiValue;
 }
 
+enum SolanaExplorerCluster {
+  devnet('devnet'),
+  mainnetBeta(null);
+
+  const SolanaExplorerCluster(this.queryValue);
+  final String? queryValue;
+}
+
+/// A transaction signature and the Solana Explorer URL for its cluster.
+class SolanaExplorerLink {
+  const SolanaExplorerLink({
+    required this.signature,
+    required this.cluster,
+  });
+
+  final String signature;
+  final SolanaExplorerCluster cluster;
+
+  Uri get uri => Uri.https(
+        'explorer.solana.com',
+        '/tx/$signature',
+        cluster.queryValue == null
+            ? null
+            : <String, String>{'cluster': cluster.queryValue!},
+      );
+
+  String get url => uri.toString();
+}
+
 final RegExp base58SignatureRegex = RegExp(r'^[1-9A-HJ-NP-Za-km-z]{86,88}$');
 
 bool isValidBase58Signature(String signature) =>
@@ -83,6 +112,10 @@ class EscrowTransactionStatus {
   bool get isPending => status == EscrowTransactionPollStatus.pending;
   bool get isConfirmed => status == EscrowTransactionPollStatus.confirmed;
   bool get isExpired => status == EscrowTransactionPollStatus.expired;
+
+  /// Normalized UI progress: pending is in progress, confirmed is complete,
+  /// and expired is terminal without successful confirmation.
+  double get progress => isConfirmed ? 1.0 : (isPending ? 0.5 : 0.0);
 }
 
 enum WalletSigningFailureKind {

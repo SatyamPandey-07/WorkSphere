@@ -162,7 +162,7 @@ export async function compressYjsGzip(input: Uint8Array): Promise<Uint8Array> {
       }
     } catch {
       // Fallback below
-      compressedBody = compressGzipFallback(input);
+      compressedBody = await compressGzipFallback(input);
     }
   } else {
     compressedBody = compressGzipFallback(input);
@@ -181,18 +181,14 @@ export async function compressYjsGzip(input: Uint8Array): Promise<Uint8Array> {
   return output;
 }
 
-function compressGzipFallback(input: Uint8Array): Uint8Array {
+async function compressGzipFallback(input: Uint8Array): Promise<Uint8Array> {
   try {
-    if (typeof require !== "undefined") {
-      const zlib = require("zlib");
-      if (typeof zlib.gzipSync === "function") {
-        return new Uint8Array(zlib.gzipSync(Buffer.from(input)));
-      }
-    }
+    const { gzipSync } = await import("node:zlib");
+    return new Uint8Array(gzipSync(input));
   } catch {
     // Environment without zlib fallback
+    return new Uint8Array(0);
   }
-  return new Uint8Array(0);
 }
 
 /**
@@ -245,18 +241,14 @@ export async function decompressYjsGzip(input: Uint8Array): Promise<Uint8Array> 
   }
 }
 
-function decompressGzipFallback(compressedBody: Uint8Array, uncompressedSize: number): Uint8Array {
+async function decompressGzipFallback(compressedBody: Uint8Array, _uncompressedSize: number): Promise<Uint8Array> {
   try {
-    if (typeof require !== "undefined") {
-      const zlib = require("zlib");
-      if (typeof zlib.gunzipSync === "function") {
-        return new Uint8Array(zlib.gunzipSync(Buffer.from(compressedBody)));
-      }
-    }
+    const { gunzipSync } = await import("node:zlib");
+    return new Uint8Array(gunzipSync(compressedBody));
   } catch {
     // Environment without zlib fallback
+    return compressedBody;
   }
-  return compressedBody;
 }
 
 /**

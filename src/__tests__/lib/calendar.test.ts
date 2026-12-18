@@ -1,4 +1,4 @@
-import { downloadICS, formatDateTimeForCalendar, generateICSContent } from "@/lib/calendar";
+import { downloadICS, formatDateTimeForCalendar, generateICSContent, getCalendarUrls } from "@/lib/calendar";
 
 describe("formatDateTimeForCalendar", () => {
   it("returns empty strings when date or time is missing", () => {
@@ -146,7 +146,6 @@ describe("downloadICS", () => {
 
 describe("getCalendarUrls (#4595)", () => {
   it("generates correct query parameters for Google Calendar and Outlook quick add URLs", () => {
-    const { getCalendarUrls } = require("@/lib/calendar");
     const { googleUrl, outlookUrl, start, end } = getCalendarUrls(
       "Indie Desk Hub",
       "42 Market Street, Austin",

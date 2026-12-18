@@ -7,7 +7,7 @@ import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart'
 import 'package:worksphere_app/features/solana_escrow/presentation/solana_escrow_progress_view.dart';
 
 void main() {
-  const signature = '111111111111111111111111111111111111111111111111111111111111111111111111111111111';
+  final signature = List<String>.filled(87, '1').join();
 
   testWidgets('shows confirmation progress and opens the cluster explorer link',
       (tester) async {

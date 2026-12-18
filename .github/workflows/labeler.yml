@@ -41,16 +41,20 @@ jobs:
               for (const item of context.payload.workflow_run.pull_requests) {
                 try {
                   const res = await github.rest.pulls.get({ owner, repo, pull_number: item.number });
-                  if (res.data?.state === 'open') prs.push(res.data);
+                  if (res.data) prs.push(res.data);
                 } catch {}
               }
             } else {
-              prs = await github.paginate(github.rest.pulls.list, {
+              // Sweep recent PRs (both open and recently merged/closed) so fast-merged PRs never miss labels
+              const res = await github.rest.pulls.list({
                 owner,
                 repo,
-                state: 'open',
-                per_page: 50,
+                state: 'all',
+                sort: 'updated',
+                direction: 'desc',
+                per_page: 25,
               });
+              prs = res.data || [];
             }
 
             for (const pr of prs) {
@@ -64,6 +68,9 @@ jobs:
               }
               if (!existing.has('wocs')) {
                 toAdd.push('wocs');
+              }
+              if (!existing.has('swoc27')) {
+                toAdd.push('SWoC27');
               }
 
               // Area labels from changed files

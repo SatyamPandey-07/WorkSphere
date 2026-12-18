@@ -9,17 +9,19 @@
 ### _The Intelligent Multi-Agent Workspace Discovery & Real-Time Booking Engine_
 
 <p align="center">
-  <img src="public/images/ecsoc-logo.png" alt="ECSoC 2026 - Elite Coders Summer of Code" height="56" />
+  <a href="https://www.summerofcode.xyz/"><img src="public/images/ecsoc-logo.png" alt="ECSoC 2026 - Elite Coders Summer of Code" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/osci-logo.png" alt="OSCI 2026 - Open Source Contribution India" height="56" />
+  <a href="https://osci.osconnect.org/"><img src="public/images/osci-logo.png" alt="OSCI 2026 - Open Source Contribution India" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/wocs-logo.png" alt="WOCS 2026 - Winter of Code Social (Code Social)" height="56" />
+  <a href="https://woc.codesocial.tech"><img src="public/images/wocs-logo.png" alt="WOCS 2026 - Winter of Code Social (Code Social)" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/ecwoc-logo.jpg" alt="WoC 2027 - Elite Coders Winter of Code" height="56" />
+  <a href="https://www.winterofcode.xyz/"><img src="public/images/ecwoc-logo.jpg" alt="WoC 2027 - Elite Coders Winter of Code" height="56" /></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.swoc.in/"><img src="public/images/swoc-logo.png" alt="SWoC 2027 - Social Winter of Code" height="56" /></a>
 </p>
 
 <p align="center">
-  <b>🌟 Official Selected Project for <a href="https://github.com/SatyamPandey-07/WorkSphere">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://github.com/SatyamPandey-07/WorkSphere">OSCI 2026</a> (Open Source Contribution India), <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social) &amp; <a href="https://www.winterofcode.xyz/">WoC 2027</a> (Elite Coders Winter of Code) 🌟</b>
+  <b>🌟 Official Selected Project for <a href="https://www.summerofcode.xyz/">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://osci.osconnect.org/">OSCI 2026</a> (Open Source Contribution India), <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social), <a href="https://www.winterofcode.xyz/">WoC 2027</a> (Elite Coders Winter of Code) &amp; <a href="https://www.swoc.in/">SWoC 2027</a> (Social Winter of Code) 🌟</b>
 </p>
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.3-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -36,11 +38,12 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
 [![Contributors](https://img.shields.io/badge/Contributors-150%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
-[![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
-[![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
+[![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://www.summerofcode.xyz/)
+[![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://osci.osconnect.org/)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
 [![Code Social](https://img.shields.io/badge/Code%20Social-WOCS%202026-F97316?style=flat-square)](https://woc.codesocial.tech)
 [![WoC 2027](https://img.shields.io/badge/Elite%20Coders-WoC%202027-6366F1?style=flat-square)](https://www.winterofcode.xyz/)
+[![SWoC 2027](https://img.shields.io/badge/SWoC-2027-2563EB?style=flat-square)](https://www.swoc.in/)
 [![CI Status](https://img.shields.io/badge/CI-Passing-brightgreen?style=flat-square&logo=githubactions)](https://github.com/SatyamPandey-07/WorkSphere/actions)
 [![Live Demo](https://img.shields.io/badge/Live-Deployment-success?style=flat-square&logo=vercel)](https://work-sphere-one.vercel.app/)
 
@@ -1605,6 +1608,7 @@ WorkSphere brings together geospatial data, ambient intelligence, and real-time 
       # Windows PowerShell
       Copy-Item .env.example .env.local
       ```
+
 4. **Initialize Database Schema**
 
    ```bash
@@ -1617,10 +1621,11 @@ WorkSphere brings together geospatial data, ambient intelligence, and real-time 
    ```bash
    npm run dev
    ```
+
 **Running without Docker:** You can run the Next.js development server without Docker by following the manual setup above. Ensure that `.env.local` contains all required environment variables and a valid PostgreSQL database connection.
 
 Map tile configuration depends on the map component. `Map.tsx` uses `NEXT_PUBLIC_CARTO_KEY` for CARTO tiles in supported themes and falls back to OpenStreetMap when the key is not configured. `InteractiveMap.tsx` uses CARTO raster tiles, including public tile URLs when the key is not configured. These map components do not use `NEXT_PUBLIC_MAPBOX_TOKEN` for these tile-selection paths.
-    
+
 6. **Open in browser**
    ```bash
    http://localhost:3000

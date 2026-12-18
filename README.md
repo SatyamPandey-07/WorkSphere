@@ -1617,7 +1617,9 @@ WorkSphere brings together geospatial data, ambient intelligence, and real-time 
    ```bash
    npm run dev
    ```
-   **Running without Docker:** You can run the Next.js development server without Docker by following the manual setup above. Ensure that `.env.local` contains all required environment variables and a valid PostgreSQL database connection. If `NEXT_PUBLIC_MAPBOX_TOKEN` is not configured, the map interface uses its OpenStreetMap/CartoCDN fallback, so a Mapbox token is not needed for the fallback.
+**Running without Docker:** You can run the Next.js development server without Docker by following the manual setup above. Ensure that `.env.local` contains all required environment variables and a valid PostgreSQL database connection.
+
+Map tile configuration depends on the map component. `Map.tsx` uses `NEXT_PUBLIC_CARTO_KEY` for CARTO tiles in supported themes and falls back to OpenStreetMap when the key is not configured. `InteractiveMap.tsx` uses CARTO raster tiles, including public tile URLs when the key is not configured. These map components do not use `NEXT_PUBLIC_MAPBOX_TOKEN` for these tile-selection paths.
     
 6. **Open in browser**
    ```bash
@@ -1783,7 +1785,7 @@ If you see "switched to temporary in-memory sync queue", a `VersionError` or a `
 
 ### Run All Tests
 
-Run the Jest unit tests with `npm test` before submitting UI/utility pull requests.
+Run the Jest test suite with `npm test` before submitting UI/utility pull requests. This command can also run the PostgreSQL integration tests when `DATABASE_URL` is configured with a non-dummy database connection. These integration tests may delete test records, so use a dedicated test database and never point `DATABASE_URL` to a production or personal database.
 
 ```bash
 npm test

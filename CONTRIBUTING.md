@@ -136,9 +136,25 @@ Once compiled, access the application at:
 
 👉 **[http://localhost:3000](http://localhost:3000)**
 
+#### Windows PowerShell without Docker
+
+For a quick UI check, PowerShell can start the app without Docker:
+
+```powershell
+node -v
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+`node -v` should report **v20.0.0 or higher**. Docker is only needed for the
+local PostgreSQL and Redis services. Without a `NEXT_PUBLIC_CARTO_KEY`, maps
+use OpenStreetMap tiles; features that query the database still need a running
+or remote PostgreSQL database.
+
 ### 5. Run Tests
 
-Verify that your changes pass existing tests before submitting a PR:
+For UI or utility PRs, run the Jest unit and component tests before submitting
+a PR:
 
 ```bash
 # Run unit and integration tests (Jest)

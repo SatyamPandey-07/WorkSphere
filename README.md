@@ -1785,7 +1785,7 @@ If you see "switched to temporary in-memory sync queue", a `VersionError` or a `
 
 ### Run All Tests
 
-Run the Jest test suite with `npm test` before submitting UI/utility pull requests. This command can also run the PostgreSQL integration tests when `DATABASE_URL` is configured with a non-dummy database connection. These integration tests may delete test records, so use a dedicated test database and never point `DATABASE_URL` to a production or personal database.
+Run the Jest test suite with `npm test` before submitting UI/utility pull requests. The PostgreSQL integration test suites may use `INTEGRATION_DATABASE_URL` in preference to `DATABASE_URL`. These tests may delete test records, so use a dedicated test database and ensure both variables are either unset or point to that dedicated test database. Never point either variable to a production or personal database.
 
 ```bash
 npm test

@@ -1,3 +1,4 @@
+import { verifyMembershipProof } from "@/lib/zkp/verify";
 import {
   computeClusterMerkleHash,
   verifyMultiVenueBatchProofs,
@@ -12,6 +13,8 @@ jest.mock("@/lib/zkp/verify", () => ({
       return true;
     }),
 }));
+
+const mockVerifyMembershipProof = verifyMembershipProof as jest.Mock;
 
 describe("ZKP Multi-Venue Selective Disclosure Proof Batching Engine", () => {
   const sampleProofPayload = {
@@ -126,8 +129,7 @@ describe("ZKP Multi-Venue Selective Disclosure Proof Batching Engine", () => {
     });
 
     it("captures thrown errors during proof verification", async () => {
-      const { verifyMembershipProof } = require("@/lib/zkp/verify");
-      verifyMembershipProof.mockRejectedValueOnce(
+      mockVerifyMembershipProof.mockRejectedValueOnce(
         new Error("BN128 curve error"),
       );
 

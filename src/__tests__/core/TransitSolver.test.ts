@@ -1,3 +1,9 @@
+import {
+  validateBreakDuration,
+  DEFAULT_TRANSIT_BUFFER_MIN,
+  MIN_BREAK_DURATION_MINUTES,
+  MAX_BREAK_DURATION_MINUTES,
+} from "@/core/itinerary/TimeWindowConstraint";
 import { ItineraryGraph } from "@/core/itinerary/ItineraryGraph";
 import {
   TRANSIT_EMISSION_COEFFICIENTS,
@@ -91,13 +97,6 @@ describe("TransitSolver carbon objectives", () => {
 });
 
 describe("Multi-Venue Break Duration Customization in TimeWindowConstraint (#6159)", () => {
-  const {
-    validateBreakDuration,
-    DEFAULT_TRANSIT_BUFFER_MIN,
-    MIN_BREAK_DURATION_MINUTES,
-    MAX_BREAK_DURATION_MINUTES,
-  } = require("@/core/itinerary/TimeWindowConstraint");
-
   it("exports standard break duration boundary constants", () => {
     expect(DEFAULT_TRANSIT_BUFFER_MIN).toBe(15);
     expect(MIN_BREAK_DURATION_MINUTES).toBe(0);

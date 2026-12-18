@@ -1,4 +1,9 @@
-import { downloadICS, formatDateTimeForCalendar, generateICSContent, getCalendarUrls } from "@/lib/calendar";
+import {
+  downloadICS,
+  formatDateTimeForCalendar,
+  generateICSContent,
+  getCalendarUrls,
+} from "@/lib/calendar";
 
 describe("formatDateTimeForCalendar", () => {
   it("returns empty strings when date or time is missing", () => {

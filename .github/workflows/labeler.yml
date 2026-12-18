@@ -27,7 +27,7 @@ jobs:
           configuration-path: ".github/labeler.yml"
           sync-labels: false
 
-      - name: Ensure woc-2027, area, and level labels on PRs
+      - name: Ensure woc-2027, wocs, area, and level labels on PRs
         uses: actions/github-script@v9
         with:
           script: |
@@ -61,6 +61,9 @@ jobs:
 
               if (!existing.has('woc-2027')) {
                 toAdd.push('woc-2027');
+              }
+              if (!existing.has('wocs')) {
+                toAdd.push('wocs');
               }
 
               // Area labels from changed files

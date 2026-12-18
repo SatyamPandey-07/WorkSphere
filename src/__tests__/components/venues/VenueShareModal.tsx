@@ -241,4 +241,29 @@ export function VenueShareModal({
                                 role="status"
                                 aria-live="polite"
                                 data-testid="copy-clipboard-tooltip"
-                                aria
+                                className={`absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-zinc-800 px-2.5 py-1.5 text-xs text-white shadow-lg transition-opacity ${copied ? "visible opacity-100" : "invisible opacity-0"}`}
+                            >
+                                Copied to clipboard!
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleCopyLink}
+                                aria-label={copied ? "Link copied" : "Copy venue link"}
+                                className="inline-flex items-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-3.5 py-2.5 text-xs font-medium text-violet-200 transition-colors hover:bg-violet-500/20 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                            >
+                                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                                {copied ? "Copied" : "Copy link"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {errorToastMessage && (
+                    <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{errorToastMessage}</span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

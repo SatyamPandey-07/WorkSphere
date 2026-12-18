@@ -41,7 +41,12 @@ class SseClient {
   bool get isDisposed => _disposed;
 
   void connect() {
-    if (_disposed || _connecting || _reconnectTimer != null) return;
+    if (_disposed ||
+        _connecting ||
+        _bodySubscription != null ||
+        _reconnectTimer != null) {
+      return;
+    }
     _connecting = true;
     unawaited(_openConnection());
   }

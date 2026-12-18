@@ -9,7 +9,7 @@ import {
 
 // Rich mock for recharts that preserves and renders Tooltip and Area props for assertion
 jest.mock("recharts", () => {
-  const React = require("react");
+  const React = jest.requireActual("react") as typeof import("react");
   return {
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="mock-responsive-container">{children}</div>

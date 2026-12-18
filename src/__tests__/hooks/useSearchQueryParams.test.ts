@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   parseSearchQuery,
@@ -11,19 +11,11 @@ function HookHarness() {
     q: 'Bandra',
   });
 
-  return (
-    <div>
-      <span data-testid="query-string">{queryString}</span>
-      <span data-testid="amenities-list">
-        {(queryParams.amenities ?? []).join(',')}
-      </span>
-      <button type="button" onClick={() => toggleAmenity('wifi')}>
-        Toggle WiFi
-      </button>
-      <button type="button" onClick={() => toggleAmenity('cafe')}>
-        Toggle Cafe
-      </button>
-    </div>
+  return React.createElement('div', null,
+    React.createElement('span', { 'data-testid': 'query-string' }, queryString),
+    React.createElement('span', { 'data-testid': 'amenities-list' }, (queryParams.amenities ?? []).join(',')),
+    React.createElement('button', { type: 'button', onClick: () => toggleAmenity('wifi') }, 'Toggle WiFi'),
+    React.createElement('button', { type: 'button', onClick: () => toggleAmenity('cafe') }, 'Toggle Cafe'),
   );
 }
 

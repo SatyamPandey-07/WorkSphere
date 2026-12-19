@@ -102,7 +102,7 @@ void main() {
 
         controller.updateViewport(secondViewport, zoom: 12);
         initialResponse.complete(const []);
-        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
 
         expect(requested, [firstViewport]);
         expect(controller.hasPendingViewportSearch, isTrue);

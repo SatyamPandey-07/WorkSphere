@@ -148,7 +148,7 @@ export function FloorPlan3D({
   venueId,
   data,
   floorTextureUrl,
-  wallTextureUrl,
+  wallTextureUrl: _wallTextureUrl,
   enableKTX2 = true,
 }: FloorPlan3DProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);

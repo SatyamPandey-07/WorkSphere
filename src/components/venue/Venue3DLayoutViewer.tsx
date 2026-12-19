@@ -26,9 +26,9 @@ export interface Venue3DLayoutViewerProps {
  * and seamlessly restores upon webglcontextrestored with graceful fallback UI.
  */
 export function Venue3DLayoutViewer({
-  venueId = "default-venue",
-  floorTextureUrl,
-  wallTextureUrl,
+  venueId: _venueId = "default-venue",
+  floorTextureUrl: _floorTextureUrl,
+  wallTextureUrl: _wallTextureUrl,
   className = "",
   onContextRestored,
   onContextLost,
@@ -39,7 +39,7 @@ export function Venue3DLayoutViewer({
 
   const [isContextLost, setIsContextLost] = useState(false);
   const [recoveryFailed, setRecoveryFailed] = useState(false);
-  const [isRecovering, setIsRecovering] = useState(false);
+  const [, setIsRecovering] = useState(false);
 
   const initScene = useCallback(
     (gl: WebGLRenderingContext | WebGL2RenderingContext) => {

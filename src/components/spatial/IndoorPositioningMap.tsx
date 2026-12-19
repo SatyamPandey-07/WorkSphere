@@ -1,24 +1,17 @@
 "use client";
 
-import React, { useRef, useEffect, useState, useMemo } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import {
   Navigation,
   Footprints,
   Radio,
-  Compass,
   RotateCcw,
   Activity,
-  Maximize2,
-  Play,
-  Layers,
   ShieldCheck,
-  Zap,
   Signal,
-  Map as MapIcon,
 } from "lucide-react";
 import {
   useIndoorSensorFusion,
-  UseIndoorSensorFusionOptions,
 } from "@/hooks/useIndoorSensorFusion";
 import { useIndoorPositioning } from "@/hooks/useIndoorPositioning";
 import { BeaconReading } from "@/lib/spatial/indoorPdrEngine";
@@ -44,7 +37,7 @@ const DEFAULT_VENUE_BEACONS: BeaconReading[] = [
 
 export function IndoorPositioningMap({
   venueName = "WorkSphere Floor 2",
-  venueId = "venue-default",
+  venueId: _venueId = "venue-default",
   floorplanImageUrl,
   beacons = DEFAULT_VENUE_BEACONS,
   initialPosition = { x: 5, y: 5, heading: 0 },
@@ -65,8 +58,6 @@ export function IndoorPositioningMap({
     uncertaintyEllipse,
     trajectory,
     isSensorActive,
-    permissionState,
-    feedSingleBeaconRssi,
     feedBeaconReadings,
     simulateStep,
     startSensors,

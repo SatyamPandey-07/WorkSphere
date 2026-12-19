@@ -1,32 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
   Sparkles,
   ArrowRight,
   ArrowLeft,
-  CheckCircle2,
-  Monitor,
-  Headphones,
-  Zap,
-  Coffee,
-  VolumeX,
-  Volume2,
-  Users,
   Compass,
-  Laptop,
-  Check,
   RotateCcw,
-  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   type QuizAnswers,
   type DeskArchetype,
   matchDeskArchetype,
-  DESK_ARCHETYPES,
 } from "@/lib/quiz/deskMatcher";
 
 export interface DeskMatcherQuizModalProps {
@@ -61,8 +49,8 @@ export function DeskMatcherQuizModal({
   });
 
   const [matchedResult, setMatchedResult] = useState<DeskArchetype | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [, setIsSaving] = useState(false);
+  const [, setSavedSuccess] = useState(false);
 
   // Keyboard navigation & Escape dismissal
   useEffect(() => {

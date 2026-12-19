@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   XCircle,
   Wrench,
-  Plus,
   ThumbsUp,
   RefreshCw,
   X,
@@ -70,7 +69,7 @@ export function AmenityStatusIncidentTracker({
   const [overallHealth, setOverallHealth] = useState<number>(100);
   const [amenities, setAmenities] = useState<AmenityHealthSummary[]>([]);
   const [activeIncidents, setActiveIncidents] = useState<AmenityIncident[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);

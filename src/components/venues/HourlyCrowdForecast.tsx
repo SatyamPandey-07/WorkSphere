@@ -295,8 +295,8 @@ export function DecibelThresholdTooltip({
 }
 
 export function HourlyCrowdForecast({
-  venueId,
-  venueName,
+  venueId: _venueId,
+  venueName: _venueName,
   forecast,
   totalSeats = 45,
   className,
@@ -467,7 +467,7 @@ export function HourlyCrowdForecast({
           />
         )}
 
-        {forecastData.map((item, idx) => {
+        {forecastData.map((item) => {
           const isSelected = item.hour === selectedHour;
           const isCurrent = item.hour === currentHour;
           const isHovered = item.hour === hoveredHour;

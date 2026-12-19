@@ -4,12 +4,6 @@ import React, { useState, useMemo } from "react";
 import {
   HardDrive,
   AlertTriangle,
-  Layers,
-  Database,
-  Archive,
-  CheckCircle2,
-  PieChart,
-  SlidersHorizontal,
 } from "lucide-react";
 import type { VenuePartitionDetails } from "@/lib/adminPartitionService";
 

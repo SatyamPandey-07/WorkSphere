@@ -17,19 +17,33 @@ class BookingSyncWorker extends ChangeNotifier {
     this.maxRetryDelay = const Duration(minutes: 5),
     String? workerId,
     Random? random,
-  }) : assert(maxAttempts >= 1, 'maxAttempts must be at least 1.'),
-       assert(
-         !retryBaseDelay.isNegative,
-         'retryBaseDelay must not be negative.',
-       ),
-       assert(
-         maxRetryDelay >= retryBaseDelay,
-         'maxRetryDelay must be at least retryBaseDelay.',
-       ),
-       _store = store,
+  }) : _store = store,
        _api = api,
        _random = random ?? Random(),
        _workerId = workerId ?? _newWorkerId() {
+    // Checked at runtime (not with assert) so release builds reject bad
+    // retry settings too.
+    if (maxAttempts < 1) {
+      throw ArgumentError.value(
+        maxAttempts,
+        'maxAttempts',
+        'must be at least 1',
+      );
+    }
+    if (retryBaseDelay.isNegative) {
+      throw ArgumentError.value(
+        retryBaseDelay,
+        'retryBaseDelay',
+        'must not be negative',
+      );
+    }
+    if (maxRetryDelay < retryBaseDelay) {
+      throw ArgumentError.value(
+        maxRetryDelay,
+        'maxRetryDelay',
+        'must be at least retryBaseDelay',
+      );
+    }
     _connectivitySubscription = connectivityChanges.listen(
       (online) {
         if (_disposed) {
@@ -200,9 +214,7 @@ class BookingSyncWorker extends ChangeNotifier {
     }
     final delay = nextWakeAt.difference(DateTime.now());
     _retryTimer = Timer(
-      delay.isNegative
-          ? Duration.zero
-          : delay + const Duration(milliseconds: 20),
+      delay.isNegative ? Duration.zero : delay + const Duration(milliseconds: 20),
       _runInBackground,
     );
   }
@@ -247,7 +259,10 @@ class BookingSyncWorker extends ChangeNotifier {
     final backoffMs = min(uncappedMs, capMs);
     final halfMs = backoffMs ~/ 2;
     final jitterMs = (_random.nextDouble() * (backoffMs - halfMs)).floor();
-    return Duration(milliseconds: halfMs + jitterMs);
+    // A positive backoff always waits at least 1 ms, so a tiny base delay
+    // never turns into an immediate retry.
+    final delayMs = backoffMs > 0 ? max(halfMs + jitterMs, 1) : 0;
+    return Duration(milliseconds: delayMs);
   }
 
   String _exhaustedError(Object error, int attempts) {

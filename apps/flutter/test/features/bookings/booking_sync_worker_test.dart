@@ -23,9 +23,8 @@ void main() {
   });
 
   setUp(() async {
-    temporaryDirectory = await Directory.systemTemp.createTemp(
-      'worksphere-booking-queue-',
-    );
+    temporaryDirectory =
+        await Directory.systemTemp.createTemp('worksphere-booking-queue-');
     stores.clear();
     workers.clear();
     connectivityStreams.clear();
@@ -97,10 +96,10 @@ void main() {
 
   test('persists offline reservation drafts in SQLite', () async {
     final store = await openStore();
-    final draft = await store.enqueue(const {
-      'venueId': 'venue-1',
-      'guests': 2,
-    }, idempotencyKey: 'booking-key-offline');
+    final draft = await store.enqueue(
+      const {'venueId': 'venue-1', 'guests': 2},
+      idempotencyKey: 'booking-key-offline',
+    );
 
     expect(draft.status, BookingDraftStatus.pending);
     final saved = await store.listDrafts();
@@ -118,15 +117,11 @@ void main() {
       api: api,
       connectivity: connectivity.stream,
     );
-    final draft = await worker.enqueueReservation(const {
-      'venueId': 'venue-2',
-      'guests': 1,
-    });
-
-    expect(
-      (await store.listDrafts()).single.status,
-      BookingDraftStatus.pending,
+    final draft = await worker.enqueueReservation(
+      const {'venueId': 'venue-2', 'guests': 1},
     );
+
+    expect((await store.listDrafts()).single.status, BookingDraftStatus.pending);
     connectivity.add(true);
     final completed = await waitForStatus(
       store,
@@ -140,9 +135,10 @@ void main() {
 
   test('recovers drafts after reopening the persistent store', () async {
     final firstStore = await openStore();
-    final draft = await firstStore.enqueue(const {
-      'venueId': 'venue-3',
-    }, idempotencyKey: 'booking-key-restart');
+    final draft = await firstStore.enqueue(
+      const {'venueId': 'venue-3'},
+      idempotencyKey: 'booking-key-restart',
+    );
     await firstStore.close();
     stores.remove(firstStore);
 
@@ -155,88 +151,90 @@ void main() {
     expect(recovered.single.status, BookingDraftStatus.pending);
   });
 
-  test(
-    'preserves the idempotency key when retrying after a lost response',
-    () async {
-      final firstStore = await openStore();
-      final original = await firstStore.enqueue(const {
-        'venueId': 'venue-4',
-      }, idempotencyKey: 'booking-key-retry');
-      await firstStore.close();
-      stores.remove(firstStore);
+  test('preserves the idempotency key when retrying after a lost response',
+      () async {
+    final firstStore = await openStore();
+    final original = await firstStore.enqueue(
+      const {'venueId': 'venue-4'},
+      idempotencyKey: 'booking-key-retry',
+    );
+    await firstStore.close();
+    stores.remove(firstStore);
 
-      final reopenedStore = await openStore();
-      final connectivity = makeConnectivity();
-      final api = FakeReservationApi(
-        outcomes: [const SocketException('response lost'), null],
-        simulateIdempotentRemoteCreation: true,
-      );
-      makeWorker(
-        store: reopenedStore,
-        api: api,
-        connectivity: connectivity.stream,
-        retryBaseDelay: const Duration(milliseconds: 1),
-      );
-      connectivity.add(true);
+    final reopenedStore = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(
+      outcomes: [const SocketException('response lost'), null],
+      simulateIdempotentRemoteCreation: true,
+    );
+    makeWorker(
+      store: reopenedStore,
+      api: api,
+      connectivity: connectivity.stream,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    connectivity.add(true);
 
-      final completed = await waitForStatus(
-        reopenedStore,
-        original.idempotencyKey,
-        BookingDraftStatus.completed,
-      );
+    final completed = await waitForStatus(
+      reopenedStore,
+      original.idempotencyKey,
+      BookingDraftStatus.completed,
+    );
 
-      expect(api.keys, ['booking-key-retry', 'booking-key-retry']);
-      expect(api.remoteCreationCount, 1);
-      expect(completed.idempotencyKey, original.idempotencyKey);
-    },
-  );
+    expect(api.keys, ['booking-key-retry', 'booking-key-retry']);
+    expect(api.remoteCreationCount, 1);
+    expect(completed.idempotencyKey, original.idempotencyKey);
+  });
 
-  test(
-    'retries transient API errors and completes on a later attempt',
-    () async {
-      final store = await openStore();
-      final connectivity = makeConnectivity();
-      final api = FakeReservationApi(
-        outcomes: [
-          const BookingReservationApiException(
-            statusCode: 503,
-            isTransient: true,
-          ),
-          null,
-        ],
-      );
-      final worker = makeWorker(
-        store: store,
-        api: api,
-        connectivity: connectivity.stream,
-        retryBaseDelay: const Duration(milliseconds: 1),
-      );
-      final draft = await worker.enqueueReservation(const {
-        'venueId': 'venue-5',
-      });
-      connectivity.add(true);
+  test('retries transient API errors and completes on a later attempt',
+      () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(
+      outcomes: [
+        const BookingReservationApiException(
+          statusCode: 503,
+          isTransient: true,
+        ),
+        null,
+      ],
+    );
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    final draft = await worker.enqueueReservation(
+      const {'venueId': 'venue-5'},
+    );
+    connectivity.add(true);
 
-      final completed = await waitForStatus(
-        store,
-        draft.idempotencyKey,
-        BookingDraftStatus.completed,
-      );
+    final completed = await waitForStatus(
+      store,
+      draft.idempotencyKey,
+      BookingDraftStatus.completed,
+    );
 
-      expect(api.keys, [draft.idempotencyKey, draft.idempotencyKey]);
-      expect(completed.attemptCount, 2);
-    },
-  );
+    expect(api.keys, [draft.idempotencyKey, draft.idempotencyKey]);
+    expect(completed.attemptCount, 2);
+  });
 
   test('concurrent workers do not process the same draft twice', () async {
     final store = await openStore();
-    final draft = await store.enqueue(const {
-      'venueId': 'venue-6',
-    }, idempotencyKey: 'booking-key-concurrent');
+    final draft = await store.enqueue(
+      const {'venueId': 'venue-6'},
+      idempotencyKey: 'booking-key-concurrent',
+    );
     final connectivityA = makeConnectivity();
     final connectivityB = makeConnectivity();
     final apiA = FakeReservationApi(blockRequest: true);
     final apiB = FakeReservationApi();
-    makeWorker(store: store, api: apiA, connectivity: connectivityA.stream);
+    makeWorker(
+      store: store,
+      api: apiA,
+      connectivity: connectivityA.stream,
+    );
     final workerB = makeWorker(
       store: store,
       api: apiB,
@@ -251,11 +249,7 @@ void main() {
     expect(apiB.keys, isEmpty);
 
     apiA.finishRequest.complete();
-    await waitForStatus(
-      store,
-      draft.idempotencyKey,
-      BookingDraftStatus.completed,
-    );
+    await waitForStatus(store, draft.idempotencyKey, BookingDraftStatus.completed);
   });
 
   test('marks permanent API errors failed without retrying', () async {
@@ -274,7 +268,9 @@ void main() {
       api: api,
       connectivity: connectivity.stream,
     );
-    final draft = await worker.enqueueReservation(const {'venueId': 'venue-7'});
+    final draft = await worker.enqueueReservation(
+      const {'venueId': 'venue-7'},
+    );
     connectivity.add(true);
 
     final failed = await waitForStatus(
@@ -424,48 +420,73 @@ void main() {
       }
     });
 
+    test('waits at least 1 ms when the backoff is positive', () {
+      final low = delayWorker(
+        randomValue: 0,
+        base: const Duration(milliseconds: 1),
+      );
+      final high = delayWorker(
+        randomValue: 0.999999,
+        base: const Duration(milliseconds: 1),
+      );
+
+      expect(low.retryDelayFor(1), const Duration(milliseconds: 1));
+      expect(high.retryDelayFor(1), const Duration(milliseconds: 1));
+    });
+
+    test('keeps a zero delay when the base delay is zero', () {
+      final worker = delayWorker(randomValue: 0.5, base: Duration.zero);
+
+      expect(worker.retryDelayFor(1), Duration.zero);
+      expect(worker.retryDelayFor(5), Duration.zero);
+    });
+
     test('rejects invalid retry configuration', () {
       final connectivity = makeConnectivity();
+      BookingSyncWorker build({
+        int maxAttempts = 5,
+        Duration base = const Duration(seconds: 1),
+        Duration cap = const Duration(minutes: 5),
+      }) => BookingSyncWorker(
+        store: _UnusedDraftStore(),
+        api: FakeReservationApi(),
+        connectivityChanges: connectivity.stream,
+        maxAttempts: maxAttempts,
+        retryBaseDelay: base,
+        maxRetryDelay: cap,
+      );
+
+      expect(() => build(maxAttempts: 0), throwsArgumentError);
       expect(
-        () => BookingSyncWorker(
-          store: _UnusedDraftStore(),
-          api: FakeReservationApi(),
-          connectivityChanges: connectivity.stream,
-          maxAttempts: 0,
-        ),
-        throwsA(isA<AssertionError>()),
+        () => build(base: const Duration(milliseconds: -1)),
+        throwsArgumentError,
       );
       expect(
-        () => BookingSyncWorker(
-          store: _UnusedDraftStore(),
-          api: FakeReservationApi(),
-          connectivityChanges: connectivity.stream,
-          retryBaseDelay: const Duration(seconds: 10),
-          maxRetryDelay: const Duration(seconds: 5),
+        () => build(
+          base: const Duration(seconds: 10),
+          cap: const Duration(seconds: 5),
         ),
-        throwsA(isA<AssertionError>()),
+        throwsArgumentError,
       );
     });
   });
 
-  test(
-    'sends the persisted idempotency key in the API request header',
-    () async {
-      final mockClient = MockClient((request) async {
-        expect(request.headers['Idempotency-Key'], 'persisted-key');
-        return http.Response('{}', 201);
-      });
-      final api = HttpBookingReservationApi(
-        baseUri: Uri.parse('https://worksphere.app'),
-        client: mockClient,
-      );
+  test('sends the persisted idempotency key in the API request header',
+      () async {
+    final mockClient = MockClient((request) async {
+      expect(request.headers['Idempotency-Key'], 'persisted-key');
+      return http.Response('{}', 201);
+    });
+    final api = HttpBookingReservationApi(
+      baseUri: Uri.parse('https://worksphere.app'),
+      client: mockClient,
+    );
 
-      await api.createReservation(
-        payload: const {'venueId': 'venue-8'},
-        idempotencyKey: 'persisted-key',
-      );
-    },
-  );
+    await api.createReservation(
+      payload: const {'venueId': 'venue-8'},
+      idempotencyKey: 'persisted-key',
+    );
+  });
 }
 
 class FakeReservationApi implements BookingReservationApi {

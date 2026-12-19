@@ -78,7 +78,10 @@ class BookingSyncWorker extends ChangeNotifier {
     _notifyIfAlive();
   }
 
-  Future<void> syncNow() {
+  Future<void> syncNow({bool assumeOnline = false}) {
+    if (assumeOnline) {
+      _isOnline = true;
+    }
     if (_disposed || !_isOnline) {
       return Future<void>.value();
     }
@@ -122,6 +125,14 @@ class BookingSyncWorker extends ChangeNotifier {
             workerId: _workerId,
             now: DateTime.now(),
           );
+        } on BookingSyncDeferredException {
+          await _store.releaseForForeground(
+            idempotencyKey: draft.idempotencyKey,
+            workerId: _workerId,
+            now: DateTime.now(),
+          );
+          await refreshDrafts();
+          break;
         } catch (error) {
           final attempt = draft.attemptCount + 1;
           final isTransient =

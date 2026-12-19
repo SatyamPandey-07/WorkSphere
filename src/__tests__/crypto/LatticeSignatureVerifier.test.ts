@@ -11,10 +11,7 @@ import {
   DILITHIUM_N,
   DILITHIUM_2,
   DILITHIUM_3,
-  DILITHIUM_5,
-  type DilithiumParams,
-  type DilithiumPublicKey,
-  type DilithiumSignature
+  DILITHIUM_5
 } from '../../core/crypto/LatticeSignatureVerifier';
 
 describe('LatticeSignatureVerifier Post-Quantum Digital Signature Engine', () => {

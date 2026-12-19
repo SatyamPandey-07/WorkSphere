@@ -5,7 +5,6 @@ import {
   getModelForProvider,
   isRateLimitError,
   executeProviderCompletion,
-  executeProviderStream,
   routeChatCompletion,
   routeChatStream,
   GROQ_MODEL,

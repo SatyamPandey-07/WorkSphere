@@ -1,6 +1,6 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { DeskOverlay, DeskOverlayProps } from "@/components/ar/DeskOverlay";
+import { DeskOverlay } from "@/components/ar/DeskOverlay";
 import DefaultDeskOverlay from "@/components/ar/DeskOverlay";
 
 describe("DeskOverlay Component Suite", () => {

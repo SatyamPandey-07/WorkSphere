@@ -18,9 +18,8 @@ Object.defineProperty(Uint8Array, Symbol.hasInstance, {
 });
 
 import { renderHook, act } from "@testing-library/react";
-import type { Connection, SignatureStatus } from "@solana/web3.js";
+import type { Connection } from "@solana/web3.js";
 import { useEscrowSubscription } from "@/hooks/useEscrowSubscription";
-import { subscribeToEscrowConfirmation } from "@/lib/solana/escrowClient";
 
 const MOCK_SIGNATURE =
   "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYj7WQ35MQR52vMm6vKEG7G5gF24yuvWiJJ43WDN3yvUJklSzLj699";
@@ -57,7 +56,7 @@ function createMockStreamingConnection(): MockConnectionFixture {
     },
   );
 
-  const removeSignatureListener = jest.fn((id: number) => {
+  const removeSignatureListener = jest.fn((_id: number) => {
     return Promise.resolve();
   });
 
@@ -275,7 +274,7 @@ describe("useEscrowSubscription Hook & Resilient Fallback (#7855)", () => {
     const fixture = createMockStreamingConnection();
     const onFallbackPolling = jest.fn();
 
-    const { result } = renderHook(() =>
+    renderHook(() =>
       useEscrowSubscription(MOCK_SIGNATURE, {
         connection: fixture.connection,
         onFallbackPolling,

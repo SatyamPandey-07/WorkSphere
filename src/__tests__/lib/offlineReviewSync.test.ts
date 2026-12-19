@@ -19,7 +19,6 @@ import {
   removeQueuedReview,
   updateQueuedReviewStatus,
   getPendingReviewCount,
-  requestReviewBackgroundSync,
   resolveReviewConflict,
   flushPendingReviewsClientFallback,
 } from "../../lib/offlineReviewSync";

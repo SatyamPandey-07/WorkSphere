@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   ZKGossipSubRouter,
-  DEFAULT_MESH_LIMITS,
   type ZKGossipMessage,
 } from '../../core/p2p/ZKGossipSubRouter';
 

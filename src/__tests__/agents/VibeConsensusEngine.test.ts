@@ -2,7 +2,6 @@ import {
   VibeConsensusEngine,
   resolveVibeConsensus,
   WEIGHTED_QUORUM_REQUIREMENT,
-  VIBE_DAMPING_WINDOW_MS,
   type ConsensusVote,
   type VenueVibeState,
 } from "@/core/agents/consensus/VibeConsensusEngine";

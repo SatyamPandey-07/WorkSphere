@@ -117,7 +117,7 @@ describe('LocalMeshRoom CRDT HLC Clock Drift Reconciliation (#5744)', () => {
             // In Partition A (wall clock lagging: 10:00:00 = 1000000ms), user edits note key "venue_wifi_notes" to "WiFi 5GHz Fast".
             // Partition A operates with HLC tracking:
             const hlcA = new HybridLogicalClock('cluster-a-peer');
-            const hlcA_t1 = hlcA.now(1000000);
+            hlcA.now(1000000);
 
             // In Partition B (wall clock has +5 hours skew: 15:00:00 = 18000000ms due to miscalibrated device clock),
             // user concurrently edits "venue_wifi_notes" to "WiFi Down".
@@ -138,7 +138,7 @@ describe('LocalMeshRoom CRDT HLC Clock Drift Reconciliation (#5744)', () => {
             expect(room.getLwwDocumentState().get('venue_wifi_notes')?.value).toBe('WiFi Down');
 
             // Now Cluster A reconciles. The user made an edit after learning of B's state or advancing their HLC past B:
-            const hlcA_t2 = hlcA.update(hlcB_t1, 1000100); // advances past B's high clock
+            hlcA.update(hlcB_t1, 1000100); // advances past B's high clock
             const hlcA_final = hlcA.now(1000200);
 
             await room.onMessage(JSON.stringify({

@@ -1,4 +1,4 @@
-import { sanitizeCss, sanitizeSvg, sanitizeColor } from "@/lib/security/svgSanitizer";
+import { sanitizeCss, sanitizeSvg } from "@/lib/security/svgSanitizer";
 
 describe("svgSanitizer", () => {
   it("guards non-string inputs in sanitizeCss without throwing TypeError", () => {

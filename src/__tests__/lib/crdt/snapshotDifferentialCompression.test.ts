@@ -16,7 +16,6 @@ import {
   stateVectorsEqual,
   decompressSnapshot,
   computeSnapshotChecksum,
-  SnapshotIntegrityError,
   type StoredSnapshot,
 } from "@/lib/crdt/snapshotManager";
 

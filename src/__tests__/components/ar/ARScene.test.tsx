@@ -138,7 +138,6 @@ jest.mock("@/components/ar/AerospaceHUDOverlay", () => ({
 import {
   ARScene,
   ARSceneContext,
-  ARSceneProps,
 } from "@/components/ar/ARScene";
 import DefaultARScene from "@/components/ar/ARScene";
 import { useWebXRLightEstimation } from "@/hooks/useWebXRLightEstimation";

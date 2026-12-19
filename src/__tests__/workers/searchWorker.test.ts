@@ -4,7 +4,6 @@ import {
   levenshteinSimilarity,
   generateTrigrams,
   trigramSimilarity,
-  scoreVenue,
   searchVenues,
   SearchableVenue,
 } from "@/workers/searchWorker";

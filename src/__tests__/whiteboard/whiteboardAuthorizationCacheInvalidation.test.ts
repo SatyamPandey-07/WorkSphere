@@ -5,7 +5,6 @@ import {
   removeCollaboratorAndInvalidate,
   getRoomMembership,
   authorizeRoomOperation,
-  RoomRole,
 } from '@/lib/whiteboard/whiteboardAuthorization';
 import { auth } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';

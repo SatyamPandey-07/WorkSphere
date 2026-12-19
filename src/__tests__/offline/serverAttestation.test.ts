@@ -12,7 +12,6 @@ import {
   clearAttestationRegistries,
   buildCanonicalCheckinString,
   signCheckinAttestation,
-  verifyCheckinSignature,
   verifyAndConsumeAttestation,
   CanonicalCheckinPayload,
   ATTESTATION_PROTOCOL_VERSION,

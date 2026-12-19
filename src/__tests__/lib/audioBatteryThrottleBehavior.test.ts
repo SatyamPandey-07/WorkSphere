@@ -3,7 +3,6 @@
  * When battery < 20% and not charging, frame rate drops to 8fps (125ms interval).
  */
 
-const TARGET_FPS_NORMAL = 60;
 const TARGET_FPS_LOW_BATTERY = 8;
 const INTERVAL_NORMAL = 350; // reduced-motion interval
 const INTERVAL_LOW_BATTERY = 1000 / TARGET_FPS_LOW_BATTERY; // 125ms

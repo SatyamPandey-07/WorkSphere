@@ -10,8 +10,6 @@ import {
 } from "@/lib/crypto/prfVault";
 import {
   buildPrfAuthenticationExtension,
-  createPrfSalt,
-  DEFAULT_PRF_SALT_STRING,
 } from "@/lib/passkey";
 
 describe("WebAuthn PRF Vault & Note Encryption (#3450)", () => {

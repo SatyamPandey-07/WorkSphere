@@ -2,7 +2,6 @@ import {
   generateBatchCheckInAttestationCSV,
   exportBatchCheckInAttestationToCSV,
   BatchCheckInAttestationRecord,
-  ATTESTATION_CSV_HEADERS,
 } from "@/lib/batchCheckInAttestationCsvExport";
 
 describe("Batch Check-In Attestation CSV Export (Issue #10604)", () => {

@@ -5,7 +5,6 @@ import {
   AudioFecManager,
   FECRedundancyTier,
   ParityMatrixGenerator,
-  FEC_TIER_CONFIGS,
 } from "@/core/p2p/AudioFecManager";
 import { AudioFrame } from "@/core/p2p/AudioFEC";
 

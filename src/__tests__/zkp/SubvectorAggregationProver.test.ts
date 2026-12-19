@@ -1,7 +1,7 @@
 import {
   SubvectorAggregationProver,
   SubvectorFieldMath,
-} from "../../core/zkp/SubvectorAggregationProver";
+} from '../../core/zkp/SubvectorAggregationProver';
 
 describe("SubvectorAggregationProver", () => {
   const prover = new SubvectorAggregationProver();

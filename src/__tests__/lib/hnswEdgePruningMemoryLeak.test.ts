@@ -55,8 +55,8 @@ describe("HNSW Vector Graph Construction: Memory Leak & Dangling Edge Cleanup (#
       expect(integrity.errors).toHaveLength(0);
 
       const nodes = index.getAllNodes();
-      for (const [nodeId, node] of nodes) {
-        for (const [layer, neighborIds] of node.neighbors) {
+      for (const [, node] of nodes) {
+        for (const [, neighborIds] of node.neighbors) {
           expect(neighborIds.length).toBeLessThanOrEqual(M);
         }
       }
@@ -109,7 +109,7 @@ describe("HNSW Vector Graph Construction: Memory Leak & Dangling Edge Cleanup (#
 
       // Verify no neighbor points to a deleted node
       const nodes = index.getAllNodes();
-      for (const [nodeId, node] of nodes.entries()) {
+      for (const [, node] of nodes.entries()) {
         for (const [, neighbors] of node.neighbors.entries()) {
           for (const neighborId of neighbors) {
             expect(nodes.has(neighborId)).toBe(true);

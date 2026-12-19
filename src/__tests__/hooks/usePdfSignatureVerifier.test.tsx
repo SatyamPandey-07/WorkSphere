@@ -9,7 +9,6 @@ import {
   PdfWorkerManager,
 } from "@/hooks/usePdfSignatureVerifier";
 import * as pdfExtractor from "@/lib/pdf-verify/pdfSignatureExtractor";
-import * as caRootsModule from "@/lib/pdf-verify/caRoots";
 
 // Mock dependencies
 jest.mock("@/lib/pdf-verify/caRoots", () => ({
@@ -100,7 +99,7 @@ describe("PdfWorkerManager and usePdfSignatureVerifier (#7530)", () => {
     PdfWorkerManager.resetInstance();
     jest.clearAllMocks();
 
-    jest.spyOn(pdfExtractor, "extractSignatures").mockImplementation((bytes) => {
+    jest.spyOn(pdfExtractor, "extractSignatures").mockImplementation(() => {
       return [
         {
           fieldName: "Signature1",

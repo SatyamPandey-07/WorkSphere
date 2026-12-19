@@ -38,11 +38,6 @@ function dailyPriceProfile(basePrice: number, dayOfWeek: number): { hour: number
   }));
 }
 
-function avgDailyRate(basePrice: number, dayOfWeek: number): number {
-  const profile = dailyPriceProfile(basePrice, dayOfWeek);
-  return Math.round(profile.reduce((s, p) => s + p.price, 0) / profile.length * 100) / 100;
-}
-
 function peakHourRange(dayOfWeek: number): { startHour: number; endHour: number } | null {
   const tier = PRICING_TIERS.find(
     (t) => t.multiplier >= 1.4 && (t.daysOfWeek.length === 0 || t.daysOfWeek.includes(dayOfWeek))

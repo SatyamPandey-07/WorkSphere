@@ -39,6 +39,7 @@ class NomadDeskPassScreen extends StatefulWidget {
 class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
   NomadDeskPass? _pass;
   bool _isLoading = true;
+  bool _boostQrBrightness = true;
   String? _errorMessage;
 
   @override
@@ -305,11 +306,46 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
                                             ],
                                           ),
                                           const SizedBox(height: 16),
-                                          QrImageView(
-                                            data: pass.qrPayload,
-                                            size: 160,
-                                            semanticsLabel:
-                                                'QR code for booking ${pass.bookingId}',
+                                          SwitchListTile.adaptive(
+                                            key: const ValueKey(
+                                              'qr-brightness-toggle',
+                                            ),
+                                            contentPadding: EdgeInsets.zero,
+                                            title: const Text(
+                                              'Boost QR brightness',
+                                            ),
+                                            value: _boostQrBrightness,
+                                            onChanged: (value) => setState(
+                                              () => _boostQrBrightness = value,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          AnimatedContainer(
+                                            key: const ValueKey(
+                                              'qr-contrast-card',
+                                            ),
+                                            duration: const Duration(
+                                              milliseconds: 180,
+                                            ),
+                                            padding: const EdgeInsets.all(16),
+                                            decoration: BoxDecoration(
+                                              color: _boostQrBrightness
+                                                  ? Colors.white
+                                                  : colors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              border: Border.all(
+                                                color: _boostQrBrightness
+                                                    ? Colors.black12
+                                                    : colors.outlineVariant,
+                                              ),
+                                            ),
+                                            child: QrImageView(
+                                              data: pass.qrPayload,
+                                              size: 160,
+                                              semanticsLabel:
+                                                  'QR code for booking ${pass.bookingId}',
+                                            ),
                                           ),
                                           const SizedBox(height: 12),
                                           Text(

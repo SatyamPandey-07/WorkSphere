@@ -1,6 +1,5 @@
 import {
   rmsToCalibratedDb,
-  getMicCalibration,
   type MicCalibrationProfile,
 } from "@/lib/noise/calibration";
 

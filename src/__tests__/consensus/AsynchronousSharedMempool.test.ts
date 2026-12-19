@@ -62,7 +62,7 @@ describe('AsynchronousSharedMempool', () => {
 
     it('evicts committed transactions upon consensus finalization', () => {
       const res1 = mempool.addTransaction('0xUser1', 0, 'tx1', 100n);
-      const res2 = mempool.addTransaction('0xUser2', 0, 'tx2', 200n);
+      mempool.addTransaction('0xUser2', 0, 'tx2', 200n);
       expect(mempool.size()).toBe(2);
 
       const evicted = mempool.markCommitted([res1.txId]);

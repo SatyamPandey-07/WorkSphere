@@ -1,6 +1,5 @@
 import {
     ProofOfWorkValidator,
-    DEFAULT_DIFFICULTY_CONFIG,
 } from '@/core/ledger/ProofOfWorkValidator';
 
 describe('ProofOfWorkValidator per-block EMA retargeting (#5776)', () => {

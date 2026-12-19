@@ -2,7 +2,6 @@ import {
   BatchAttestationNonceManager,
   validateReplayWindowTtl,
   DEFAULT_BATCH_ATTESTATION_NONCE_TTL_MS,
-  MIN_BATCH_ATTESTATION_NONCE_TTL_MS,
   MAX_BATCH_ATTESTATION_NONCE_TTL_MS,
   getBatchAttestationNonceManager,
   resetBatchAttestationNonceManager,

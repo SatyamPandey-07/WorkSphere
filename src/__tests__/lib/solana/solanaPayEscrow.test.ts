@@ -13,7 +13,6 @@ import {
   cleanupSeatReservation,
   DEFAULT_RPC_POLL_TIMEOUT_MS,
   STATUS_TIMEOUT,
-  SolanaRpcPollTimeoutError,
 } from "@/lib/solana/solanaPayEscrow";
 import type { Connection, SignatureStatus } from "@solana/web3.js";
 
@@ -34,7 +33,6 @@ function makeSignatureStatus(
 
 describe("Solana Escrow 5-Second Abort Timeout & Fallback Failover (#9448)", () => {
   let mockConnection: Partial<Connection>;
-  let mockFallbackConnection: Partial<Connection>;
 
   beforeEach(() => {
     jest.useFakeTimers();
@@ -47,11 +45,6 @@ describe("Solana Escrow 5-Second Abort Timeout & Fallback Failover (#9448)", () 
       getSignatureStatuses: jest.fn().mockResolvedValue({ value: [null] }),
     };
 
-    mockFallbackConnection = {
-      onSignatureWithOptions: jest.fn(),
-      removeSignatureListener: jest.fn().mockResolvedValue(undefined),
-      getSignatureStatuses: jest.fn().mockResolvedValue({ value: [null] }),
-    };
   });
 
   afterEach(() => {

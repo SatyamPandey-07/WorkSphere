@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   VerifiableStateTransitionProof,
   StateFieldMath,
-  STATE_TRANSITION_PRIME,
 } from '../../core/zkp/VerifiableStateTransitionProof';
 
 describe('VerifiableStateTransitionProof', () => {

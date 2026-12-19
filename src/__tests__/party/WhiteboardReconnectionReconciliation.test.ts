@@ -1,5 +1,5 @@
 import WhiteboardRoom from "@/party/whiteboard.room";
-import { POST, GET, DELETE } from "@/app/api/whiteboard/route";
+import { POST, GET } from "@/app/api/whiteboard/route";
 import { NextRequest } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";

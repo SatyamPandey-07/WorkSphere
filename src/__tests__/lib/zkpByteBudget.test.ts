@@ -4,7 +4,7 @@
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import {
-  clearProofCache,
+
   getCachedProof,
   storeProof,
   calculateProofEntryBytes,

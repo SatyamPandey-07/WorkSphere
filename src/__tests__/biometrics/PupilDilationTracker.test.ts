@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   PupilDilationTracker,
   CognitiveLoadLevel,
-  type OcularTelemetryFrame,
 } from '../../core/biometrics/PupilDilationTracker';
 
 describe('PupilDilationTracker - Cognitive Load & 20-20-20 Eye Strain Tracking', () => {

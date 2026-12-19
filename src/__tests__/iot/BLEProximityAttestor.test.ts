@@ -11,8 +11,6 @@ import {
   BLEProximityAttestor,
   BeaconConfig,
   SECP256K1_ORDER,
-  GENERATOR_G,
-  GENERATOR_H,
 } from '../../core/iot/BLEProximityAttestor';
 
 describe('BLEProximityAttestor & ZK Proximity Suite', () => {

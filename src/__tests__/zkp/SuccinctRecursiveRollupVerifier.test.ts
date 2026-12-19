@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   SuccinctRecursiveRollupVerifier,
   RollupFieldMath,
-  ROLLUP_PRIME,
 } from '../../core/zkp/SuccinctRecursiveRollupVerifier';
 
 describe('SuccinctRecursiveRollupVerifier', () => {

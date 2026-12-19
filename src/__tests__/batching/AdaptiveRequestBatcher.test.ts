@@ -1,6 +1,5 @@
 import {
   AdaptiveRequestBatcher,
-  PriorityLevel,
 } from '../../core/batching/AdaptiveRequestBatcher';
 
 describe('AdaptiveRequestBatcher', () => {

@@ -67,7 +67,6 @@ describe("BatchStudentZkpWorkerPool (#5067)", () => {
   it("distributes and processes batch proofs concurrently", async () => {
     const pool = new BatchStudentZkpWorkerPool({ poolSize: 4 });
     let progressCalls = 0;
-
     const result = await pool.generateBatch(sampleItems, {
       onProgress: (completed, total) => {
         progressCalls++;
@@ -76,6 +75,8 @@ describe("BatchStudentZkpWorkerPool (#5067)", () => {
       },
     });
 
+    expect(progressCalls).toBeGreaterThan(0);
+    expect(result.completedCount).toBeGreaterThan(0);
     expect(result.totalCount).toBe(4);
     expect(result.completedCount + result.failedCount).toBe(4);
     expect(result.concurrency).toBe(4);

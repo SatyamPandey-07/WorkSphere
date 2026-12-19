@@ -3,7 +3,6 @@ import {
   MeshPathBalancer,
   MIN_CHUNK_SIZE,
   MAX_CHUNK_SIZE,
-  DEFAULT_CHUNK_SIZE,
   type MeshRoute,
 } from "@/lib/realtime/webrtc/meshPathBalancer";
 import { WebRTCPeerManager } from "@/lib/realtime/webrtc/peerManager";

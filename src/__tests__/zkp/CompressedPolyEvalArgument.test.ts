@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   CompressedPolyEvalArgument,
   CompressedPolyFieldMath,
-  COMPRESSED_EVAL_PRIME,
 } from '../../core/zkp/CompressedPolyEvalArgument';
 
 describe('CompressedPolyEvalArgument', () => {

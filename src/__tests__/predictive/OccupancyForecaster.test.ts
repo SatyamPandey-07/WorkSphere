@@ -1,7 +1,6 @@
 import {
   OccupancyForecaster,
   ZoneInventory,
-  OccupancyState,
 } from '../../core/predictive/OccupancyForecaster';
 
 describe('OccupancyForecaster', () => {

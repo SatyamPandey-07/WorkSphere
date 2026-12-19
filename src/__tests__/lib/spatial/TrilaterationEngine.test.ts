@@ -49,7 +49,7 @@ describe('TrilaterationEngine', () => {
             { id: '3', rssi: -65, x: 0, y: 10 },
         ];
 
-        const pos1 = engine.calculatePosition(readings1);
+        engine.calculatePosition(readings1);
         const pos2 = engine.calculatePosition(readings2);
 
         // Pos2 should be smoothed towards pos1, not a hard jump

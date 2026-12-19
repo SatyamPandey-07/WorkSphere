@@ -480,14 +480,6 @@ describe("SAML Clock Skew Leeway Window Validation (#4798)", () => {
   }
 
   beforeEach(() => {
-    const mockSignedXmlInstance = {
-      publicCert: null as any,
-      loadSignature: jest.fn(),
-      checkSignature: jest.fn().mockReturnValue(true),
-      getSignedReferences: jest.fn().mockReturnValue([
-        // returns full assertion
-      ]),
-    };
     (SignedXml as unknown as jest.Mock).mockImplementation(() => {
       return {
         publicCert: null as any,

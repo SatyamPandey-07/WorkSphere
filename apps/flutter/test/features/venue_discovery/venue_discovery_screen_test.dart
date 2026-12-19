@@ -10,6 +10,42 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_disco
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('updates the active amenity filter count badge on toggle',
+        (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response('{"venues":[]}', 200)),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(find.byType(Scrollbar), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(
+        find.byKey(const Key('venue_amenity_filter_count')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+    });
+
     testWidgets('renders loading state then venue cards with badges',
         (tester) async {
       final completer = Completer<http.Response>();

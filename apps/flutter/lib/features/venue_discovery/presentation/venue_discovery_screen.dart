@@ -35,6 +35,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   String? _errorMessage;
   bool _showMap = false;
   late final VenueAmenityFilterController _amenityFilterController;
+  final ScrollController _amenityScrollController = ScrollController();
 
   @override
   void initState() {
@@ -78,6 +79,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     _amenityFilterController
       ..removeListener(_onAmenityFiltersChanged)
       ..dispose();
+    _amenityScrollController.dispose();
     super.dispose();
   }
 
@@ -166,25 +168,68 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Widget _buildAmenityFilters() {
+    final selectedCount = _amenityFilterController.selectedAmenities.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final amenity in VenueAmenity.values)
-            FilterChip(
-              key: Key('venue_amenity_${amenity.queryValue}'),
-              label: Text(amenity.label),
-              selected: _amenityFilterController.isSelected(amenity),
-              onSelected: (_) => _toggleAmenity(amenity),
+          Row(
+            children: [
+              Text('Amenities', style: Theme.of(context).textTheme.labelLarge),
+              if (selectedCount > 0) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  label: '$selectedCount active amenity filters',
+                  child: Container(
+                    key: const Key('venue_amenity_filter_count'),
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$selectedCount',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          Scrollbar(
+            controller: _amenityScrollController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _amenityScrollController,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final amenity in VenueAmenity.values) ...[
+                    FilterChip(
+                      key: Key('venue_amenity_${amenity.queryValue}'),
+                      label: Text(amenity.label),
+                      selected: _amenityFilterController.isSelected(amenity),
+                      onSelected: (_) => _toggleAmenity(amenity),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_amenityFilterController.selectedAmenities.isNotEmpty)
+                    ActionChip(
+                      key: const Key('venue_amenity_clear'),
+                      label: const Text('Clear filters'),
+                      onPressed: _clearAmenityFilters,
+                    ),
+                ],
+              ),
             ),
-          if (_amenityFilterController.selectedAmenities.isNotEmpty)
-            ActionChip(
-              key: const Key('venue_amenity_clear'),
-              label: const Text('Clear filters'),
-              onPressed: _clearAmenityFilters,
-            ),
+          ),
         ],
       ),
     );

@@ -29,19 +29,28 @@ class VenueMapController extends ChangeNotifier {
   VenueMapController({
     required VenueViewportFetcher fetchVenues,
     this.debounceDuration = const Duration(milliseconds: 350),
+    this.minimumPanFraction = 0.25,
+    this.minimumViewportScaleChange = 0.2,
+    this.minimumZoomChange = 0.5,
   }) : _fetchVenues = fetchVenues;
 
   final VenueViewportFetcher _fetchVenues;
   final Duration debounceDuration;
+  final double minimumPanFraction;
+  final double minimumViewportScaleChange;
+  final double minimumZoomChange;
 
   Timer? _debounceTimer;
   VenueViewport? _viewport;
+  VenueViewport? _lastFetchedViewport;
   double _zoom = 2;
+  double? _lastFetchedZoom;
   List<VenueSummary> _venues = const [];
   List<VenueSummary> _selectedVenues = const [];
   bool _isLoading = false;
   String? _errorMessage;
   int _requestGeneration = 0;
+  bool _initialFetchStarted = false;
   bool _disposed = false;
 
   VenueViewport? get viewport => _viewport;
@@ -51,6 +60,9 @@ class VenueMapController extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get hasSelection => _selectedVenues.isNotEmpty;
+  bool get hasPendingViewportSearch => _hasPendingViewportSearch;
+
+  bool _hasPendingViewportSearch = false;
 
   List<VenueMapCluster> get clusters => clusterVenues(_venues, zoom: _zoom);
 
@@ -61,10 +73,21 @@ class VenueMapController extends ChangeNotifier {
     _viewport = viewport;
     _zoom = zoom;
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(debounceDuration, () {
-      _debounceTimer = null;
-      unawaited(_loadViewport(viewport));
-    });
+    if (_lastFetchedViewport == null) {
+      if (!_initialFetchStarted) {
+        _debounceTimer = Timer(debounceDuration, () {
+          _debounceTimer = null;
+          if (_lastFetchedViewport == null && !_initialFetchStarted) {
+            unawaited(_loadViewport(_viewport ?? viewport, zoom: _zoom));
+          }
+        });
+      }
+      _notifyIfAlive();
+      return;
+    }
+
+    _updatePendingViewportSearch();
+    _notifyIfAlive();
   }
 
   Future<void> refreshNow() async {
@@ -73,10 +96,18 @@ class VenueMapController extends ChangeNotifier {
     }
     _debounceTimer?.cancel();
     _debounceTimer = null;
-    await _loadViewport(_viewport!);
+    await _loadViewport(_viewport!, zoom: _zoom);
   }
 
-  Future<void> _loadViewport(VenueViewport viewport) async {
+  Future<void> searchThisArea() => refreshNow();
+
+  Future<void> _loadViewport(
+    VenueViewport viewport, {
+    required double zoom,
+  }) async {
+    if (_lastFetchedViewport == null) {
+      _initialFetchStarted = true;
+    }
     final generation = ++_requestGeneration;
     _isLoading = true;
     _errorMessage = null;
@@ -90,6 +121,9 @@ class VenueMapController extends ChangeNotifier {
       _venues = venues;
       _isLoading = false;
       _errorMessage = null;
+      _lastFetchedViewport = viewport;
+      _lastFetchedZoom = zoom;
+      _updatePendingViewportSearch();
     } catch (_) {
       if (_disposed || generation != _requestGeneration) {
         return;
@@ -98,6 +132,83 @@ class VenueMapController extends ChangeNotifier {
       _errorMessage = 'Unable to load venues in this area. Please try again.';
     }
     _notifyIfAlive();
+  }
+
+  void _updatePendingViewportSearch() {
+    final fetchedViewport = _lastFetchedViewport;
+    if (fetchedViewport == null) {
+      _hasPendingViewportSearch = false;
+      return;
+    }
+
+    _hasPendingViewportSearch = _hasMeaningfulViewportDrift(
+      fetchedViewport,
+      _viewport!,
+      fetchedZoom: _lastFetchedZoom ?? _zoom,
+      currentZoom: _zoom,
+    );
+  }
+
+  bool _hasMeaningfulViewportDrift(
+    VenueViewport fetched,
+    VenueViewport current, {
+    required double fetchedZoom,
+    required double currentZoom,
+  }) {
+    if ((currentZoom - fetchedZoom).abs() >= minimumZoomChange) {
+      return true;
+    }
+
+    final fetchedWidth = _longitudeSpan(fetched);
+    final currentWidth = _longitudeSpan(current);
+    final fetchedHeight = fetched.north - fetched.south;
+    final currentHeight = current.north - current.south;
+    if (_relativeChange(fetchedWidth, currentWidth) >=
+            minimumViewportScaleChange ||
+        _relativeChange(fetchedHeight, currentHeight) >=
+            minimumViewportScaleChange) {
+      return true;
+    }
+
+    final horizontalDrift = _longitudeDistance(
+      _longitudeCenter(fetched),
+      _longitudeCenter(current),
+    );
+    final verticalDrift = (_latitudeCenter(fetched) - _latitudeCenter(current))
+        .abs();
+    final normalizedHorizontalDrift = fetchedWidth == 0
+        ? 0
+        : horizontalDrift / fetchedWidth;
+    final normalizedVerticalDrift = fetchedHeight == 0
+        ? 0
+        : verticalDrift / fetchedHeight;
+    return normalizedHorizontalDrift >= minimumPanFraction ||
+        normalizedVerticalDrift >= minimumPanFraction;
+  }
+
+  double _longitudeSpan(VenueViewport viewport) {
+    final span = viewport.east - viewport.west;
+    return span >= 0 ? span : span + 360;
+  }
+
+  double _longitudeCenter(VenueViewport viewport) {
+    final center = viewport.west + _longitudeSpan(viewport) / 2;
+    return ((center + 180) % 360) - 180;
+  }
+
+  double _longitudeDistance(double first, double second) {
+    final distance = (first - second).abs();
+    return math.min(distance, 360 - distance).toDouble();
+  }
+
+  double _latitudeCenter(VenueViewport viewport) =>
+      (viewport.south + viewport.north) / 2;
+
+  double _relativeChange(double baseline, double current) {
+    if (baseline == 0) {
+      return current == 0 ? 0 : double.infinity;
+    }
+    return (current - baseline).abs() / baseline.abs();
   }
 
   void selectVenue(VenueSummary venue) {

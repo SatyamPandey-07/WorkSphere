@@ -218,7 +218,7 @@ export class BulletproofsVectorFolding {
   /**
    * Verifies vector folding proof consistency in O(log n) rounds.
    */
-  public verifyFolding(proof: VectorFoldingProof, initialBasis: bigint[]): { valid: boolean; reason?: string } {
+  public verifyFolding(proof: VectorFoldingProof, _initialBasis: bigint[]): { valid: boolean; reason?: string } {
     const expectedRounds = Math.log2(proof.dimension);
     if (proof.rounds.length !== expectedRounds) {
       return { valid: false, reason: 'Mismatched folding rounds count' };

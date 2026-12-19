@@ -6,10 +6,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_loading.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_screen.dart';
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('updates the active amenity filter count badge on toggle',
+        (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response('{"venues":[]}', 200)),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(find.byType(Scrollbar), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(
+        find.byKey(const Key('venue_amenity_filter_count')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+    });
+
     testWidgets('renders loading state then venue cards with badges',
         (tester) async {
       final completer = Completer<http.Response>();
@@ -26,6 +63,16 @@ void main() {
       );
 
       expect(find.byKey(const Key('venue_discovery_loading')), findsOneWidget);
+      expect(find.byType(VenueDiscoveryLoading), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(VenueDiscoveryLoading),
+          matching: find.byType(Card),
+        ),
+        findsWidgets,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Bandra Quiet Hub'), findsNothing);
 
       completer.complete(
         http.Response(
@@ -55,6 +102,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      expect(find.byType(VenueDiscoveryLoading), findsNothing);
       expect(find.text('Bandra Quiet Hub'), findsOneWidget);
       expect(find.text('185 Mbps'), findsOneWidget);
       expect(find.text('42 dB · Quiet'), findsOneWidget);

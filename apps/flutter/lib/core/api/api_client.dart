@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:worksphere_app/core/auth/session_manager.dart';
@@ -42,6 +43,8 @@ class ApiClient {
     String? appVersion,
     Future<String?> Function()? accessTokenProvider,
     Future<String?> Function()? refreshAccessToken,
+    Random? retryRandom,
+    Future<void> Function(Duration)? retryDelay,
   })  : _client = client ?? http.Client(),
         baseUrl = baseUrl ??
             const String.fromEnvironment(
@@ -54,14 +57,22 @@ class ApiClient {
               defaultValue: '0.1.0',
             ),
         _accessTokenProvider = accessTokenProvider,
-        _refreshAccessToken = refreshAccessToken;
+        _refreshAccessToken = refreshAccessToken,
+        _retryRandom = retryRandom ?? Random(),
+        _retryDelay = retryDelay ?? Future<void>.delayed;
 
   final http.Client _client;
   final String baseUrl;
   final String appVersion;
   final Future<String?> Function()? _accessTokenProvider;
   final Future<String?> Function()? _refreshAccessToken;
+  final Random _retryRandom;
+  final Future<void> Function(Duration) _retryDelay;
   Completer<String?>? _refreshCompleter;
+
+  static const int _maxTransientRetries = 3;
+  static const int _initialRetryMilliseconds = 500;
+  static const int _maxRetryMilliseconds = 2000;
 
   static const String platformHeader = 'X-WorkSphere-Platform';
   static const String appVersionHeader = 'X-WorkSphere-App-Version';
@@ -195,33 +206,50 @@ class ApiClient {
         : body is String
             ? body
             : jsonEncode(body);
-    var response = await _request(
-      method: method,
-      uri: uri,
-      headers: headers,
-      body: encodedBody,
-    );
-
-    if (response.statusCode == 401) {
-      final String? refreshedToken;
-      try {
-        refreshedToken = await _refreshOnce();
-      } catch (_) {
-        throw const ApiException(
-          message: 'Authentication refresh failed.',
-          statusCode: 401,
-        );
-      }
-      if (refreshedToken == null || refreshedToken.isEmpty) {
-        throw _apiException(response);
-      }
+    var transientRetries = 0;
+    var refreshed = false;
+    String? accessToken;
+    late http.Response response;
+    while (true) {
       response = await _request(
         method: method,
         uri: uri,
         headers: headers,
         body: encodedBody,
-        accessToken: refreshedToken,
+        accessToken: accessToken,
       );
+
+      if (response.statusCode == 401 && !refreshed) {
+        refreshed = true;
+        try {
+          accessToken = await _refreshOnce();
+        } catch (_) {
+          throw const ApiException(
+            message: 'Authentication refresh failed.',
+            statusCode: 401,
+          );
+        }
+        if (accessToken == null || accessToken.isEmpty) {
+          throw _apiException(response);
+        }
+        continue;
+      }
+
+      if (method == 'GET' &&
+          (response.statusCode == 502 || response.statusCode == 503) &&
+          transientRetries < _maxTransientRetries) {
+        final ceiling = min(
+          _maxRetryMilliseconds,
+          _initialRetryMilliseconds * (1 << transientRetries),
+        );
+        transientRetries++;
+        // Full jitter spreads retries across the current exponential window.
+        await _retryDelay(
+          Duration(milliseconds: _retryRandom.nextInt(ceiling + 1)),
+        );
+        continue;
+      }
+      break;
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -312,7 +340,10 @@ class ApiClient {
           return message.toString();
         }
       }
-    } catch (_) {}
+    } on FormatException {
+      // Proxy and gateway failures can return plain text or HTML instead of
+      // the JSON error envelope used by the API.
+    }
     return body;
   }
 

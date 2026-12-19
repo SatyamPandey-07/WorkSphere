@@ -28,6 +28,19 @@ class SolanaEscrowService {
 
   Uri get _endpoint => baseUri.replace(path: '/api/pay/solana');
 
+  /// Builds a Solana Explorer link for a transaction signature.
+  /// Devnet links include the cluster query parameter; mainnet-beta is default.
+  SolanaExplorerLink explorerLinkForSignature({
+    required String signature,
+    SolanaExplorerCluster cluster = SolanaExplorerCluster.mainnetBeta,
+  }) {
+    final normalizedSignature = signature.trim();
+    if (!isValidBase58Signature(normalizedSignature)) {
+      throw ArgumentError.value(signature, 'signature', 'Invalid Solana transaction signature.');
+    }
+    return SolanaExplorerLink(signature: normalizedSignature, cluster: cluster);
+  }
+
   Uri _statusEndpoint({
     required String reference,
     String? signature,

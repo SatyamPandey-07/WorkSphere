@@ -9,7 +9,7 @@ jest.mock("@/components/ui/Toast", () => ({
 }));
 
 jest.mock("framer-motion", () => {
-  const React = require("react");
+  const React = jest.requireActual("react") as typeof import("react");
   return {
     AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     motion: {

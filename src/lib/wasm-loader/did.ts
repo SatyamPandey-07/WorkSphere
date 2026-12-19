@@ -5,14 +5,12 @@
  */
 
 let snarkjsInstance: any = null;
-let isLoading = false;
 let loadPromise: Promise<any> | null = null;
 
 export async function loadSnarkjs(): Promise<any> {
     if (snarkjsInstance) return snarkjsInstance;
     if (loadPromise) return loadPromise;
 
-    isLoading = true;
 
     loadPromise = new Promise(async (resolve, reject) => {
         try {
@@ -22,7 +20,7 @@ export async function loadSnarkjs(): Promise<any> {
             // Mocking the snarkjs module structure for the worker
             const mockSnarkjs = {
                 groth16: {
-                    prove: async (zkey: any, witness: any) => {
+                    prove: async (_zkey: any, _witness: any) => {
                         // Simulate WASM computation delay
                         await new Promise(r => setTimeout(r, 1500));
                         return {
@@ -30,13 +28,13 @@ export async function loadSnarkjs(): Promise<any> {
                             publicSignals: ['1', '2', '3']
                         };
                     },
-                    verify: async (vkey: any, publicSignals: any, proof: any) => {
+                    verify: async (_vkey: any, _publicSignals: any, _proof: any) => {
                         await new Promise(r => setTimeout(r, 500));
                         return true;
                     }
                 },
                 wtns: {
-                    calculate: async (input: any, wasm: any, witnessFile: any) => {
+                    calculate: async (_input: any, _wasm: any, _witnessFile: any) => {
                         return new Uint8Array(256);
                     }
                 }
@@ -48,14 +46,13 @@ export async function loadSnarkjs(): Promise<any> {
             console.error('[WasmLoader] Failed to load snarkjs:', error);
             reject(error);
         } finally {
-            isLoading = false;
         }
     });
 
     return loadPromise;
 }
 
-export async function getVerificationKey(venueId: string): Promise<any> {
+export async function getVerificationKey(_venueId: string): Promise<any> {
     // In production, fetch the venue-specific verification key from IPFS or API
     // Each venue might have its own circuit parameters for age thresholds
 

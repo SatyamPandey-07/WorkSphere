@@ -268,6 +268,8 @@ export function AcousticSpectrumAnalyzer({
     };
   }, [cleanupInternalMicrophone]);
 
+  const renderFrameRef = useRef<(now: number) => void>(() => {});
+
   /**
    * Main render loop for the 32 frequency bars and floating peak hold decay.
    */
@@ -275,13 +277,13 @@ export function AcousticSpectrumAnalyzer({
     (now: number) => {
       const activeCanvas = isExpanded ? modalCanvasRef.current : canvasRef.current;
       if (!activeCanvas) {
-        animationFrameIdRef.current = requestAnimationFrame(renderFrame);
+        animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
         return;
       }
 
       const ctx = activeCanvas.getContext("2d");
       if (!ctx) {
-        animationFrameIdRef.current = requestAnimationFrame(renderFrame);
+        animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
         return;
       }
 
@@ -535,7 +537,7 @@ export function AcousticSpectrumAnalyzer({
 
       ctx.restore();
 
-      animationFrameIdRef.current = requestAnimationFrame(renderFrame);
+      animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
     },
     [
       isExpanded,
@@ -554,10 +556,13 @@ export function AcousticSpectrumAnalyzer({
     ],
   );
 
+  // Keep the latest render callback available to the recursive animation loop.
+  renderFrameRef.current = renderFrame;
+
   // Start / maintain RAF loop
   useEffect(() => {
     lastFrameTimeRef.current = performance.now();
-    animationFrameIdRef.current = requestAnimationFrame(renderFrame);
+    animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
 
     return () => {
       if (animationFrameIdRef.current !== null) {

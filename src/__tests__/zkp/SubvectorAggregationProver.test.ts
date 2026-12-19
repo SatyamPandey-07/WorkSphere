@@ -1,19 +1,18 @@
-import { describe, it, expect } from 'vitest';
 import {
   SubvectorAggregationProver,
   SubvectorFieldMath,
 } from '../../core/zkp/SubvectorAggregationProver';
 
-describe('SubvectorAggregationProver', () => {
+describe("SubvectorAggregationProver", () => {
   const prover = new SubvectorAggregationProver();
 
-  it('performs accurate modular field arithmetic', () => {
+  it("performs accurate modular field arithmetic", () => {
     const a = 123456789n;
     const invA = SubvectorFieldMath.inv(a);
     expect(SubvectorFieldMath.mul(a, invA)).toBe(1n);
   });
 
-  it('proves and verifies subvector aggregation arguments', () => {
+  it("proves and verifies subvector aggregation arguments", () => {
     const vector = [10n, 20n, 30n, 40n, 50n, 60n, 70n, 80n];
     const vectorComm = prover.commitVector(vector);
 
@@ -40,7 +39,7 @@ describe('SubvectorAggregationProver', () => {
     expect(result.aggregateClaim).toBe(400n);
   });
 
-  it('rejects falsified aggregate inner product claims', () => {
+  it("rejects falsified aggregate inner product claims", () => {
     const vector = [10n, 20n, 30n, 40n];
     const vectorComm = prover.commitVector(vector);
     const indices = [0, 2];
@@ -60,10 +59,10 @@ describe('SubvectorAggregationProver', () => {
 
     const result = prover.verifySubvectorAggregation(statement, proof);
     expect(result.isValid).toBe(false);
-    expect(result.reason).toContain('Claimed inner product does not match');
+    expect(result.reason).toContain("Claimed inner product does not match");
   });
 
-  it('rejects tampered quotient proofs', () => {
+  it("rejects tampered quotient proofs", () => {
     const vector = [100n, 200n, 300n, 400n];
     const vectorComm = prover.commitVector(vector);
     const indices = [1, 2];
@@ -89,6 +88,30 @@ describe('SubvectorAggregationProver', () => {
 
     const result = prover.verifySubvectorAggregation(statement, tamperedProof);
     expect(result.isValid).toBe(false);
-    expect(result.reason).toContain('Vector decomposition relation violated');
+    expect(result.reason).toContain("Vector decomposition relation violated");
+  });
+
+  it("rejects statements whose claimedValues do not match subvectorCommitment", () => {
+    const vector = [100n, 200n, 300n, 400n];
+    const vectorComm = prover.commitVector(vector);
+    const indices = [1, 2];
+    const weights = [1n, 2n];
+    // Real subvector [200, 300] has aggregateClaim = 800
+    const aggregateClaim = 800n;
+
+    const proof = prover.proveSubvectorAggregation(vector, indices, weights);
+
+    // Forged claimedValues [800, 0] satisfies 1*800 + 2*0 = 800, but mismatches subvectorCommitment
+    const forgedStatement = {
+      vectorCommitment: vectorComm,
+      indices,
+      claimedValues: [800n, 0n],
+      weights,
+      aggregateClaim,
+    };
+
+    const result = prover.verifySubvectorAggregation(forgedStatement, proof);
+    expect(result.isValid).toBe(false);
+    expect(result.reason).toContain("Subvector commitment does not match");
   });
 });

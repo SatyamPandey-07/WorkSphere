@@ -25,7 +25,7 @@ export class E2EEWasmLoader {
         try {
             const response = await fetch(wasmUrl);
             const buffer = await response.arrayBuffer();
-            const module = await WebAssembly.compile(buffer);
+            const wasmModule = await WebAssembly.compile(buffer);
 
             const importObject = {
                 env: {
@@ -33,7 +33,7 @@ export class E2EEWasmLoader {
                 }
             };
 
-            this.wasmInstance = await WebAssembly.instantiate(module, importObject);
+            this.wasmInstance = await WebAssembly.instantiate(wasmModule, importObject);
             this.wasmMemory = importObject.env.memory as WebAssembly.Memory;
             this.isReady = true;
 

@@ -62,6 +62,7 @@ class _VenueMapViewState extends State<VenueMapView> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.category != widget.category ||
         oldWidget.debounceDuration != widget.debounceDuration) {
+      final previousZoom = _venueMapController.zoom;
       _venueMapController
         ..removeListener(_onVenueMapChanged)
         ..dispose();
@@ -70,7 +71,7 @@ class _VenueMapViewState extends State<VenueMapView> {
       if (viewport != null) {
         _venueMapController.updateViewport(
           viewport,
-          zoom: _venueMapController.zoom,
+          zoom: previousZoom,
         );
       }
     }
@@ -199,6 +200,24 @@ class _VenueMapViewState extends State<VenueMapView> {
           right: 12,
           child: _buildMapStatus(),
         ),
+        if (_venueMapController.hasPendingViewportSearch &&
+            !_venueMapController.isLoading)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 24,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: 'Search this area',
+                child: FilledButton.icon(
+                  onPressed: _venueMapController.searchThisArea,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search this area'),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -23,12 +23,15 @@ jobs:
 
               const labelsToAdd = [];
 
-              // 1. Ensure woc-2027 and wocs labels are present
+              // 1. Ensure woc-2027, wocs, and SWoC27 labels are present
               if (!existingLabels.includes('woc-2027')) {
                 labelsToAdd.push('woc-2027');
               }
               if (!existingLabels.includes('wocs')) {
                 labelsToAdd.push('wocs');
+              }
+              if (!existingLabels.includes('swoc27')) {
+                labelsToAdd.push('SWoC27');
               }
 
               // 2. Ensure difficulty level is present (documentation issues strictly default to level 1)

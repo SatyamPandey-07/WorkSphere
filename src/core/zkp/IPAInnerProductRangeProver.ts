@@ -280,7 +280,7 @@ export class IPAInnerProductRangeProver {
   /**
    * Verifies an IPA proof against the committed relation in O(log n) rounds.
    */
-  public verify(commitment: bigint, proof: IPAProof, basis: IPABasis): { valid: boolean; reason?: string } {
+  public verify(commitment: bigint, proof: IPAProof, _basis: IPABasis): { valid: boolean; reason?: string } {
     const rounds = Math.log2(proof.dimension);
     if (proof.crossCommitments.length !== rounds) {
       return { valid: false, reason: 'Mismatched folding rounds' };

@@ -2,8 +2,13 @@ import * as Y from "yjs";
 import {
   compressYjsUpdate,
   decompressYjsUpdate,
+  decompressYjsUpdateAsync,
+  encodeYjsWirePayload,
+  decodeYjsWirePayload,
   getCompressionRatio,
   COMPRESSION_MAGIC_HEADER,
+  WIRE_MAGIC_V2,
+  WireCodec,
 } from "@/lib/crdt/yjsCompression";
 
 describe("Yjs Document Update Binary Compression (#1427)", () => {
@@ -116,5 +121,17 @@ describe("Yjs Document Update Binary Compression (#1427)", () => {
     const rawData = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const result = decompressYjsUpdate(rawData);
     expect(result).toBe(rawData);
+  });
+
+  it("round-trips an empty update through legacy and wire decompression", async () => {
+    const emptyUpdate = new Uint8Array(0);
+
+    expect(decompressYjsUpdate(emptyUpdate)).toEqual(emptyUpdate);
+    expect(await decompressYjsUpdateAsync(emptyUpdate)).toEqual(emptyUpdate);
+
+    const wireFrame = await encodeYjsWirePayload(emptyUpdate);
+    expect(wireFrame.subarray(0, WIRE_MAGIC_V2.length)).toEqual(WIRE_MAGIC_V2);
+    expect(wireFrame[WIRE_MAGIC_V2.length]).toBe(WireCodec.RAW);
+    expect(await decodeYjsWirePayload(wireFrame)).toEqual(emptyUpdate);
   });
 });

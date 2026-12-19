@@ -51,7 +51,7 @@ export function AgentMonitoringTable({
                             Autonomous Multi-Agent Pipeline Telemetry
                         </h2>
                         <p className="text-xs text-zinc-400">
-              Live heartbeat connectivity (≤15s active, >15s delayed, >30s stale)
+              Live heartbeat connectivity (≤15s active, &gt;15s delayed, &gt;30s stale)
                         </p>
                     </div>
                 </div>
@@ -63,11 +63,11 @@ export function AgentMonitoringTable({
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-amber-400" />
-            Delayed (>15s)
+            Delayed (&gt;15s)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-rose-500" />
-            Stale (>30s)
+            Stale (&gt;30s)
                     </span>
                 </div>
             </div>

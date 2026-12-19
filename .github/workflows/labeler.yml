@@ -3,33 +3,123 @@ name: Pull Request Labeler
 on:
   pull_request_target:
     types: [opened, synchronize]
+  workflow_run:
+    workflows: ["Continuous Integration", "PR Quality Check"]
+    types: [completed]
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: write
+  issues: write
 
 jobs:
   labeler:
     runs-on: ubuntu-latest
     steps:
-      - name: Label PR
+      - name: Label PR (pull_request_target)
+        if: github.event_name == 'pull_request_target'
         uses: actions/labeler@v7
         with:
           repo-token: "${{ secrets.GITHUB_TOKEN }}"
           configuration-path: ".github/labeler.yml"
           sync-labels: false
 
-      - name: Add woc-2027 label to PR
+      - name: Ensure woc-2027, wocs, area, and level labels on PRs
         uses: actions/github-script@v9
         with:
           script: |
-            const pr = context.payload.pull_request;
-            const existing = (pr.labels || []).map(l => (typeof l === 'string' ? l : l.name).toLowerCase());
-            if (!existing.includes('woc-2027')) {
-              await github.rest.issues.addLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: pr.number,
-                labels: ['woc-2027']
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            let prs = [];
+            if (context.payload.pull_request) {
+              prs.push(context.payload.pull_request);
+            } else if (context.payload.workflow_run?.pull_requests?.length > 0) {
+              for (const item of context.payload.workflow_run.pull_requests) {
+                try {
+                  const res = await github.rest.pulls.get({ owner, repo, pull_number: item.number });
+                  if (res.data) prs.push(res.data);
+                } catch {}
+              }
+            } else {
+              // Sweep recent PRs (both open and recently merged/closed) so fast-merged PRs never miss labels
+              const res = await github.rest.pulls.list({
+                owner,
+                repo,
+                state: 'all',
+                sort: 'updated',
+                direction: 'desc',
+                per_page: 25,
               });
+              prs = res.data || [];
+            }
+
+            for (const pr of prs) {
+              const existing = new Set(
+                (pr.labels || []).map(l => (typeof l === 'string' ? l : l.name).toLowerCase())
+              );
+              const toAdd = [];
+
+              if (!existing.has('woc-2027')) {
+                toAdd.push('woc-2027');
+              }
+              if (!existing.has('wocs')) {
+                toAdd.push('wocs');
+              }
+              if (!existing.has('swoc27')) {
+                toAdd.push('SWoC27');
+              }
+
+              // Area labels from changed files
+              let files = [];
+              try {
+                files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner,
+                  repo,
+                  pull_number: pr.number,
+                  per_page: 100,
+                });
+              } catch {}
+
+              const names = files.map(f => f.filename);
+              const hasDocs = names.some(n => n.endsWith('.md'));
+              const hasFrontend = names.some(n =>
+                n.startsWith('src/components/') ||
+                n.startsWith('src/app/components/') ||
+                n.startsWith('src/hooks/') ||
+                (n.startsWith('src/app/') && (n.endsWith('.tsx') || n.endsWith('.css')))
+              );
+              const hasBackend = names.some(n =>
+                n.startsWith('src/app/api/') ||
+                n.startsWith('prisma/') ||
+                n.startsWith('src/lib/') ||
+                n === 'src/proxy.ts' ||
+                n === 'src/middleware.ts'
+              );
+
+              if (hasDocs && !existing.has('documentation')) toAdd.push('documentation');
+              if (hasFrontend && !existing.has('frontend')) toAdd.push('frontend');
+              if (hasBackend && !existing.has('backend')) toAdd.push('backend');
+
+              // Ensure a level label is present (docs capped at level 1)
+              const hasLevel = [...existing].some(l => /^level\s*[123]$/i.test(l));
+              if (!hasLevel) {
+                const isDocsOnly =
+                  (names.length > 0 && names.every(n => n.endsWith('.md'))) ||
+                  /^docs(\([^)]*\))?:/i.test(pr.title || '');
+                toAdd.push(isDocsOnly ? 'level 1' : 'level 1');
+              }
+
+              if (toAdd.length > 0) {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  labels: toAdd,
+                });
+                console.log(`Labeled PR #${pr.number} with: ${toAdd.join(', ')}`);
+              }
             }

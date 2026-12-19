@@ -212,7 +212,7 @@ export class SparseMerkleTree {
     return root;
   }
 
-  private computeAuditPath(key: string): string[] {
+  private computeAuditPath(_key: string): string[] {
     const siblings: string[] = [];
     for (let i = 0; i < this._depth; i++) {
       siblings.push(this._defaultHashes[i]);

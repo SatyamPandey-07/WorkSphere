@@ -16,6 +16,22 @@ jest.mock("next/image", () => ({
 
 const photos = ["https://example.com/venue-1.jpg"];
 
+it("labels thumbnails with the default venue photo description", () => {
+  render(<VenueGallery photos={[...photos, "https://example.com/venue-2.jpg"]} />);
+  expect(screen.getByAltText("Venue photo - thumbnail 1")).toBeInTheDocument();
+  expect(screen.getByAltText("Venue photo - thumbnail 2")).toBeInTheDocument();
+});
+
+it("uses the supplied description for thumbnails", () => {
+  render(
+    <VenueGallery
+      photos={[...photos, "https://example.com/venue-2.jpg"]}
+      alt="Coffee house"
+    />,
+  );
+  expect(screen.getByAltText("Coffee house - thumbnail 2")).toBeInTheDocument();
+});
+
 describe("VenueGallery photo attribution", () => {
   it("renders the photographer name as plain text, not a link, when photographerUrl is missing", () => {
     render(

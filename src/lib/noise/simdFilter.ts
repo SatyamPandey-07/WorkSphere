@@ -198,10 +198,10 @@ export async function createSimdAudioFilter(
     }
 
     const bytes = await response.arrayBuffer();
-    const module = await WebAssembly.instantiate(bytes, {});
+    const wasmResult = await WebAssembly.instantiate(bytes, {});
     const engineType: FilterEngineType = allowSimd ? "wasm-simd" : "wasm-scalar";
 
-    return new SimdAudioFilter(engineType, module.instance);
+    return new SimdAudioFilter(engineType, wasmResult.instance);
   } catch (err) {
     console.warn("WASM Audio Filter instantiation failed, falling back to JS scalar engine:", err);
     return new SimdAudioFilter("js-scalar");

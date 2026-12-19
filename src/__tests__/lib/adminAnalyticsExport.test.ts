@@ -1,3 +1,4 @@
+import { exportAnalyticsToCSV } from "@/lib/export/domain/analyticsExporter";
 import { PDFDocument } from "pdf-lib";
 import {
   generateAnalyticsCSV,
@@ -161,7 +162,6 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
 
   describe("Defensive formatting and null-safety (#6774)", () => {
     it("handles invalid Date instances in exportAnalyticsToCSV without throwing", () => {
-      const { exportAnalyticsToCSV } = require("@/lib/export/domain/analyticsExporter");
       const csv = exportAnalyticsToCSV([
         {
           timestamp: new Date("invalid"),

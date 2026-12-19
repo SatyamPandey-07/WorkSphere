@@ -28,6 +28,12 @@ abstract interface class BookingDraftStore {
     required DateTime now,
   });
 
+  Future<void> releaseForForeground({
+    required String idempotencyKey,
+    required String workerId,
+    required DateTime now,
+  });
+
   Future<void> scheduleRetry({
     required String idempotencyKey,
     required String workerId,
@@ -247,6 +253,26 @@ class SqliteBookingDraftStore implements BookingDraftStore {
         'lease_expires_at': null,
       },
       incrementAttemptCount: true,
+    );
+  }
+
+  @override
+  Future<void> releaseForForeground({
+    required String idempotencyKey,
+    required String workerId,
+    required DateTime now,
+  }) async {
+    await _updateClaimed(
+      idempotencyKey: idempotencyKey,
+      workerId: workerId,
+      values: <String, Object?>{
+        'status': BookingDraftStatus.pending.name,
+        'updated_at': now.millisecondsSinceEpoch,
+        'next_attempt_at': now.millisecondsSinceEpoch,
+        'last_error': 'Waiting for foreground biometric unlock.',
+        'lease_owner': null,
+        'lease_expires_at': null,
+      },
     );
   }
 

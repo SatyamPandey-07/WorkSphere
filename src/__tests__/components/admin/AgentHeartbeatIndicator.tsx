@@ -185,4 +185,20 @@ export function AgentHeartbeatIndicator({
                 aria-describedby={tooltipId}
                 aria-label={`${agentName} heartbeat status: ${evaluation.label}. Last packet: ${evaluation.formattedTimestamp}`}
                 data-testid={`heartbeat-dot-${evaluation.health}`}
-                className="group relative inline-flex h-4 w-4 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:
+                className="group relative inline-flex h-4 w-4 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-zinc-950"
+            >
+                {style.animatePing && (
+                    <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-40 ${style.pingRing}`} />
+                )}
+                <span className={`relative h-2.5 w-2.5 rounded-full ${style.coreDot}`} />
+            </button>
+            {tooltipVisible && (
+                <span id={tooltipId} role="tooltip" className="absolute left-6 top-1/2 z-10 -translate-y-1/2 whitespace-nowrap rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 shadow-lg">
+                    <span className={`font-medium ${style.badgeText}`}>{evaluation.label}</span>
+                    <span className="ml-2 text-zinc-400">{formatElapsedBadge(evaluation.elapsedMs)}</span>
+                    <span className="sr-only">Last heartbeat: {evaluation.isoTimestamp}</span>
+                </span>
+            )}
+        </span>
+    );
+}

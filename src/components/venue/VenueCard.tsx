@@ -40,7 +40,7 @@ export function VenueCard({
         <div className="relative h-40 w-full overflow-hidden rounded-lg bg-slate-800">
           <Image
             src={imageUrl}
-            alt={name}
+            alt={`${name.trim() || "Venue"} photo preview`}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />

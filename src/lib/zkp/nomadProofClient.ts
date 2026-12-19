@@ -1,4 +1,7 @@
-import type { NomadProofChallenge, NomadProofPayload } from "./nomadProof";
+import type {
+  NomadProofChallenge,
+  NomadProofPayload,
+} from "./nomadProofShared";
 
 /**
  * Runs actual Groth16 proof generation in a browser Web Worker.

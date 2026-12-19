@@ -378,7 +378,9 @@ export class ZeroKnowledgeAuctionSealedBidProver {
   /**
    * Produces a commitment map directly from an array of sealed bids for ledger publication.
    */
-  public publishCommitmentLedger(bids: readonly SealedBidCommitment[]): Map<string, bigint> {
+  public publishCommitmentLedger(
+    bids: readonly SealedBidSecret[],
+  ): Map<string, bigint> {
     const ledger = new Map<string, bigint>();
     for (const bid of bids) {
       if (ledger.has(bid.bidderId)) {

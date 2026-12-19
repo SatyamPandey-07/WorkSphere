@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { CanvasTexture, DoubleSide, Group, SRGBColorSpace } from "three";
-import type { PassportStamp } from "@/lib/zkp/nomadProof";
+import type { PassportStamp } from "@/lib/zkp/nomadProofShared";
 import styles from "./NomadPassportCoin.module.css";
 import { NomadPassportVerificationBadge } from "./NomadPassportVerificationBadge";
 

@@ -26,7 +26,7 @@ import {
   generateBadgeSvgMarkup,
   type NomadProductivityStatement,
   type PassportStamp,
-} from "@/lib/zkp/nomadProof";
+} from "@/lib/zkp/nomadProofShared";
 import { generateClientNomadProof } from "@/lib/zkp/nomadProofClient";
 import { downloadSVG, generateQRCodeSVG } from "@/lib/qr/svgQr";
 import NomadPassportCoin from "./NomadPassportCoin";

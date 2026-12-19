@@ -16,9 +16,7 @@ export const NOMAD_BADGE_POLICIES = {
 export type ClaimableNomadBadgeType = keyof typeof NOMAD_BADGE_POLICIES;
 
 export type NomadBadgeType =
-  | ClaimableNomadBadgeType
-  | "NOMAD_50_HOURS"
-  | "MULTI_CITY_EXPLORER";
+  ClaimableNomadBadgeType | "NOMAD_50_HOURS" | "MULTI_CITY_EXPLORER";
 
 export interface NomadProductivityStatement {
   badgeType: NomadBadgeType;
@@ -84,6 +82,9 @@ export function createNomadProductivityStatement(
   };
 }
 
+const INVALID_XML_CHARS =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFE\uFFFF]/g;
+
 function escapeSvgText(value: string): string {
   const entities: Record<string, string> = {
     "&": "&amp;",
@@ -93,7 +94,9 @@ function escapeSvgText(value: string): string {
     "'": "&apos;",
   };
 
-  return value.replace(/[&<>"']/g, (character) => entities[character]);
+  return value
+    .replace(INVALID_XML_CHARS, "")
+    .replace(/[&<>"']/g, (character) => entities[character]);
 }
 
 export function generateBadgeSvgMarkup(stamp: PassportStamp): string {

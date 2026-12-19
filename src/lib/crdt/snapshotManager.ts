@@ -514,6 +514,23 @@ export function decompressSnapshot(snapshot: StoredSnapshot): StoredSnapshot {
   };
 }
 
+function isCompatibleSnapshot(
+  snapshot: StoredSnapshot,
+  expectedStateVector: Uint8Array,
+): boolean {
+  try {
+    const decompressed = decompressSnapshot(snapshot);
+    const checksum = computeSnapshotChecksum(decompressed.update);
+    return (
+      stateVectorsEqual(decompressed.stateVector, expectedStateVector) &&
+      (snapshot.checksum === checksum ||
+        snapshot.checksum === computeSnapshotChecksum(snapshot.update))
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function serializeDelta(delta: StoredDelta): SerializedDelta {
   return { ...delta, update: bytesToBase64(delta.update) };
 }
@@ -844,6 +861,10 @@ export interface SnapshotManagerOptions {
   compressionAlgorithm?: "gzip" | "lz77";
   /** Minimum byte threshold before applying compression. Default 256 bytes. */
   compressionThresholdBytes?: number;
+  /** Keep small checkpoint diffs in the delta log instead of rewriting snapshots. */
+  maxIncrementalDiffBytes?: number;
+  /** Force a full snapshot after the persisted delta log reaches this size. */
+  maxRetainedDeltaBytes?: number;
   /** Clock injection for deterministic tests. */
   now?: () => number;
   /** Called after each successful compaction. */
@@ -866,12 +887,15 @@ export class SnapshotManager {
   private readonly compressSnapshots: boolean;
   private readonly compressionAlgorithm: "gzip" | "lz77";
   private readonly compressionThresholdBytes: number;
+  private readonly maxIncrementalDiffBytes: number;
+  private readonly maxRetainedDeltaBytes: number;
   private readonly now: () => number;
   private readonly onCompacted?: (snapshot: StoredSnapshot) => void;
   private readonly onError?: (error: unknown) => void;
 
   private lastStateVector: Uint8Array | null = null;
   private opsSinceSnapshot = 0;
+  private opsSinceCheckpoint = 0;
   private nextDeltaSeq = 1;
   private pendingDeltas: StoredDelta[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -891,6 +915,7 @@ export class SnapshotManager {
     if (this.destroyed || this.applyingBaseline) return;
 
     this.opsSinceSnapshot += 1;
+    this.opsSinceCheckpoint += 1;
     this.pendingDeltas.push({
       roomId: this.roomId,
       seq: this.nextDeltaSeq++,
@@ -899,7 +924,7 @@ export class SnapshotManager {
       createdAt: this.now(),
     });
 
-    if (this.opsSinceSnapshot >= this.opThreshold) {
+    if (this.opsSinceCheckpoint >= this.opThreshold) {
       void this.compact().catch((error) => this.reportError(error));
     }
   };
@@ -921,6 +946,14 @@ export class SnapshotManager {
     this.compressionThresholdBytes = Math.max(
       0,
       Math.floor(options.compressionThresholdBytes ?? 256),
+    );
+    this.maxIncrementalDiffBytes = Math.max(
+      0,
+      Math.floor(options.maxIncrementalDiffBytes ?? 4 * 1024),
+    );
+    this.maxRetainedDeltaBytes = Math.max(
+      0,
+      Math.floor(options.maxRetainedDeltaBytes ?? 64 * 1024),
     );
     this.now = options.now ?? Date.now;
     this.onCompacted = options.onCompacted;
@@ -947,7 +980,7 @@ export class SnapshotManager {
     if (this.destroyed || this.timer !== null || this.intervalMs <= 0) return;
     const timer: ReturnType<typeof setInterval> & { unref?: () => void } =
       setInterval(() => {
-        if (this.opsSinceSnapshot > 0) {
+        if (this.opsSinceCheckpoint > 0) {
           void this.compact().catch((error) => this.reportError(error));
         }
       }, this.intervalMs);
@@ -975,8 +1008,8 @@ export class SnapshotManager {
   }
 
   /**
-   * Consolidates the document into one snapshot, persists it, then safely
-   * purges every delta that the snapshot now supersedes.
+   * Keeps small diffs in the durable delta log. When a full checkpoint is
+   * needed, persists the merged snapshot before safely purging covered deltas.
    */
   public async compact(): Promise<StoredSnapshot> {
     if (this.compactionInFlight) return this.compactionInFlight;
@@ -991,10 +1024,16 @@ export class SnapshotManager {
 
       // Check previous checkpoint's state vector if available
       const currentStateVector = Y.encodeStateVector(this.doc);
+      const checkpointDiff = this.lastStateVector
+        ? Y.encodeStateAsUpdate(this.doc, this.lastStateVector)
+        : null;
       if (this.lastStateVector && stateVectorsEqual(this.lastStateVector, currentStateVector)) {
-        // No missing changes relative to the checkpoint; load existing snapshot if present
         const existing = await this.storage.loadSnapshot(this.roomId);
-        if (existing) {
+        if (
+          existing &&
+          isCompatibleSnapshot(existing, this.lastStateVector)
+        ) {
+          // No missing changes relative to the checkpoint.
           if (flushedThroughSeq > 0) {
             const releaseWrite = await this.gcLock.acquireWrite();
             try {
@@ -1004,6 +1043,10 @@ export class SnapshotManager {
             }
           }
           this.opsSinceSnapshot = Math.max(0, this.opsSinceSnapshot - flushedCount);
+          this.opsSinceCheckpoint = Math.max(
+            0,
+            this.opsSinceCheckpoint - flushedCount,
+          );
           return existing;
         }
       }
@@ -1011,12 +1054,55 @@ export class SnapshotManager {
       // Generate differential update relative to previous checkpoint if available
       let uncompressedUpdate: Uint8Array;
       if (this.lastStateVector) {
-        // Differential update containing only missing changes relative to checkpoint
-        const diffUpdate = Y.encodeStateAsUpdate(this.doc, this.lastStateVector);
         const existing = await this.storage.loadSnapshot(this.roomId);
         if (existing) {
-          const prevDecompressed = decompressSnapshot(existing);
-          uncompressedUpdate = Y.mergeUpdates([prevDecompressed.update, diffUpdate]);
+          const checkpointMatches = isCompatibleSnapshot(
+            existing,
+            this.lastStateVector,
+          );
+          const previousSnapshot = checkpointMatches
+            ? decompressSnapshot(existing)
+            : null;
+
+          if (previousSnapshot && checkpointDiff) {
+            const diffUpdate = checkpointDiff;
+            const mergedUpdate = Y.mergeUpdates([
+              previousSnapshot.update,
+              diffUpdate,
+            ]);
+            const retainedDeltas = await this.storage.listDeltas(this.roomId);
+            const retainedDeltaBytes = retainedDeltas.reduce(
+              (total, delta) => total + delta.update.byteLength,
+              0,
+            );
+            if (
+              this.maxIncrementalDiffBytes > 0 &&
+              diffUpdate.byteLength <= this.maxIncrementalDiffBytes &&
+              retainedDeltaBytes <= this.maxRetainedDeltaBytes
+            ) {
+              // Keep the changes in the existing delta log rather than
+              // uploading a replacement snapshot for a small state diff.
+              this.opsSinceCheckpoint = Math.max(
+                0,
+                this.opsSinceCheckpoint - flushedCount,
+              );
+              return {
+                roomId: this.roomId,
+                update: mergedUpdate,
+                stateVector: currentStateVector,
+                checksum: computeSnapshotChecksum(mergedUpdate),
+                opsAtSnapshot: this.opsSinceSnapshot,
+                createdAt: this.now(),
+                isCompressed: false,
+                uncompressedSize: mergedUpdate.byteLength,
+              };
+            }
+            uncompressedUpdate = mergedUpdate;
+          } else {
+            // Rebuild from the live document when the stored checkpoint no
+            // longer matches the state vector used to encode the diff.
+            uncompressedUpdate = Y.encodeStateAsUpdate(this.doc);
+          }
         } else {
           uncompressedUpdate = Y.encodeStateAsUpdate(this.doc);
         }
@@ -1098,6 +1184,10 @@ export class SnapshotManager {
       // Only retire the operations folded into this snapshot; keep counting
       // transactions that arrived while the async writes were in flight.
       this.opsSinceSnapshot = Math.max(0, this.opsSinceSnapshot - flushedCount);
+      this.opsSinceCheckpoint = Math.max(
+        0,
+        this.opsSinceCheckpoint - flushedCount,
+      );
       this.onCompacted?.(snapshot);
       return snapshot;
     })();

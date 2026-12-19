@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -22,8 +23,9 @@ void main() {
   });
 
   setUp(() async {
-    temporaryDirectory =
-        await Directory.systemTemp.createTemp('worksphere-booking-queue-');
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'worksphere-booking-queue-',
+    );
     stores.clear();
     workers.clear();
     connectivityStreams.clear();
@@ -95,10 +97,10 @@ void main() {
 
   test('persists offline reservation drafts in SQLite', () async {
     final store = await openStore();
-    final draft = await store.enqueue(
-      const {'venueId': 'venue-1', 'guests': 2},
-      idempotencyKey: 'booking-key-offline',
-    );
+    final draft = await store.enqueue(const {
+      'venueId': 'venue-1',
+      'guests': 2,
+    }, idempotencyKey: 'booking-key-offline');
 
     expect(draft.status, BookingDraftStatus.pending);
     final saved = await store.listDrafts();
@@ -116,11 +118,15 @@ void main() {
       api: api,
       connectivity: connectivity.stream,
     );
-    final draft = await worker.enqueueReservation(
-      const {'venueId': 'venue-2', 'guests': 1},
-    );
+    final draft = await worker.enqueueReservation(const {
+      'venueId': 'venue-2',
+      'guests': 1,
+    });
 
-    expect((await store.listDrafts()).single.status, BookingDraftStatus.pending);
+    expect(
+      (await store.listDrafts()).single.status,
+      BookingDraftStatus.pending,
+    );
     connectivity.add(true);
     final completed = await waitForStatus(
       store,
@@ -134,10 +140,9 @@ void main() {
 
   test('recovers drafts after reopening the persistent store', () async {
     final firstStore = await openStore();
-    final draft = await firstStore.enqueue(
-      const {'venueId': 'venue-3'},
-      idempotencyKey: 'booking-key-restart',
-    );
+    final draft = await firstStore.enqueue(const {
+      'venueId': 'venue-3',
+    }, idempotencyKey: 'booking-key-restart');
     await firstStore.close();
     stores.remove(firstStore);
 
@@ -150,90 +155,88 @@ void main() {
     expect(recovered.single.status, BookingDraftStatus.pending);
   });
 
-  test('preserves the idempotency key when retrying after a lost response',
-      () async {
-    final firstStore = await openStore();
-    final original = await firstStore.enqueue(
-      const {'venueId': 'venue-4'},
-      idempotencyKey: 'booking-key-retry',
-    );
-    await firstStore.close();
-    stores.remove(firstStore);
+  test(
+    'preserves the idempotency key when retrying after a lost response',
+    () async {
+      final firstStore = await openStore();
+      final original = await firstStore.enqueue(const {
+        'venueId': 'venue-4',
+      }, idempotencyKey: 'booking-key-retry');
+      await firstStore.close();
+      stores.remove(firstStore);
 
-    final reopenedStore = await openStore();
-    final connectivity = makeConnectivity();
-    final api = FakeReservationApi(
-      outcomes: [const SocketException('response lost'), null],
-      simulateIdempotentRemoteCreation: true,
-    );
-    makeWorker(
-      store: reopenedStore,
-      api: api,
-      connectivity: connectivity.stream,
-      retryBaseDelay: const Duration(milliseconds: 1),
-    );
-    connectivity.add(true);
+      final reopenedStore = await openStore();
+      final connectivity = makeConnectivity();
+      final api = FakeReservationApi(
+        outcomes: [const SocketException('response lost'), null],
+        simulateIdempotentRemoteCreation: true,
+      );
+      makeWorker(
+        store: reopenedStore,
+        api: api,
+        connectivity: connectivity.stream,
+        retryBaseDelay: const Duration(milliseconds: 1),
+      );
+      connectivity.add(true);
 
-    final completed = await waitForStatus(
-      reopenedStore,
-      original.idempotencyKey,
-      BookingDraftStatus.completed,
-    );
+      final completed = await waitForStatus(
+        reopenedStore,
+        original.idempotencyKey,
+        BookingDraftStatus.completed,
+      );
 
-    expect(api.keys, ['booking-key-retry', 'booking-key-retry']);
-    expect(api.remoteCreationCount, 1);
-    expect(completed.idempotencyKey, original.idempotencyKey);
-  });
+      expect(api.keys, ['booking-key-retry', 'booking-key-retry']);
+      expect(api.remoteCreationCount, 1);
+      expect(completed.idempotencyKey, original.idempotencyKey);
+    },
+  );
 
-  test('retries transient API errors and completes on a later attempt',
-      () async {
-    final store = await openStore();
-    final connectivity = makeConnectivity();
-    final api = FakeReservationApi(
-      outcomes: [
-        const BookingReservationApiException(
-          statusCode: 503,
-          isTransient: true,
-        ),
-        null,
-      ],
-    );
-    final worker = makeWorker(
-      store: store,
-      api: api,
-      connectivity: connectivity.stream,
-      retryBaseDelay: const Duration(milliseconds: 1),
-    );
-    final draft = await worker.enqueueReservation(
-      const {'venueId': 'venue-5'},
-    );
-    connectivity.add(true);
+  test(
+    'retries transient API errors and completes on a later attempt',
+    () async {
+      final store = await openStore();
+      final connectivity = makeConnectivity();
+      final api = FakeReservationApi(
+        outcomes: [
+          const BookingReservationApiException(
+            statusCode: 503,
+            isTransient: true,
+          ),
+          null,
+        ],
+      );
+      final worker = makeWorker(
+        store: store,
+        api: api,
+        connectivity: connectivity.stream,
+        retryBaseDelay: const Duration(milliseconds: 1),
+      );
+      final draft = await worker.enqueueReservation(const {
+        'venueId': 'venue-5',
+      });
+      connectivity.add(true);
 
-    final completed = await waitForStatus(
-      store,
-      draft.idempotencyKey,
-      BookingDraftStatus.completed,
-    );
+      final completed = await waitForStatus(
+        store,
+        draft.idempotencyKey,
+        BookingDraftStatus.completed,
+      );
 
-    expect(api.keys, [draft.idempotencyKey, draft.idempotencyKey]);
-    expect(completed.attemptCount, 2);
-  });
+      expect(api.keys, [draft.idempotencyKey, draft.idempotencyKey]);
+      expect(completed.attemptCount, 2);
+    },
+  );
 
   test('concurrent workers do not process the same draft twice', () async {
     final store = await openStore();
-    final draft = await store.enqueue(
-      const {'venueId': 'venue-6'},
-      idempotencyKey: 'booking-key-concurrent',
-    );
+    final draft = await store.enqueue(const {
+      'venueId': 'venue-6',
+    }, idempotencyKey: 'booking-key-concurrent');
     final connectivityA = makeConnectivity();
     final connectivityB = makeConnectivity();
     final apiA = FakeReservationApi(blockRequest: true);
     final apiB = FakeReservationApi();
-    makeWorker(
-      store: store,
-      api: apiA,
-      connectivity: connectivityA.stream,
-    );
+    makeWorker(store: store, api: apiA, connectivity: connectivityA.stream);
     final workerB = makeWorker(
       store: store,
       api: apiB,
@@ -248,7 +251,11 @@ void main() {
     expect(apiB.keys, isEmpty);
 
     apiA.finishRequest.complete();
-    await waitForStatus(store, draft.idempotencyKey, BookingDraftStatus.completed);
+    await waitForStatus(
+      store,
+      draft.idempotencyKey,
+      BookingDraftStatus.completed,
+    );
   });
 
   test('marks permanent API errors failed without retrying', () async {
@@ -267,9 +274,7 @@ void main() {
       api: api,
       connectivity: connectivity.stream,
     );
-    final draft = await worker.enqueueReservation(
-      const {'venueId': 'venue-7'},
-    );
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-7'});
     connectivity.add(true);
 
     final failed = await waitForStatus(
@@ -282,22 +287,185 @@ void main() {
     expect(failed.lastError, contains('HTTP 400'));
   });
 
-  test('sends the persisted idempotency key in the API request header',
-      () async {
-    final mockClient = MockClient((request) async {
-      expect(request.headers['Idempotency-Key'], 'persisted-key');
-      return http.Response('{}', 201);
-    });
-    final api = HttpBookingReservationApi(
-      baseUri: Uri.parse('https://worksphere.app'),
-      client: mockClient,
+  test('dead-letters a draft once transient retries hit maxAttempts', () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(
+      outcomes: List<Object?>.filled(
+        10,
+        const BookingReservationApiException(
+          statusCode: 503,
+          isTransient: true,
+        ),
+      ),
     );
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      maxAttempts: 3,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-9'});
+    connectivity.add(true);
 
-    await api.createReservation(
-      payload: const {'venueId': 'venue-8'},
-      idempotencyKey: 'persisted-key',
+    final failed = await waitForStatus(
+      store,
+      draft.idempotencyKey,
+      BookingDraftStatus.failed,
     );
+    // Give any stray retry timer a chance to fire before checking the count.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(api.keys, List<String>.filled(3, draft.idempotencyKey));
+    expect(failed.attemptCount, 3);
+    expect(failed.lastError, contains('HTTP 503'));
+    expect(failed.lastError, contains('Gave up after 3 attempts'));
+
+    await worker.refreshDrafts();
+    expect(worker.deadLetterDrafts.map((d) => d.idempotencyKey), [
+      draft.idempotencyKey,
+    ]);
   });
+
+  test(
+    'dead-lettered network failures do not claim they will be retried',
+    () async {
+      final store = await openStore();
+      final connectivity = makeConnectivity();
+      final api = FakeReservationApi(
+        outcomes: const [SocketException('offline')],
+      );
+      final worker = makeWorker(
+        store: store,
+        api: api,
+        connectivity: connectivity.stream,
+        maxAttempts: 1,
+      );
+      final draft = await worker.enqueueReservation(const {
+        'venueId': 'venue-10',
+      });
+      connectivity.add(true);
+
+      final failed = await waitForStatus(
+        store,
+        draft.idempotencyKey,
+        BookingDraftStatus.failed,
+      );
+
+      expect(failed.lastError, isNot(contains('will be retried')));
+      expect(failed.lastError, contains('Gave up after 1 attempt.'));
+    },
+  );
+
+  group('retryDelayFor', () {
+    BookingSyncWorker delayWorker({
+      required double randomValue,
+      Duration base = const Duration(seconds: 1),
+      Duration cap = const Duration(seconds: 30),
+    }) {
+      final connectivity = makeConnectivity();
+      final worker = BookingSyncWorker(
+        store: _UnusedDraftStore(),
+        api: FakeReservationApi(),
+        connectivityChanges: connectivity.stream,
+        retryBaseDelay: base,
+        maxRetryDelay: cap,
+        random: _FixedRandom(randomValue),
+        workerId: 'delay-worker',
+      );
+      workers.add(worker);
+      return worker;
+    }
+
+    test('grows exponentially up to maxRetryDelay', () {
+      // nextDouble() just under 1 gives the top of each jitter window.
+      final worker = delayWorker(randomValue: 0.999999);
+
+      expect(worker.retryDelayFor(1), const Duration(milliseconds: 999));
+      expect(worker.retryDelayFor(2), const Duration(milliseconds: 1999));
+      expect(worker.retryDelayFor(3), const Duration(milliseconds: 3999));
+      expect(worker.retryDelayFor(5), const Duration(milliseconds: 15999));
+      // 2^5 s = 32 s is capped at 30 s.
+      expect(worker.retryDelayFor(6), const Duration(milliseconds: 29999));
+      expect(worker.retryDelayFor(30), const Duration(milliseconds: 29999));
+    });
+
+    test('keeps at least half of the backoff when jitter is zero', () {
+      final worker = delayWorker(randomValue: 0);
+
+      expect(worker.retryDelayFor(1), const Duration(milliseconds: 500));
+      expect(worker.retryDelayFor(3), const Duration(milliseconds: 2000));
+      expect(worker.retryDelayFor(10), const Duration(seconds: 15));
+    });
+
+    test('spreads delays across the jitter window', () {
+      final low = delayWorker(randomValue: 0.1).retryDelayFor(4);
+      final high = delayWorker(randomValue: 0.9).retryDelayFor(4);
+
+      // attempt 4 -> 8 s backoff -> window [4 s, 8 s).
+      expect(low, const Duration(milliseconds: 4400));
+      expect(high, const Duration(milliseconds: 7600));
+      expect(low, lessThan(high));
+    });
+
+    test('never exceeds maxRetryDelay for very large attempt numbers', () {
+      final worker = delayWorker(
+        randomValue: 0.999999,
+        base: const Duration(milliseconds: 250),
+        cap: const Duration(minutes: 5),
+      );
+
+      for (var attempt = 1; attempt <= 64; attempt++) {
+        expect(
+          worker.retryDelayFor(attempt),
+          lessThanOrEqualTo(const Duration(minutes: 5)),
+        );
+      }
+    });
+
+    test('rejects invalid retry configuration', () {
+      final connectivity = makeConnectivity();
+      expect(
+        () => BookingSyncWorker(
+          store: _UnusedDraftStore(),
+          api: FakeReservationApi(),
+          connectivityChanges: connectivity.stream,
+          maxAttempts: 0,
+        ),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(
+        () => BookingSyncWorker(
+          store: _UnusedDraftStore(),
+          api: FakeReservationApi(),
+          connectivityChanges: connectivity.stream,
+          retryBaseDelay: const Duration(seconds: 10),
+          maxRetryDelay: const Duration(seconds: 5),
+        ),
+        throwsA(isA<AssertionError>()),
+      );
+    });
+  });
+
+  test(
+    'sends the persisted idempotency key in the API request header',
+    () async {
+      final mockClient = MockClient((request) async {
+        expect(request.headers['Idempotency-Key'], 'persisted-key');
+        return http.Response('{}', 201);
+      });
+      final api = HttpBookingReservationApi(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: mockClient,
+      );
+
+      await api.createReservation(
+        payload: const {'venueId': 'venue-8'},
+        idempotencyKey: 'persisted-key',
+      );
+    },
+  );
 }
 
 class FakeReservationApi implements BookingReservationApi {
@@ -339,4 +507,26 @@ class FakeReservationApi implements BookingReservationApi {
       }
     }
   }
+}
+
+class _FixedRandom implements Random {
+  _FixedRandom(this.value);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => (value * max).floor();
+
+  @override
+  bool nextBool() => value >= 0.5;
+}
+
+/// Store for tests that only exercise retry delay maths and never sync.
+class _UnusedDraftStore implements BookingDraftStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName} is not used here.');
 }

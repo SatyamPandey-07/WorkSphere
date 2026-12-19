@@ -5,18 +5,13 @@ import {
   AlertTriangle,
   Flame,
   ShieldAlert,
-  ArrowRight,
   MapPin,
   HeartPulse,
   PhoneCall,
   CheckCircle2,
   Compass,
   Footprints,
-  Activity,
-  Layers,
-  Sparkles,
   RefreshCw,
-  BellRing,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -37,7 +32,7 @@ export interface EmergencyEvacuationRouterProps {
 
 export function EmergencyEvacuationRouter({
   venueId = "venue-sf-01",
-  venueName = "Mission Focus Coworking & Cafe",
+  venueName: _venueName = "Mission Focus Coworking & Cafe",
   userSeatNumber: initialSeatNumber = "Desk A-14 (2nd Floor West)",
   userCoordinates: initialCoordinates = null,
   initialPlan = null,
@@ -48,7 +43,7 @@ export function EmergencyEvacuationRouter({
   const [userCoordinates, setUserCoordinates] = useState<{ x: number; y: number } | null>(
     initialCoordinates
   );
-  const [geolocationDenied, setGeolocationDenied] = useState<boolean>(false);
+  const [, setGeolocationDenied] = useState<boolean>(false);
   const [plan, setPlan] = useState<EvacuationPlan | null>(initialPlan);
   const [loading, setLoading] = useState<boolean>(!initialPlan);
   const isMountedRef = useRef<boolean>(true);

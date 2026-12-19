@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Zap,
   Plug,
@@ -11,14 +11,9 @@ import {
   Activity,
   ShieldCheck,
   RefreshCw,
-  Cpu,
-  Laptop,
-  Smartphone,
-  Tablet,
   Flag,
   Bell,
   BellRing,
-  BellOff,
   Radio,
 } from "lucide-react";
 import type {
@@ -39,7 +34,7 @@ export interface PowerGridReliabilityMonitorProps {
 
 export function PowerGridReliabilityMonitor({
   venueId = "venue-sf-01",
-  venueName = "Mission Focus Coworking & Cafe",
+  venueName: _venueName = "Mission Focus Coworking & Cafe",
   className = "",
   ...props
 }: PowerGridReliabilityMonitorProps) {
@@ -53,9 +48,7 @@ export function PowerGridReliabilityMonitor({
   const {
     isSupported: isPushSupported,
     isSubscribed: isPushSubscribed,
-    permission: pushPermission,
     subscribe: subscribePush,
-    unsubscribe: unsubscribePush,
     isLoading: isPushLoading,
   } = usePushNotifications();
 

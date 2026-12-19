@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -282,6 +283,194 @@ void main() {
     expect(failed.lastError, contains('HTTP 400'));
   });
 
+  test('dead-letters a draft once transient retries hit maxAttempts', () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(
+      outcomes: List<Object?>.filled(
+        10,
+        const BookingReservationApiException(
+          statusCode: 503,
+          isTransient: true,
+        ),
+      ),
+    );
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      maxAttempts: 3,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-9'});
+    connectivity.add(true);
+
+    final failed = await waitForStatus(
+      store,
+      draft.idempotencyKey,
+      BookingDraftStatus.failed,
+    );
+    // Give any stray retry timer a chance to fire before checking the count.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(api.keys, List<String>.filled(3, draft.idempotencyKey));
+    expect(failed.attemptCount, 3);
+    expect(failed.lastError, contains('HTTP 503'));
+    expect(failed.lastError, contains('Gave up after 3 attempts'));
+
+    await worker.refreshDrafts();
+    expect(worker.deadLetterDrafts.map((d) => d.idempotencyKey), [
+      draft.idempotencyKey,
+    ]);
+  });
+
+  test(
+    'dead-lettered network failures do not claim they will be retried',
+    () async {
+      final store = await openStore();
+      final connectivity = makeConnectivity();
+      final api = FakeReservationApi(
+        outcomes: const [SocketException('offline')],
+      );
+      final worker = makeWorker(
+        store: store,
+        api: api,
+        connectivity: connectivity.stream,
+        maxAttempts: 1,
+      );
+      final draft = await worker.enqueueReservation(const {
+        'venueId': 'venue-10',
+      });
+      connectivity.add(true);
+
+      final failed = await waitForStatus(
+        store,
+        draft.idempotencyKey,
+        BookingDraftStatus.failed,
+      );
+
+      expect(failed.lastError, isNot(contains('will be retried')));
+      expect(failed.lastError, contains('Gave up after 1 attempt.'));
+    },
+  );
+
+  group('retryDelayFor', () {
+    BookingSyncWorker delayWorker({
+      required double randomValue,
+      Duration base = const Duration(seconds: 1),
+      Duration cap = const Duration(seconds: 30),
+    }) {
+      final connectivity = makeConnectivity();
+      final worker = BookingSyncWorker(
+        store: _UnusedDraftStore(),
+        api: FakeReservationApi(),
+        connectivityChanges: connectivity.stream,
+        retryBaseDelay: base,
+        maxRetryDelay: cap,
+        random: _FixedRandom(randomValue),
+        workerId: 'delay-worker',
+      );
+      workers.add(worker);
+      return worker;
+    }
+
+    test('grows exponentially up to maxRetryDelay', () {
+      // nextDouble() just under 1 gives the top of each jitter window.
+      final worker = delayWorker(randomValue: 0.999999);
+
+      expect(worker.retryDelayFor(1), const Duration(milliseconds: 999));
+      expect(worker.retryDelayFor(2), const Duration(milliseconds: 1999));
+      expect(worker.retryDelayFor(3), const Duration(milliseconds: 3999));
+      expect(worker.retryDelayFor(5), const Duration(milliseconds: 15999));
+      // 2^5 s = 32 s is capped at 30 s.
+      expect(worker.retryDelayFor(6), const Duration(milliseconds: 29999));
+      expect(worker.retryDelayFor(30), const Duration(milliseconds: 29999));
+    });
+
+    test('keeps at least half of the backoff when jitter is zero', () {
+      final worker = delayWorker(randomValue: 0);
+
+      expect(worker.retryDelayFor(1), const Duration(milliseconds: 500));
+      expect(worker.retryDelayFor(3), const Duration(milliseconds: 2000));
+      expect(worker.retryDelayFor(10), const Duration(seconds: 15));
+    });
+
+    test('spreads delays across the jitter window', () {
+      final low = delayWorker(randomValue: 0.1).retryDelayFor(4);
+      final high = delayWorker(randomValue: 0.9).retryDelayFor(4);
+
+      // attempt 4 -> 8 s backoff -> window [4 s, 8 s).
+      expect(low, const Duration(milliseconds: 4400));
+      expect(high, const Duration(milliseconds: 7600));
+      expect(low, lessThan(high));
+    });
+
+    test('never exceeds maxRetryDelay for very large attempt numbers', () {
+      final worker = delayWorker(
+        randomValue: 0.999999,
+        base: const Duration(milliseconds: 250),
+        cap: const Duration(minutes: 5),
+      );
+
+      for (var attempt = 1; attempt <= 64; attempt++) {
+        expect(
+          worker.retryDelayFor(attempt),
+          lessThanOrEqualTo(const Duration(minutes: 5)),
+        );
+      }
+    });
+
+    test('waits at least 1 ms when the backoff is positive', () {
+      final low = delayWorker(
+        randomValue: 0,
+        base: const Duration(milliseconds: 1),
+      );
+      final high = delayWorker(
+        randomValue: 0.999999,
+        base: const Duration(milliseconds: 1),
+      );
+
+      expect(low.retryDelayFor(1), const Duration(milliseconds: 1));
+      expect(high.retryDelayFor(1), const Duration(milliseconds: 1));
+    });
+
+    test('keeps a zero delay when the base delay is zero', () {
+      final worker = delayWorker(randomValue: 0.5, base: Duration.zero);
+
+      expect(worker.retryDelayFor(1), Duration.zero);
+      expect(worker.retryDelayFor(5), Duration.zero);
+    });
+
+    test('rejects invalid retry configuration', () {
+      final connectivity = makeConnectivity();
+      BookingSyncWorker build({
+        int maxAttempts = 5,
+        Duration base = const Duration(seconds: 1),
+        Duration cap = const Duration(minutes: 5),
+      }) => BookingSyncWorker(
+        store: _UnusedDraftStore(),
+        api: FakeReservationApi(),
+        connectivityChanges: connectivity.stream,
+        maxAttempts: maxAttempts,
+        retryBaseDelay: base,
+        maxRetryDelay: cap,
+      );
+
+      expect(() => build(maxAttempts: 0), throwsArgumentError);
+      expect(
+        () => build(base: const Duration(milliseconds: -1)),
+        throwsArgumentError,
+      );
+      expect(
+        () => build(
+          base: const Duration(seconds: 10),
+          cap: const Duration(seconds: 5),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   test('sends the persisted idempotency key in the API request header',
       () async {
     final mockClient = MockClient((request) async {
@@ -339,4 +528,26 @@ class FakeReservationApi implements BookingReservationApi {
       }
     }
   }
+}
+
+class _FixedRandom implements Random {
+  _FixedRandom(this.value);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => (value * max).floor();
+
+  @override
+  bool nextBool() => value >= 0.5;
+}
+
+/// Store for tests that only exercise retry delay maths and never sync.
+class _UnusedDraftStore implements BookingDraftStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName} is not used here.');
 }

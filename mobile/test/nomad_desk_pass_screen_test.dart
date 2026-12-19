@@ -48,6 +48,49 @@ void main() {
     expect(find.byType(QrImageView), findsOneWidget);
   });
 
+  testWidgets('QR brightness toggle controls the high-contrast backdrop', (
+    tester,
+  ) async {
+    final pass = NomadDeskPass.forBooking(
+      bookingId: 'booking-contrast',
+      venueName: 'Nomad House',
+    );
+    final cache = _MemoryPassCache()..passes[pass.bookingId] = pass;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: NomadDeskPassScreen(bookingId: pass.bookingId, cache: cache),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    AnimatedContainer qrCard() => tester.widget<AnimatedContainer>(
+          find.byKey(const ValueKey('qr-contrast-card')),
+        );
+
+    expect(
+      (qrCard().decoration! as BoxDecoration).color,
+      Colors.white,
+    );
+    expect(
+      (qrCard().decoration! as BoxDecoration).border,
+      isNotNull,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('qr-brightness-toggle')));
+    await tester.pumpAndSettle();
+
+    expect(
+      (qrCard().decoration! as BoxDecoration).color,
+      isNot(Colors.white),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('qr-brightness-toggle')));
+    await tester.pumpAndSettle();
+    expect((qrCard().decoration! as BoxDecoration).color, Colors.white);
+  });
+
   testWidgets('long venue title does not overflow a narrow screen', (
     tester,
   ) async {

@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:local_auth/error_codes.dart' as auth_error;
 import 'package:local_auth/local_auth.dart';
 
 abstract interface class BiometricAuthenticator {
@@ -24,7 +26,9 @@ class LocalBiometricAuthenticator implements BiometricAuthenticator {
       _auth.getAvailableBiometrics();
 
   @override
-  Future<bool> authenticate() => _auth.authenticate(
+  Future<bool> authenticate() async {
+    try {
+      return await _auth.authenticate(
         localizedReason: 'Verify your identity to continue.',
         options: const AuthenticationOptions(
           biometricOnly: true,
@@ -32,6 +36,17 @@ class LocalBiometricAuthenticator implements BiometricAuthenticator {
           stickyAuth: true,
         ),
       );
+    } on PlatformException catch (error) {
+      if (error.code == auth_error.permanentlyLockedOut) {
+        throw const BiometricPermanentlyLockedOutException();
+      }
+      rethrow;
+    }
+  }
+}
+
+class BiometricPermanentlyLockedOutException implements Exception {
+  const BiometricPermanentlyLockedOutException();
 }
 
 class BiometricUnlockException implements Exception {
@@ -44,10 +59,14 @@ class BiometricUnlockException implements Exception {
 }
 
 class BiometricUnlockGuard {
-  BiometricUnlockGuard({BiometricAuthenticator? authenticator})
-      : _authenticator = authenticator ?? LocalBiometricAuthenticator();
+  BiometricUnlockGuard({
+    BiometricAuthenticator? authenticator,
+    Future<void> Function()? onPermanentLockout,
+  })  : _authenticator = authenticator ?? LocalBiometricAuthenticator(),
+        _onPermanentLockout = onPermanentLockout;
 
   final BiometricAuthenticator _authenticator;
+  final Future<void> Function()? _onPermanentLockout;
   Future<bool>? _inFlight;
 
   Future<bool> unlock() {
@@ -73,6 +92,9 @@ class BiometricUnlockGuard {
       final enrolled = await _authenticator.getAvailableBiometrics();
       if (!available || !supported || enrolled.isEmpty) return false;
       return await _authenticator.authenticate();
+    } on BiometricPermanentlyLockedOutException {
+      await _onPermanentLockout?.call();
+      return false;
     } catch (_) {
       return false;
     }

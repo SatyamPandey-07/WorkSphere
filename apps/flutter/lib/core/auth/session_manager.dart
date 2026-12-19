@@ -177,6 +177,9 @@ class SecureSessionManager {
     ]);
   }
 
+  /// Removes cached session credentials after the OS permanently locks biometrics.
+  Future<void> clearAfterBiometricLockout() => clear();
+
   bool _isExpired(DateTime expiry) => !expiry.isAfter(_clock().toUtc());
 
   bool _isJwt(String token) =>

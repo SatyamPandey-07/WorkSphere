@@ -15,8 +15,10 @@ Future<void> main() async {
       defaultValue: 'https://worksphere.app',
     ),
   );
-  final biometricGuard = BiometricUnlockGuard();
   final sessionManager = SecureSessionManager();
+  final biometricGuard = BiometricUnlockGuard(
+    onPermanentLockout: sessionManager.clearAfterBiometricLockout,
+  );
   final bookingRuntime = await BookingSyncRuntime.open(
     baseUri: apiBaseUri,
     unlockGuard: biometricGuard,

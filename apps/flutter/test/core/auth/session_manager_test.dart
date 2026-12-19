@@ -176,10 +176,42 @@ void main() {
     );
   });
 
+  test('clears cached credentials after permanent biometric lockout', () async {
+    final store = _MemoryStore();
+    final manager = SecureSessionManager(store: store, clock: () => now);
+    final token = _jwt(now.add(const Duration(hours: 1)));
+    await manager.saveCredentials(
+      accessToken: token,
+      expiresAt: now.add(const Duration(hours: 1)),
+      refreshToken: 'refresh-token',
+    );
+
+    final authenticator = _PermanentlyLockedOutAuthenticator();
+    final guard = BiometricUnlockGuard(
+      authenticator: authenticator,
+      onPermanentLockout: manager.clearAfterBiometricLockout,
+    );
+
+    await expectLater(
+      guard.requireUnlock(),
+      throwsA(isA<BiometricUnlockException>()),
+    );
+    expect(await manager.readCredentials(), isNull);
+    expect(store.values, isEmpty);
+  });
+
   test('deduplicates concurrent biometric prompts', () async {
     final auth = _BiometricStub();
     final guard = BiometricUnlockGuard(authenticator: auth);
     await Future.wait(<Future<bool>>[guard.unlock(), guard.unlock()]);
     expect(auth.calls, 1);
   });
+}
+
+class _PermanentlyLockedOutAuthenticator extends _BiometricStub {
+  @override
+  Future<bool> authenticate() async {
+    calls++;
+    throw const BiometricPermanentlyLockedOutException();
+  }
 }

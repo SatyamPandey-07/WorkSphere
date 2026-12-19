@@ -9,8 +9,6 @@ import { prisma } from "@/lib/prisma";
 import {
   computeVenuePowerGridSummary,
   type DeskPowerNode,
-  type PowerSocketType,
-  type OutletHealthStatus,
 } from "@/lib/telemetry/powerGridEngine";
 
 export async function GET(req: NextRequest) {
@@ -119,7 +117,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { seatId, issueType = "DEAD_NO_POWER", comment } = body;
+    const { seatId, issueType = "DEAD_NO_POWER" } = body;
 
     if (!seatId) {
       return NextResponse.json({ error: "seatId is required" }, { status: 400 });

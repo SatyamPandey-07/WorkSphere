@@ -6,7 +6,6 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { AutonomousConciergeEngine } from "@/lib/ai/autonomousConciergeEngine";
 
 export async function GET(req: NextRequest) {
   try {

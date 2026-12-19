@@ -4,7 +4,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { ReputationCircuit } from '@/core/zkp/ReputationCircuit';
 import { reputationWasm } from '@/lib/wasm-loader/reputation';
 
 export async function POST(request: NextRequest) {
@@ -17,8 +16,6 @@ export async function POST(request: NextRequest) {
         }
 
         // 1. Fetch the verification key (in production, load from secure storage or IPFS)
-        const circuit = new ReputationCircuit();
-        const paths = circuit.getArtifactPaths();
 
         // Mock vkey fetch
         const vkey = {

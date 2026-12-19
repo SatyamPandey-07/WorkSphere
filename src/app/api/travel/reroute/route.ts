@@ -5,18 +5,12 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { FlightTelemetryEngine } from '@/core/travel/FlightTelemetryEngine';
 import { ItineraryAutoRerouter } from '@/core/travel/ItineraryAutoRerouter';
 import { LoungeEscrow } from '@/core/ledger/LoungeEscrow';
 import { z } from 'zod';
 
 // Singleton instances for the server runtime
 const escrow = new LoungeEscrow();
-const telemetry = new FlightTelemetryEngine({
-    pollingIntervalMs: 60000,
-    delayThresholdMinutes: 45,
-    cancellationThreshold: 1
-});
 const rerouter = new ItineraryAutoRerouter(escrow);
 
 const WebhookSchema = z.object({

@@ -25,7 +25,7 @@ const routingEngine = new BaristaRoutingEngine(mockStations);
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { items, deskNumber, userId } = body;
+    const { items, deskNumber } = body;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Cart must contain at least one item.' }, { status: 400 });
@@ -70,7 +70,6 @@ export async function POST(req: NextRequest) {
 
     // 5. Push to PartyKit Room (Mocked HTTP call to PartyKit REST API)
     const partyKitRoomId = process.env.PARTYKIT_ROOM_ID || 'main-cafe';
-    const partyKitBaseUrl = process.env.PARTYKIT_BASE_URL || 'https://worksphere.partykit.dev';
     
     // Note: In a real app, use the PartyKit SDK or fetch to the room's REST endpoint
     console.log(`[API] Pushing order ${orderId} to PartyKit room ${partyKitRoomId}`);

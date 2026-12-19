@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ profile }, { status: 200 });
 }
 
-async function saveVenueAcousticProfile(profile: any): Promise<void> {
+async function saveVenueAcousticProfile(_profile: any): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 50));
 }
 

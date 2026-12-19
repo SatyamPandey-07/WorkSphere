@@ -17,11 +17,8 @@ import {
   venueAvailabilityCacheKey,
 } from "@/lib/cache/venueAvailabilityCache";
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
-
     // Curated day pass bundles available for instant booking
     const curatedBundles = [
       {

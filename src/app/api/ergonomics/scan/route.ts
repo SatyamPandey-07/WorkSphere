@@ -64,10 +64,10 @@ function calculateRiskScore(metrics: any): number {
     return score;
 }
 
-async function logErgonomicScan(data: any): Promise<void> {
+async function logErgonomicScan(_data: any): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 50));
 }
 
-async function updateVenueDeskScore(venueId: string, deskId: string, score: number): Promise<void> {
+async function updateVenueDeskScore(_venueId: string, _deskId: string, _score: number): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 50));
 }

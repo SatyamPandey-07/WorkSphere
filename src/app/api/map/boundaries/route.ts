@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   withGeoJsonCache,
-  STATIC_GEOJSON_CACHE_CONTROL,
   GEOJSON_CONTENT_TYPE,
-  generateETag,
-  isETagMatch,
-  create304Response,
 } from "@/lib/http/etag";
 
 export interface GeoJsonPolygonGeometry {

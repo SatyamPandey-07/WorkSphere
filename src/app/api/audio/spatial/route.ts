@@ -4,8 +4,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { readFile } from 'fs/promises';
-import path from 'path';
 
 export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
@@ -14,7 +12,6 @@ export async function GET(request: NextRequest) {
     try {
         // Mock file path for HRTF dataset
         // In production, this would read from public/audio/hrtf/
-        const mockFilePath = path.join(process.cwd(), 'public', 'audio', 'hrtf', `${profile}.wav`);
 
         // For scaffold, return a mock success response since the file doesn't exist
         return NextResponse.json({

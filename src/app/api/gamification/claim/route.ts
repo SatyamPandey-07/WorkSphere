@@ -7,8 +7,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { MerkleBadgeLedger, MerkleProof } from '@/core/ledger/MerkleBadgeLedger';
 
-// In-memory ledger for scaffold
-const ledger = new MerkleBadgeLedger();
 
 export async function POST(request: NextRequest) {
     try {

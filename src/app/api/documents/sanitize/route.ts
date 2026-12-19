@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { docId, sanitizedText, metadata } = body;
+    const { docId, sanitizedText } = body;
 
     if (!sanitizedText || typeof sanitizedText !== 'string') {
       return NextResponse.json({ error: 'Invalid sanitized payload' }, { status: 400 });

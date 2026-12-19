@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readFile } from 'fs/promises';
-import path from 'path';
 
 export async function GET(req: NextRequest) {
     const venueId = req.nextUrl.searchParams.get('venueId');
@@ -11,7 +9,6 @@ export async function GET(req: NextRequest) {
 
     try {
         // In a real app, this would fetch from S3/GCS or trigger a NeRF processing job
-        const filePath = path.join(process.cwd(), 'public', 'assets', 'venues', `${venueId}.splat`);
 
         // Mocking file existence check
         const fileExists = true; // await fileExistsCheck(filePath)

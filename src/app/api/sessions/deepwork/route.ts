@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DeepWorkScheduler } from '@/core/ai/DeepWorkScheduler';
 import { ContextSwitchingGuard } from '@/core/ai/ContextSwitchingGuard';
-import { SessionStatus, ContextRules, DeepWorkSession } from '@/types/deepwork';
+import { SessionStatus, DeepWorkSession } from '@/types/deepwork';
 
 // Mocked dependencies
 const mockCalendarEvents = [

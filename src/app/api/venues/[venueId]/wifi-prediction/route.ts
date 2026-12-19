@@ -169,15 +169,24 @@ export async function GET(
               ? `${hour - 12} PM`
               : `${hour} AM`;
 
-      const downloadSpeed = Math.round(avgDownload);
-      const uploadSpeed = Math.round(avgUpload);
-      const latencyMs = Math.round(avgLatency);
+      const downloadSpeed = Number.isFinite(avgDownload)
+        ? Math.max(0, Math.round(avgDownload))
+        : 0;
+      const calculatedUploadSpeed = Number.isFinite(avgUpload)
+        ? Math.round(avgUpload)
+        : 0;
+      const uploadWasClamped = calculatedUploadSpeed < 0.1;
+      const uploadSpeed = Math.max(0.1, calculatedUploadSpeed);
+      const latencyMs = Number.isFinite(avgLatency)
+        ? Math.max(0, Math.round(avgLatency))
+        : 0;
 
       predictions.push({
         time: timeLabel,
         speed: downloadSpeed,
         download: downloadSpeed,
         upload: uploadSpeed,
+        quality: uploadWasClamped ? "degraded" : "good",
         latency: latencyMs,
         crowd: crowdLevel,
         sampleCount: data.downloads.length,

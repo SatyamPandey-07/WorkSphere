@@ -17,6 +17,10 @@ class BookingReservationApiException implements Exception {
   String toString() => 'Reservation request failed (HTTP $statusCode).';
 }
 
+class BookingSyncDeferredException implements Exception {
+  const BookingSyncDeferredException();
+}
+
 abstract interface class BookingReservationApi {
   Future<void> createReservation({
     required Map<String, dynamic> payload,
@@ -30,18 +34,23 @@ class HttpBookingReservationApi implements BookingReservationApi {
     required http.Client client,
     this.unlockGuard,
     this.sessionManager,
+    this.deferWithoutBiometricUnlock = false,
   }) : _client = client;
 
   final Uri baseUri;
   final http.Client _client;
   final BiometricUnlockGuard? unlockGuard;
   final SecureSessionManager? sessionManager;
+  final bool deferWithoutBiometricUnlock;
 
   @override
   Future<void> createReservation({
     required Map<String, dynamic> payload,
     required String idempotencyKey,
   }) async {
+    if (deferWithoutBiometricUnlock && unlockGuard == null) {
+      throw const BookingSyncDeferredException();
+    }
     await unlockGuard?.requireUnlock();
     final token = await sessionManager?.getAccessToken();
     final response = await _client.post(

@@ -199,6 +199,24 @@ class _VenueMapViewState extends State<VenueMapView> {
           right: 12,
           child: _buildMapStatus(),
         ),
+        if (_venueMapController.hasPendingViewportSearch &&
+            !_venueMapController.isLoading)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 24,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: 'Search this area',
+                child: FilledButton.icon(
+                  onPressed: _venueMapController.searchThisArea,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search this area'),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

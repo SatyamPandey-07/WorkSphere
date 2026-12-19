@@ -245,3 +245,5 @@ export class OfflineSyncQueue<TPayload = unknown> {
     return { replayedIds, failedIds };
   }
 }
+
+export * from "./qrPasscardReplayGuard";

@@ -1,4 +1,7 @@
-import { PasscardReplayGuard, signCheckinTimestamp } from "@/lib/offline/syncQueue";
+import {
+  PasscardReplayGuard,
+  signCheckinTimestamp,
+} from "@/lib/offline/syncQueue";
 
 describe("PasscardReplayGuard", () => {
   const secret = "test-passcard-signing-secret";
@@ -13,11 +16,12 @@ describe("PasscardReplayGuard", () => {
       nowFn: () => now,
     });
 
-    const sig = signCheckinTimestamp("seat-A1", now, "nonce-1", secret);
+    const nonce1 = "0123456789abcdef0123456789abcdef";
+    const sig = signCheckinTimestamp("seat-A1", now, nonce1, secret);
     const first = guard.verifyAndConsume({
       seatId: "seat-A1",
       timestamp: now,
-      nonce: "nonce-1",
+      nonce: nonce1,
       signature: sig,
     });
     expect(first).toEqual({ valid: true });
@@ -25,19 +29,20 @@ describe("PasscardReplayGuard", () => {
     const replay = guard.verifyAndConsume({
       seatId: "seat-A1",
       timestamp: now,
-      nonce: "nonce-1",
+      nonce: nonce1,
       signature: sig,
     });
     expect(replay).toEqual({ valid: false, reason: "replayed_nonce" });
 
     // Once nonce TTL expires, a new scan with a fresh timestamp and nonce succeeds
     now += 35_000;
-    const sig2 = signCheckinTimestamp("seat-A1", now, "nonce-2", secret);
+    const nonce2 = "1123456789abcdef0123456789abcdef";
+    const sig2 = signCheckinTimestamp("seat-A1", now, nonce2, secret);
     expect(
       guard.verifyAndConsume({
         seatId: "seat-A1",
         timestamp: now,
-        nonce: "nonce-2",
+        nonce: nonce2,
         signature: sig2,
       }),
     ).toEqual({ valid: true });
@@ -57,8 +62,13 @@ describe("PasscardReplayGuard", () => {
       guard.verifyAndConsume({
         seatId: "seat-B2",
         timestamp: expiredTs,
-        nonce: "nonce-exp",
-        signature: signCheckinTimestamp("seat-B2", expiredTs, "nonce-exp", secret),
+        nonce: "2223456789abcdef0123456789abcdef",
+        signature: signCheckinTimestamp(
+          "seat-B2",
+          expiredTs,
+          "2223456789abcdef0123456789abcdef",
+          secret,
+        ),
       }),
     ).toEqual({ valid: false, reason: "timestamp_expired" });
 
@@ -67,21 +77,51 @@ describe("PasscardReplayGuard", () => {
       guard.verifyAndConsume({
         seatId: "seat-B2",
         timestamp: futureTs,
-        nonce: "nonce-fut",
-        signature: signCheckinTimestamp("seat-B2", futureTs, "nonce-fut", secret),
+        nonce: "3333456789abcdef0123456789abcdef",
+        signature: signCheckinTimestamp(
+          "seat-B2",
+          futureTs,
+          "3333456789abcdef0123456789abcdef",
+          secret,
+        ),
       }),
     ).toEqual({ valid: false, reason: "timestamp_future_skew" });
 
-    const validSig = signCheckinTimestamp("seat-B2", now, "nonce-tamper", secret);
+    const validNonce = "4444456789abcdef0123456789abcdef";
+    const validSig = signCheckinTimestamp("seat-B2", now, validNonce, secret);
     const tamperedSig =
       validSig.slice(0, -2) + (validSig.endsWith("00") ? "ff" : "00");
     expect(
       guard.verifyAndConsume({
         seatId: "seat-B2",
         timestamp: now,
-        nonce: "nonce-tamper",
+        nonce: validNonce,
         signature: tamperedSig,
       }),
     ).toEqual({ valid: false, reason: "invalid_signature" });
+  });
+
+  it("rejects malformed replay nonces before checking their signatures", () => {
+    const now = 1_700_000_000_000;
+    const guard = new PasscardReplayGuard({
+      secretKey: secret,
+      nowFn: () => now,
+    });
+
+    for (const nonce of [
+      "not-hex",
+      "a".repeat(31),
+      "a".repeat(34),
+      "A".repeat(32),
+    ]) {
+      expect(
+        guard.verifyAndConsume({
+          seatId: "seat-C3",
+          timestamp: now,
+          nonce,
+          signature: "invalid-signature",
+        }),
+      ).toEqual({ valid: false, reason: "malformed_nonce" });
+    }
   });
 });

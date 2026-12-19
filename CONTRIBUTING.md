@@ -36,6 +36,7 @@ Please read our [Code of Conduct](CODE_OF_CONDUCT.md) before contributing to hel
 ## Testing Guidelines
 
 For standard mocking patterns (Clerk auth, Leaflet maps, Web Workers, IndexedDB, Next.js router) and instructions on avoiding memory leaks in Jest, refer to the [WorkSphere Testing Playbook](docs/TESTING_PLAYBOOK.md).
+For the relationship between the Flutter packages and their local formatting, analysis, and test commands, see the [Flutter App Layout and Local Checks Guide](docs/guides/FLUTTER_APP_LAYOUT_AND_TESTING.md).
 
 ## Mentor PR Review Slots & Triage (WoC 2027)
 

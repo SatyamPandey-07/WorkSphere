@@ -11,6 +11,15 @@ class SseEvent {
   final String? id;
 }
 
+class SseConnectionException implements Exception {
+  const SseConnectionException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'SseConnectionException: $message';
+}
+
 /// Owns the HTTP connection, body subscription, heartbeat timer, and
 /// reconnect timer for an SSE stream. The owner must call [dispose] from its
 /// widget's dispose method.
@@ -18,18 +27,25 @@ class SseClient {
   SseClient({
     required this.uri,
     http.Client? httpClient,
+    http.Client? client,
+    Duration inactivityTimeout = const Duration(seconds: 45),
+    Duration? heartbeatTimeout,
     this.initialReconnectDelay = const Duration(seconds: 1),
     this.maxReconnectDelay = const Duration(seconds: 30),
-  }) : _httpClient = httpClient ?? http.Client();
+  }) : assert(httpClient == null || client == null),
+       _httpClient = httpClient ?? client ?? http.Client(),
+       inactivityTimeout = heartbeatTimeout ?? inactivityTimeout;
 
   final Uri uri;
   final Duration initialReconnectDelay;
   final Duration maxReconnectDelay;
+  final Duration inactivityTimeout;
   final http.Client _httpClient;
   final StreamController<SseEvent> _events =
       StreamController<SseEvent>.broadcast();
 
-  StreamSubscription<String>? _bodySubscription;
+  StreamSubscription<SseEvent>? _bodySubscription;
+  Timer? _inactivityTimer;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   String? _lastEventId;
@@ -67,16 +83,20 @@ class SseClient {
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.stream.drain<void>();
-        throw StateError('SSE request failed with HTTP ${response.statusCode}.');
+        throw StateError(
+          'SSE request failed with HTTP ${response.statusCode}.',
+        );
       }
 
       _reconnectAttempt = 0;
-      _bodySubscription = _parse(response.stream).listen(
-        _onEvent,
-        onError: _onConnectionFailure,
-        onDone: _onConnectionClosed,
-        cancelOnError: true,
-      );
+      _bodySubscription =
+          _parse(response.stream, onActivity: _resetInactivityWatchdog).listen(
+            _onEvent,
+            onError: _onConnectionFailure,
+            onDone: _onConnectionClosed,
+            cancelOnError: true,
+          );
+      _resetInactivityWatchdog();
     } catch (error, stackTrace) {
       _onConnectionFailure(error, stackTrace);
     } finally {
@@ -84,7 +104,10 @@ class SseClient {
     }
   }
 
-  Stream<SseEvent> _parse(Stream<List<int>> bytes) async* {
+  Stream<SseEvent> _parse(
+    Stream<List<int>> bytes, {
+    required void Function() onActivity,
+  }) async* {
     String? eventName;
     String? eventId;
     final data = <String>[];
@@ -103,7 +126,9 @@ class SseClient {
       pending.add(event);
     }
 
-    await for (final line in utf8.decoder.bind(bytes).transform(const LineSplitter())) {
+    await for (final line
+        in utf8.decoder.bind(bytes).transform(const LineSplitter())) {
+      onActivity();
       if (line.isEmpty) {
         dispatch();
         while (pending.isNotEmpty) yield pending.removeAt(0);
@@ -132,15 +157,52 @@ class SseClient {
   }
 
   void _onConnectionClosed() {
+    _cancelInactivityWatchdog();
     _bodySubscription = null;
     _scheduleReconnect();
   }
 
   void _onConnectionFailure(Object error, [StackTrace? stackTrace]) {
     if (_disposed) return;
+    _cancelInactivityWatchdog();
     _bodySubscription = null;
-    if (!_events.isClosed) _events.addError(error, stackTrace ?? StackTrace.current);
+    if (!_events.isClosed)
+      _events.addError(error, stackTrace ?? StackTrace.current);
     _scheduleReconnect();
+  }
+
+  void _resetInactivityWatchdog() {
+    if (_disposed || _bodySubscription == null) return;
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer(inactivityTimeout, _onInactivityTimeout);
+  }
+
+  void _cancelInactivityWatchdog() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+  }
+
+  void _onInactivityTimeout() {
+    _inactivityTimer = null;
+    final subscription = _bodySubscription;
+    if (_disposed || subscription == null) return;
+
+    _bodySubscription = null;
+    if (!_events.isClosed) {
+      _events.addError(
+        SseConnectionException(
+          'No SSE data or heartbeat received within $inactivityTimeout.',
+        ),
+      );
+    }
+    unawaited(() async {
+      try {
+        await subscription.cancel();
+      } catch (_) {
+        // Reconnect even when cancelling a stalled transport reports an error.
+      }
+      _scheduleReconnect();
+    }());
   }
 
   void _scheduleReconnect() {
@@ -161,6 +223,7 @@ class SseClient {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _cancelInactivityWatchdog();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     await _bodySubscription?.cancel();

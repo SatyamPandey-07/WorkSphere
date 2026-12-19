@@ -209,4 +209,94 @@ describe("GET /api/venues/[venueId]/wifi-prediction", () => {
       codeSyncReady: true,
     });
   });
+
+  it.each([
+    ["negative upload", -10],
+    ["zero upload", 0],
+    ["upload below the minimum", 0.05],
+  ])("clamps %s to 0.1 Mbps and marks it degraded", async (_label, upload) => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_clamped_upload",
+      name: "Clamped Upload Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download: 50,
+          upload,
+          latency: 10,
+          crowdLevel: "quiet",
+          timestamp: new Date("2026-11-20T09:00:00Z"),
+        },
+      ],
+    });
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/venues/venue_clamped_upload/wifi-prediction"),
+      { params: Promise.resolve({ venueId: "venue_clamped_upload" }) },
+    );
+    const data = await res.json();
+
+    expect(data.predictions[0].upload).toBe(0.1);
+    expect(data.predictions[0].quality).toBe("degraded");
+  });
+
+  it("keeps normal positive upload predictions and quality unchanged", async () => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_normal_upload",
+      name: "Normal Upload Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download: 50,
+          upload: 25,
+          latency: 10,
+          crowdLevel: "quiet",
+          timestamp: new Date("2026-11-20T09:00:00Z"),
+        },
+      ],
+    });
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/venues/venue_normal_upload/wifi-prediction"),
+      { params: Promise.resolve({ venueId: "venue_normal_upload" }) },
+    );
+    const data = await res.json();
+
+    expect(data.predictions[0].upload).toBe(25);
+    expect(data.predictions[0].quality).toBe("good");
+  });
+
+  it("handles extreme poor signal and packet loss without non-finite values", async () => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_extreme_signal",
+      name: "Extreme Signal Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download: 50,
+          upload: 0,
+          latency: 10,
+          rssiDbm: -95,
+          packetLoss: 50,
+          interference: Number.POSITIVE_INFINITY,
+          distance: Number.NaN,
+          crowdLevel: "busy",
+          timestamp: new Date("2026-11-20T09:00:00Z"),
+        },
+      ],
+    });
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/venues/venue_extreme_signal/wifi-prediction"),
+      { params: Promise.resolve({ venueId: "venue_extreme_signal" }) },
+    );
+    const data = await res.json();
+
+    expect(data.rssiSummary.avgRssiDbm).toBe(-95);
+    expect(data.predictions[0].upload).toBe(0.1);
+    expect(JSON.stringify(data)).not.toMatch(/NaN|Infinity/);
+    Object.values(data.predictions[0]).forEach((value) => {
+      if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
+    });
+  });
 });

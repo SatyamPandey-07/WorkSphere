@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -166,6 +167,14 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
     }
   }
 
+  Future<void> _copyBookingId(String bookingId) async {
+    await Clipboard.setData(ClipboardData(text: bookingId));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Booking ID copied')),
+    );
+  }
+
   Future<Uint8List?> _createQrImage(String payload) async {
     try {
       final imageData = await QrPainter(
@@ -242,16 +251,39 @@ class _NomadDeskPassScreenState extends State<NomadDeskPassScreen> {
                                                 ),
                                           ),
                                           const SizedBox(height: 6),
-                                          SelectableText(
-                                            pass.bookingId,
-                                            key: const ValueKey('booking-id'),
-                                            textAlign: TextAlign.center,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .headlineSmall
-                                                ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.w700),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Flexible(
+                                                child: SelectableText(
+                                                  pass.bookingId,
+                                                  key: const ValueKey(
+                                                    'booking-id',
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .headlineSmall
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                key: const ValueKey(
+                                                  'copy-booking-id',
+                                                ),
+                                                tooltip: 'Copy booking ID',
+                                                onPressed: () => _copyBookingId(
+                                                  pass.bookingId,
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.content_copy,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                           const SizedBox(height: 8),
                                           Row(

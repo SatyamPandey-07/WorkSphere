@@ -18,7 +18,7 @@ export interface PrivacyWasmModule {
 // In a real Next.js app, this would use `fetch` to get the .wasm file and `WebAssembly.instantiate`.
 
 class MockWasmInstance implements PrivacyWasmModule {
-    processGazeFrame(buffer: Uint8Array, width: number, height: number) {
+    processGazeFrame(buffer: Uint8Array, _width: number, _height: number) {
         // Simulate processing delay
         const start = performance.now();
         while (performance.now() - start < 2) { } // 2ms mock processing
@@ -33,7 +33,7 @@ class MockWasmInstance implements PrivacyWasmModule {
         };
     }
 
-    detectShoulderSurfing(faceData: Float32Array, numFaces: number, primaryIndex: number): boolean {
+    detectShoulderSurfing(faceData: Float32Array, numFaces: number, _primaryIndex: number): boolean {
         // Simulate detection logic
         if (numFaces > 1) {
             // 30% chance of detecting a shoulder surfer for demonstration

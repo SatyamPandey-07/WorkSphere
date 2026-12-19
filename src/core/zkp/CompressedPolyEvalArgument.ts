@@ -6,7 +6,7 @@
  * Produces succinct O(log d) proofs with logarithmic verification complexity.
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash } from 'crypto';
 
 export const COMPRESSED_EVAL_PRIME = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 

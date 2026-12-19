@@ -201,7 +201,8 @@ export class ZKRangeVerifier {
     transcript.append('S', S);
 
     // Challenges y, z
-    const y = transcript.challengeScalar('y');
+    // y is drawn to advance the transcript; z depends on it.
+    transcript.challengeScalar('y');
     const z = transcript.challengeScalar('z');
 
     // 3. Polynomial t(X) coefficients

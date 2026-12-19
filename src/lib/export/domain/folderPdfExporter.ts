@@ -6,7 +6,6 @@
 
 import {
   PdfDocumentBuilder,
-  drawSafeText,
   safeText,
 } from "../pdfBuilder";
 import { rgb } from "pdf-lib";

@@ -7,7 +7,6 @@
 import { Message } from "@/components/chat/ChatMessages";
 import {
   PdfDocumentBuilder,
-  drawSafeText,
   safeText,
 } from "../pdfBuilder";
 import { rgb } from "pdf-lib";

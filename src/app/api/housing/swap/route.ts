@@ -106,7 +106,9 @@ async function handleBatchSync(req: NextRequest) {
     return NextResponse.json({ updatedRecords: body.records || [] }, { status: 200 });
 }
 
-async function handleDisputeCheck(_req: NextRequest) {
+async function handleDisputeCheck(req: NextRequest) {
+    // Parse the body so malformed JSON still fails as before.
+    await req.json();
     // Mock dispute check
     return NextResponse.json({ disputedIds: [] }, { status: 200 });
 }

@@ -77,7 +77,9 @@ class VenueMapController extends ChangeNotifier {
       if (!_initialFetchStarted) {
         _debounceTimer = Timer(debounceDuration, () {
           _debounceTimer = null;
-          unawaited(_loadViewport(viewport, zoom: zoom));
+          if (_lastFetchedViewport == null && !_initialFetchStarted) {
+            unawaited(_loadViewport(_viewport ?? viewport, zoom: _zoom));
+          }
         });
       }
       _notifyIfAlive();

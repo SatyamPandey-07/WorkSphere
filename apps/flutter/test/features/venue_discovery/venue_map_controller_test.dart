@@ -76,6 +76,35 @@ void main() {
       },
     );
 
+    test(
+      'does not auto-fetch a queued viewport after the initial fetch succeeds',
+      () async {
+        final initialResponse = Completer<List<VenueSummary>>();
+        final requested = <VenueViewport>[];
+        final controller = VenueMapController(
+          debounceDuration: const Duration(milliseconds: 20),
+          fetchVenues: (viewport) {
+            requested.add(viewport);
+            return requested.length == 1
+                ? initialResponse.future
+                : Future.value(const []);
+          },
+        );
+        addTearDown(controller.dispose);
+
+        controller.updateViewport(firstViewport, zoom: 12);
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        expect(requested, [firstViewport]);
+
+        controller.updateViewport(secondViewport, zoom: 12);
+        initialResponse.complete(const []);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(requested, [firstViewport]);
+        expect(controller.hasPendingViewportSearch, isTrue);
+      },
+    );
+
     test('shows pending search only after meaningful viewport drift', () async {
       final controller = VenueMapController(
         debounceDuration: const Duration(days: 1),

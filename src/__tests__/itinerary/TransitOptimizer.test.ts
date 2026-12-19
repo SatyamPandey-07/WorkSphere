@@ -1,7 +1,6 @@
 import {
   TransitOptimizer,
   TransitLeg,
-  MODALITY_CARBON_FACTORS,
 } from '../../core/itinerary/TransitOptimizer';
 
 describe('TransitOptimizer', () => {

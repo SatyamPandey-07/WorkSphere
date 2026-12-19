@@ -1,7 +1,5 @@
 import {
   SpotPricingAuctioneer,
-  SpotPool,
-  SpotBid,
 } from '../../core/pricing/SpotPricingAuctioneer';
 
 describe('SpotPricingAuctioneer', () => {

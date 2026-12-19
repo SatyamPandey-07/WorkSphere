@@ -1,6 +1,6 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { FallbackMap, FallbackMapProps } from "@/components/ar/FallbackMap";
+import { FallbackMap } from "@/components/ar/FallbackMap";
 import DefaultFallbackMap from "@/components/ar/FallbackMap";
 import type { Vector3 } from "@/types/ar";
 

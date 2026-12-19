@@ -1,7 +1,6 @@
 import {
   SmartCafeEngine,
   SAMPLE_CAFE_MENU,
-  type MenuItem,
   type OrderItemInput,
 } from "@/lib/cafe/smartCafeEngine";
 

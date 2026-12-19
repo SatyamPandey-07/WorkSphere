@@ -6,7 +6,6 @@
 
 import {
   MeshTopologyCoordinator,
-  PeerNode,
 } from '../../core/p2p/MeshTopologyCoordinator';
 
 describe('MeshTopologyCoordinator & P2P Mesh Routing Suite', () => {

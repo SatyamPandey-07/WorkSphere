@@ -4,7 +4,6 @@ import "@testing-library/jest-dom";
 import {
   MobileVenueDrawer,
   SNAP_PERCENTAGES,
-  DrawerSnapPoint,
 } from "@/components/ui/MobileVenueDrawer";
 import type { MapMarker } from "@/types/map";
 
@@ -20,9 +19,6 @@ jest.mock("framer-motion", () => {
           className,
           style,
           drag,
-          dragConstraints,
-          dragElastic,
-          onDragEnd,
           "data-testid": dataTestId,
           "data-snap-point": dataSnapPoint,
           ...rest

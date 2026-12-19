@@ -9,8 +9,6 @@ import {
   setStoredCrtPhosphor,
   getStoredHudCursor,
   setStoredHudCursor,
-  applyCrtPhosphorDOM,
-  applyHudCursorDOM,
 } from "@/components/settings/ThemeSelector";
 
 describe("ThemeSelector utility functions", () => {

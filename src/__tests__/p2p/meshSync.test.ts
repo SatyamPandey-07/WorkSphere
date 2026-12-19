@@ -79,7 +79,7 @@ describe("MeshSyncProtocol Acceptance Criteria (#7231)", () => {
     const peerA = new MeshSyncProtocol([review1]);
     const peerB = new MeshSyncProtocol([]);
 
-    const { ch1, ch2 } = createMockChannelPair();
+    const { ch2 } = createMockChannelPair();
     peerA.registerDataChannel(ch1);
     peerB.registerDataChannel(ch2);
 
@@ -112,7 +112,7 @@ describe("MeshSyncProtocol Acceptance Criteria (#7231)", () => {
     expect(isSigValid).toBe(false);
 
     const peer = new MeshSyncProtocol([]);
-    const { ch1, ch2 } = createMockChannelPair();
+    const { ch2 } = createMockChannelPair();
     peer.registerDataChannel(ch2);
 
     // Send tampered review directly

@@ -5,8 +5,6 @@ import { ChatTimestampFormatToggle } from "@/components/settings/ChatTimestampFo
 import {
   CHAT_TIMESTAMP_FORMAT_STORAGE_KEY,
   CHAT_TIMESTAMP_FORMAT_CHANGE_EVENT,
-  getChatTimestampFormat,
-  setChatTimestampFormat,
 } from "@/lib/chatTimestamps";
 
 describe("ChatTimestampFormatToggle", () => {

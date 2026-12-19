@@ -343,7 +343,7 @@ describe("Map Marker Accessibility (Issue #3446)", () => {
       expect(venueMarkers.length).toBe(3);
 
       // Traversal simulation: each marker is focusable in tab sequence
-      venueMarkers.forEach((marker, index) => {
+      venueMarkers.forEach((marker) => {
         marker.focus();
         expect(document.activeElement).toBe(marker);
         expect(marker).toHaveAttribute("tabindex", "0");

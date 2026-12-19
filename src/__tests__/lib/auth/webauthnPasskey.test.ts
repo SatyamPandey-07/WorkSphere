@@ -14,8 +14,6 @@ import {
 } from "@/lib/auth/webauthnPasskey";
 
 describe("webauthnPasskey utility", () => {
-  const originalWindow = global.window;
-  const originalNavigator = global.navigator;
 
   afterEach(() => {
     jest.restoreAllMocks();

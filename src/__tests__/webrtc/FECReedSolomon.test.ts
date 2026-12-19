@@ -73,7 +73,6 @@ describe('FECReedSolomon (WebRTC Forward Error Correction)', () => {
     });
 
     it('reconstructs missing data shards when 2 data packets are dropped', () => {
-      const shardSize = 8;
       const dataShards: Uint8Array[] = [
         new Uint8Array([10, 11, 12, 13, 14, 15, 16, 17]),
         new Uint8Array([20, 21, 22, 23, 24, 25, 26, 27]),

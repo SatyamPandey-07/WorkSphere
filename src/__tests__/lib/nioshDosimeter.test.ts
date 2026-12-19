@@ -3,7 +3,6 @@ import {
   calculateNioshAllowableMinutes,
   calculateNioshAllowableSeconds,
   calculateNioshDose,
-  calculateNioshDoseFromSeconds,
   calculateCumulativeNioshDose,
   getDoseStatus,
   recordNoiseExposure,

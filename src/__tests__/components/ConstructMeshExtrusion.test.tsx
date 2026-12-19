@@ -126,7 +126,7 @@ describe('ConstructMeshExtrusion Component', () => {
       send = mockSend;
       close = mockClose;
 
-      constructor(url: string) {
+      constructor(_url: string) {
         socketInstance = this;
       }
     }

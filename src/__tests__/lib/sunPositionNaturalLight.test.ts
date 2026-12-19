@@ -1,5 +1,5 @@
 import {
-  calculateSunPosition,
+
   computeRelativeSunAngle,
   recommendNaturalLightDesks,
   BEST_NATURAL_LIGHT_BADGE,

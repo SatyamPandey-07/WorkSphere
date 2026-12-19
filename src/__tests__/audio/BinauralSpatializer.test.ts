@@ -6,8 +6,7 @@
 
 import {
   BinauralSpatializer,
-  type Vector3,
-  type ListenerOrientation
+  type Vector3
 } from '../../core/audio/BinauralSpatializer';
 
 describe('BinauralSpatializer 3D Audio Processing Engine', () => {

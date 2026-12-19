@@ -4,7 +4,6 @@ import "@testing-library/jest-dom";
 import PasskeySignInButton, {
   isConditionalMediationSupported,
   performNavigation,
-  verifyAuthResponse,
 } from "@/components/auth/PasskeySignInButton";
 import * as simpleWebAuthn from "@simplewebauthn/browser";
 

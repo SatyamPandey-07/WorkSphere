@@ -190,7 +190,7 @@ describe("Distributed SeatHoldLock Library & Redis WebLocks (#3522)", () => {
     it("times out and aborts when navigator.locks.request hangs indefinitely", async () => {
       // Mock request that never fulfills
       let abortSignalPassed: AbortSignal | undefined;
-      const hangingMockRequest = jest.fn((name, options, cb) => {
+      const hangingMockRequest = jest.fn((name, options, _cb) => {
         abortSignalPassed = options?.signal;
         return new Promise(() => {}); // never resolves
       });

@@ -2,12 +2,10 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   CurrencyExchangeLedger,
   SCALE,
-  AccountType,
   EscrowStatus,
 } from '../../core/finance/CurrencyExchangeLedger';
 import type {
   FXSwapRequest,
-  EscrowAgreement,
 } from '../../core/finance/CurrencyExchangeLedger';
 
 describe('CurrencyExchangeLedger - Multi-Currency Fixed-Point Accounting', () => {

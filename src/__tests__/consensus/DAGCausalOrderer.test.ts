@@ -30,7 +30,7 @@ describe('DAGCausalOrderer', () => {
     expect(replicaB.insertVertex(anchor).accepted).toBe(true);
 
     const outA = replicaA.commitAnchor(anchor.digest);
-    const outB = replicaB.commitAnchor(anchor.digest);
+    replicaB.commitAnchor(anchor.digest);
 
     expect(outA.totalCommittedCount).toBe(8); // 4 (r1) + 3 (r2) + 1 (r3)
     const report = DAGCausalOrderer.verifyTotalOrderConsistency(

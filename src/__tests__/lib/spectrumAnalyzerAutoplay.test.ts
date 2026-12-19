@@ -3,7 +3,6 @@ import {
   analyzeFrequencyBands,
   analyzeTimeDomainBands,
   getFrequencyProfile,
-  AudioContextAutoplayState,
   LOW_BAND_MIN_HZ,
   LOW_BAND_MAX_HZ,
   MID_BAND_MIN_HZ,

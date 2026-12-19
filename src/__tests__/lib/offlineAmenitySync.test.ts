@@ -8,7 +8,6 @@ import {
   submitAmenityVoteOptimistic,
   setupOfflineAmenitySync,
   resetSyncDb,
-  AMENITY_VOTE_STORE,
 } from "@/lib/offlineSync";
 
 describe("Offline Amenity Votes Background Sync Queue", () => {

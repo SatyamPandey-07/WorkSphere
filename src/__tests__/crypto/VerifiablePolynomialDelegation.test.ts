@@ -2,12 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   VerifiablePolynomialDelegation,
   DelegationFieldMath,
-  DELEGATION_PRIME,
 } from '../../core/crypto/VerifiablePolynomialDelegation';
 
 describe('VerifiablePolynomialDelegation', () => {
   const engine = new VerifiablePolynomialDelegation();
-  const srs = engine.setup(64, 42n);
+  engine.setup(64, 42n);
 
   it('performs accurate modular arithmetic', () => {
     const a = 123456789n;

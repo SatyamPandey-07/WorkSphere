@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   PipelinedBFTCoordinator,
-  type PipelinedBlock,
   type ValidatorVote,
 } from '../../core/consensus/PipelinedBFTCoordinator';
 

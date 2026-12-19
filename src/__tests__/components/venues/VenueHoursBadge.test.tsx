@@ -6,7 +6,6 @@ import {
   formatCountdown,
   isSchedule24Seven,
   isWindow24Hours,
-  getVenueOpeningStatus,
 } from "@/lib/venues/hours";
 
 describe("VenueHoursBadge & dynamic opening countdown", () => {

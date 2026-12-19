@@ -57,7 +57,7 @@ describe('AsynchronousReliableBroadcast', () => {
       const results = cluster.runBroadcast('node_0', broadcastId, payload);
 
       expect(results.size).toBe(4);
-      for (const [nodeId, delivered] of results) {
+      for (const [, delivered] of results) {
         expect(delivered).toBe(payload);
       }
     });

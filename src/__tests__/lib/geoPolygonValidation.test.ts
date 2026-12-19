@@ -4,7 +4,6 @@ import {
   doSegmentsIntersect,
   hasPolygonSelfIntersection,
   validatePolygonRing,
-  computeConvexHull,
   repairSelfIntersectingPolygon,
   ensureCounterClockwise,
   generateFolderBoundingPolygon,

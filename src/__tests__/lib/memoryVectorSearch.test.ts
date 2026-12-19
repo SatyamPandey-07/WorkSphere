@@ -2,7 +2,6 @@ import {
   generateEmbedding,
   findRelevantMemories,
   storeUserMemory,
-  searchUserMemories,
   getUserMemoryContext,
 } from "@/lib/memory";
 import { prisma } from "@/lib/prisma";

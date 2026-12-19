@@ -1,7 +1,6 @@
 import {
   OfflineSyncQueueManager,
   generateIdempotencyKey,
-  createOfflineSyncQueue,
   globalSyncQueue,
   SyncQueueItem,
 } from "@/lib/offlineSyncQueue";
@@ -332,8 +331,8 @@ describe("Offline Mutation Store Idempotency & Duplicate Queue Entry Prevention 
       const queue = new OfflineSyncQueueManager({ concurrency: 3 });
       const payload = { venueId: "v_concurrent" };
 
-      const item1 = queue.enqueue("concurrent_test", payload);
-      const item2 = queue.enqueue("concurrent_test", payload);
+      queue.enqueue("concurrent_test", payload);
+      queue.enqueue("concurrent_test", payload);
       expect(queue.getStats().total).toBe(1);
 
       let processedCount = 0;

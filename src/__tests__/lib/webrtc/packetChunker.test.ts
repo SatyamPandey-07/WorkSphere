@@ -1,5 +1,5 @@
 import {
-  DEFAULT_CHUNK_SIZE,
+
   HEADER_SIZE,
   PACKET_MAGIC_HEADER,
   PacketChunkerError,

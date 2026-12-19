@@ -1,7 +1,5 @@
 import { NextRequest } from "next/server";
 import { GET, shouldBypassCache } from "@/app/api/venues/search/route";
-import * as venueCache from "@/lib/cache/venueCache";
-import * as phoneticSearch from "@/lib/search/phoneticVenueSearch";
 
 jest.mock("@/lib/cache/venueCache", () => ({
   getLatestVenueTimestamp: jest.fn().mockResolvedValue(1700000000000),

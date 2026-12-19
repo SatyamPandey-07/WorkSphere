@@ -6,7 +6,7 @@ import {
   useSmoothTelemetry,
 } from "@/lib/telemetry";
 import { getSpeedTier } from "@/components/telemetry/WifiWidget";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 
 describe("Telemetry EMA Smoothing and 3-Sigma Outlier Filtering (#3436)", () => {
   describe("Mathematical helpers", () => {

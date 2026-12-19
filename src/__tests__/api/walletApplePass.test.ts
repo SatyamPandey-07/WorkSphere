@@ -6,7 +6,6 @@ import {
   buildApplePassJson,
   validatePassJson,
   generatePkpassArchive,
-  buildZipArchive,
 } from "@/lib/wallet/passService";
 
 jest.mock("@clerk/nextjs/server", () => ({

@@ -16,7 +16,7 @@ function canInvite(role: FolderRole): boolean {
   return role === "OWNER" || role === "EDITOR";
 }
 
-function canView(role: FolderRole): boolean {
+function canView(_role: FolderRole): boolean {
   return true; // all roles can view
 }
 

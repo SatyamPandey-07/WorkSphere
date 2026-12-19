@@ -56,7 +56,6 @@ describe('ThresholdVerifiableEncryption', () => {
       // Node shares at x = 1, 2, 3
       const share1 = (y0 + a1 * 1n) % TVE_PRIME;
       const share2 = (y0 + a1 * 2n) % TVE_PRIME;
-      const share3 = (y0 + a1 * 3n) % TVE_PRIME;
 
       const secret = 123456n;
       const { ciphertext, publicCommitment } = tve.encryptAndProve(secret, thresholdPK);

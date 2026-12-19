@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { usePreferenceReranking } from '../../hooks/usePreferenceReranking';
 
 describe('usePreferenceReranking Hook', () => {
@@ -53,7 +53,6 @@ describe('usePreferenceReranking Hook', () => {
       { initialProps: { noiseFilterEnabled: true } }
     );
 
-    const initialFirstVenueId = result.current.rankedVenues[0].id;
 
     // Disable noise filter
     rerender({ noiseFilterEnabled: false });

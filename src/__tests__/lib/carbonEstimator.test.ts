@@ -2,7 +2,6 @@ import {
   calculateDistanceKm,
   estimateCommuteForMode,
   calculateAllCommuteEstimates,
-  COMMUTE_MODES,
   type CommuteMode,
 } from "@/lib/commute/carbonEstimator";
 

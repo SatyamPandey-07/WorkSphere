@@ -1,6 +1,5 @@
 import {
   AmbientAudioSynthesizer,
-  type SoundTrackState,
 } from '@/lib/audio/ambientFocusEngine';
 
 describe('AmbientAudioSynthesizer (ambientFocusEngine.ts)', () => {

@@ -7,7 +7,6 @@ import {
   WebRtcMosQualityMonitor,
   createWebRtcMosMonitor,
   globalMosQualityMonitor,
-  QUALITY_TIERS,
 } from "@/lib/webrtcMosQualityMonitor";
 
 describe("webrtcMosQualityMonitor", () => {

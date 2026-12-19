@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
         const queryVector = await embeddingGenerator.generateEmbedding(tokenizedQuery);
 
         const queryOptimizer = new PgVectorQueryOptimizer();
-        const { sql, params } = queryOptimizer.buildQuery(queryVector, filters ?? {}, limit ?? 10);
+        const { sql } = queryOptimizer.buildQuery(queryVector, filters ?? {}, limit ?? 10);
 
         return NextResponse.json({
             success: true,

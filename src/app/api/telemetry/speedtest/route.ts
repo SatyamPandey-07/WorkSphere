@@ -46,7 +46,6 @@ export async function POST(req: NextRequest) {
       latencyMs,
       jitterMs,
       crowdLevel = "moderate",
-      userId,
     } = body;
 
     if (!venueId) {

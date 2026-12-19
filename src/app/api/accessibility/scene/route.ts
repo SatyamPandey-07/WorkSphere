@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
         console.log(`[Accessibility API] Logged friction point for ${parsed.data.objectType} at venue ${parsed.data.venueId}`);
 
         return NextResponse.json({ success: true });
-    } catch (error: any) {
+    } catch {
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

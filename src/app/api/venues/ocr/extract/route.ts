@@ -29,7 +29,6 @@ export async function POST(request: NextRequest) {
         ];
 
         const classifier = new AmenityClassifier();
-        const prompt = classifier.generatePrompt(mockBlocks);
 
         // Mock Groq API call
         const mockLLMResponse = JSON.stringify({

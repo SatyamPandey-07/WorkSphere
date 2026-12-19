@@ -11,7 +11,6 @@ export async function POST(request: NextRequest) {
         const formData = await request.formData();
         const file = formData.get('floorplan') as File;
         const venueId = (formData.get('venueId') as string) || 'venue-floorplan';
-        const threshold = parseFloat(formData.get('threshold') as string) || 1.5;
 
         if (!file) {
             return NextResponse.json({ error: 'No floorplan file provided' }, { status: 400 });

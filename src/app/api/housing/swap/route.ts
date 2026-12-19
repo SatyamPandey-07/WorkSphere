@@ -106,8 +106,7 @@ async function handleBatchSync(req: NextRequest) {
     return NextResponse.json({ updatedRecords: body.records || [] }, { status: 200 });
 }
 
-async function handleDisputeCheck(req: NextRequest) {
-    const body = await req.json();
+async function handleDisputeCheck(_req: NextRequest) {
     // Mock dispute check
     return NextResponse.json({ disputedIds: [] }, { status: 200 });
 }

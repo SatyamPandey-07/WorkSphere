@@ -15,7 +15,7 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { qrToken, venueId, legIndex } = body;
+    const { qrToken, venueId } = body;
 
     if (!qrToken) {
       return NextResponse.json(
@@ -33,7 +33,6 @@ export async function POST(req: NextRequest) {
     }
 
     // Verify corresponding booking record
-    const todayStr = new Date().toISOString().split("T")[0];
     const matchingBooking = await prisma.booking.findFirst({
       where: {
         userId: verification.userId,
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Mark as checked in
-    const updated = await prisma.booking.update({
+    await prisma.booking.update({
       where: { id: matchingBooking.id },
       data: { status: "CHECKED_IN" },
     });

@@ -8,7 +8,6 @@
 import {
   validateTileCoordinates,
   tileToBoundingBox,
-  latLngToTile,
   isPointInTileBounds,
 } from "@/lib/geo/heatmapTile";
 import {
@@ -84,7 +83,7 @@ describe("Viewport-Bounded PostGIS Heatmap Tiling & Zoom-Aware Aggregation (#101
 
   describe("Zoom-Aware Spatial Aggregation Engine", () => {
     it("preserves exact venue coordinates at high zoom level (z >= 15)", () => {
-      const bounds = tileToBoundingBox(16, 10487, 25324);
+      tileToBoundingBox(16, 10487, 25324);
       const venues = [
         { id: "v1", latitude: 37.791, longitude: -122.402 },
         { id: "v2", latitude: 37.792, longitude: -122.403 },

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   SubvectorAggregationProver,
   SubvectorFieldMath,
-  SUBVECTOR_PRIME,
 } from '../../core/zkp/SubvectorAggregationProver';
 
 describe('SubvectorAggregationProver', () => {

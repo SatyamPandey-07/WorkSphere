@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import {
   ConnectionStatus,
-  ConnectionStatusProps,
 } from "@/components/realtime/ConnectionStatus";
 
 describe("ConnectionStatus Component", () => {

@@ -6,8 +6,6 @@ import { GET as exportFavorites } from "@/app/api/favorites/export/route";
 import {
   generateFavoritesGeoJson,
   generateFavoritesKml,
-  parseGeoExportFormat,
-  hasValidCoordinates,
   FavoriteExportItem,
   GEOJSON_CONTENT_TYPE,
   KML_CONTENT_TYPE,

@@ -6,7 +6,6 @@ import {
   recordWebVital,
   getStoredWebVitals,
   clearStoredWebVitals,
-  WEB_VITALS_THRESHOLDS,
   WebVitalEntry,
 } from "@/lib/webVitalsCollector";
 

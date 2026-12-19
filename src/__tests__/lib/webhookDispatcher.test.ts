@@ -187,7 +187,7 @@ describe("Webhook Dispatcher Engine", () => {
       });
 
       const retryAttempts: number[] = [];
-      const onRetry = jest.fn((attempt, delayMs) => {
+      const onRetry = jest.fn((attempt, _delayMs) => {
         retryAttempts.push(attempt);
       });
 

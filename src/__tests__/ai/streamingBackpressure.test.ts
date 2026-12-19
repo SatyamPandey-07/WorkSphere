@@ -27,7 +27,7 @@ describe('NomadStreamer Backpressure & Disconnect Handling', () => {
         const res = await reader.read();
         isDone = res.done;
       }
-    } catch (e) {
+    } catch {
       isDone = true;
     }
 

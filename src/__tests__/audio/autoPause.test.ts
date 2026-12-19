@@ -2,7 +2,6 @@ import {
   attachWebAudioAutoPause,
   normalizeBatteryThreshold,
   DEFAULT_BATTERY_THRESHOLD,
-  type WebAudioAutoPauseController,
 } from '@/lib/audio/autoPause';
 
 describe('Web Audio Auto-Pause Utility (autoPause.ts)', () => {

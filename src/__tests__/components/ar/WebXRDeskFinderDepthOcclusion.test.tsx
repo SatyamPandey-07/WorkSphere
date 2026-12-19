@@ -220,9 +220,6 @@ import WebXRDeskFinderView, {
   unprojectDepthPoint,
   updateDepthOcclusionGeometry,
   DEPTH_MESH_GRID_SIZE,
-  DEPTH_DISCONTINUITY_THRESHOLD,
-  MAX_DEPTH_METERS,
-  MIN_DEPTH_METERS,
 } from "@/components/ar/WebXRDeskFinderView";
 
 describe("WebXRDeskFinderView LiDAR Depth Mesh Occlusion (#5395)", () => {

@@ -5,7 +5,6 @@ import {
   FloorPlanCanvas,
   findNearestSpatialSeat,
   DEFAULT_FLOOR_PLAN_SEATS,
-  Seat2D,
 } from "../../components/venue/FloorPlanCanvas";
 describe("FloorPlanCanvas Keyboard Navigation Matrix (#4414)", () => {
   describe("findNearestSpatialSeat Spatial Calculation Helper", () => {

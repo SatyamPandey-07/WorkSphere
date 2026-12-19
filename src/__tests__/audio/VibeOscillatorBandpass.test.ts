@@ -1,6 +1,5 @@
 import {
   AvionicsSynthesizer,
-  type BandpassFilterOptions,
 } from '@/lib/audio/AvionicsSynthesizer';
 
 describe('vibe_oscillator SIMD 2nd-order Butterworth Bandpass Filter (#7167)', () => {

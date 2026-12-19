@@ -336,7 +336,7 @@ describe("PWAComponents Suite", () => {
 
   describe("SyncManager", () => {
     it("renders conflict resolution dialog wrapper without crashing", () => {
-      const { container } = render(<SyncManager />);
+      render(<SyncManager />);
       expect(usePWAModule.useSyncWorker).toHaveBeenCalled();
       expect(usePWAModule.usePeriodicAvailabilitySync).toHaveBeenCalled();
       expect(usePWAModule.usePeriodicFavoriteVenuesSync).toHaveBeenCalled();

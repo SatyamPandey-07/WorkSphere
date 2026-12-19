@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import {
   VenueReviewsSection,
-  VenueReviewsSectionProps,
 } from "@/components/chat/venue-dialog/VenueReviewsSection";
 import type { Venue } from "@/components/chat/ChatMessages";
 import type { QueuedVenueReview } from "@/lib/offlineReviewSync";

@@ -4,7 +4,6 @@ import {
   FloorPlanCanvas,
   getFloorPlanLOD,
   LOD_LOW_ZOOM_THRESHOLD,
-  LOD_HIGH_ZOOM_THRESHOLD,
 } from "@/components/venue/FloorPlanCanvas";
 
 describe("FloorPlanCanvas Level-of-Detail (LOD) Zoom Rendering (#6492)", () => {

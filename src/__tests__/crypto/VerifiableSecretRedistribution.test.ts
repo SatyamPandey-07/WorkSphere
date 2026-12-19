@@ -3,7 +3,6 @@ import {
   VerifiableSecretRedistribution,
   VSRFieldMath,
   VSR_PRIME,
-  VSR_GENERATOR,
 } from '../../core/crypto/VerifiableSecretRedistribution';
 
 describe('VerifiableSecretRedistribution', () => {
@@ -21,8 +20,6 @@ describe('VerifiableSecretRedistribution', () => {
 
     // Old committee: 3 parties, threshold t1 = 2
     // Polynomial f(X) = masterSecret + 12345 * X
-    const oldParties = [1, 2, 3];
-    const oldThreshold = 2;
     const oldShares = new Map<number, bigint>([
       [1, VSRFieldMath.add(masterSecret, 12345n * 1n, VSR_PRIME)],
       [2, VSRFieldMath.add(masterSecret, 12345n * 2n, VSR_PRIME)],

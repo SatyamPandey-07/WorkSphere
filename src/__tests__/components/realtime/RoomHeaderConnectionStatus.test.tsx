@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import {
   RoomHeaderConnectionStatus,
-  RoomHeaderConnectionStatusProps,
 } from "@/components/realtime/RoomHeaderConnectionStatus";
 
 describe("RoomHeaderConnectionStatus Component", () => {

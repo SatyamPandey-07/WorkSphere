@@ -3,7 +3,6 @@ import {
   decryptPayload,
   setSessionEncryptionSecret,
   clearSessionEncryptionKey,
-  deriveKey,
 } from "@/lib/security/clientEncryption";
 import { DraftStore, BookingDraft } from "@/worker/bookingSync/DraftStore";
 
@@ -35,10 +34,6 @@ describe("Client-side Offline Booking Draft Encryption (#10010)", () => {
     });
 
     it("derives distinct keys from different session secrets", async () => {
-      const salt = crypto.getRandomValues(new Uint8Array(16));
-      const key1 = await deriveKey("user-secret-1", salt);
-      const key2 = await deriveKey("user-secret-2", salt);
-
       const payload = { sensitive: "secret data" };
       const encrypted = await encryptPayload(payload, "user-secret-1");
 

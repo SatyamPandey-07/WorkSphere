@@ -1,5 +1,4 @@
 import { renderHook, act } from "@testing-library/react";
-import { useRef } from "react";
 import { useOffscreenHeatmap } from "@/hooks/useOffscreenHeatmap";
 
 // Mock Worker

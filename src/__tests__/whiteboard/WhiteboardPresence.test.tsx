@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, jest, beforeEach, afterEach } from "@jest/globals";
+import { describe, it, expect, jest, beforeEach } from "@jest/globals";
 import { render, screen } from "@testing-library/react";
 import {
   type WhiteboardParticipant,

@@ -1,4 +1,4 @@
-import { HeatmapRenderer, type HeatmapPaletteMode } from "@/core/webgl/HeatmapRenderer";
+import { HeatmapRenderer } from "@/core/webgl/HeatmapRenderer";
 
 describe("HeatmapRenderer Palette Theme Switcher (#5390)", () => {
   let canvas: HTMLCanvasElement;

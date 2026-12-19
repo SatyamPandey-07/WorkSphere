@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import DefaultEdgeAcousticForecaster, {
   EdgeAcousticForecaster,
-  type EdgeAcousticForecasterProps,
 } from "@/components/noise/EdgeAcousticForecaster";
 import type { VenueNoiseForecastReport } from "@/lib/noise/acousticForecaster";
 

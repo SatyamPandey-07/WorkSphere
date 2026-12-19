@@ -1,7 +1,5 @@
 const mockEval = jest.fn();
 
-const WINDOW_MS = 60_000;
-const WINDOW_SECONDS = 60;
 
 function resetMocks() {
   mockEval.mockReset();

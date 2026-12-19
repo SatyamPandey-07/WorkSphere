@@ -20,13 +20,6 @@ function canTransition(from: BookingState, to: BookingState): boolean {
   return VALID_TRANSITIONS[from].includes(to);
 }
 
-function reachableStates(from: BookingState, visited = new Set<BookingState>()): BookingState[] {
-  if (visited.has(from)) return [];
-  visited.add(from);
-  const direct = VALID_TRANSITIONS[from];
-  return [from, ...direct.flatMap((s) => reachableStates(s, visited))];
-}
-
 function isTerminalState(state: BookingState): boolean {
   return VALID_TRANSITIONS[state].length === 0;
 }

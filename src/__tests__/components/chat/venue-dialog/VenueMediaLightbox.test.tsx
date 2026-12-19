@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { VenueMediaLightbox, VenueMediaLightboxProps } from "@/components/chat/venue-dialog/VenueMediaLightbox";
 import type { Venue } from "@/components/chat/ChatMessages";
 

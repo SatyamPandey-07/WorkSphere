@@ -1,5 +1,5 @@
 import { expandRecurringDates } from "@/features/seats/recurringBookingService";
-import { parseBookingDateTime, formatToWallClock, timeZoneOffsetMs } from "@/lib/booking/dateTimeAdapter";
+import { parseBookingDateTime, formatToWallClock } from "@/lib/booking/dateTimeAdapter";
 import * as recurrenceModule from "@/lib/booking/recurrence";
 
 describe("recurringBookingService Monthly Recurrence & Date Boundaries (#9446)", () => {

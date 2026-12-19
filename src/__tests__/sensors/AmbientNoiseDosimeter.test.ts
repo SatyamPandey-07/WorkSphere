@@ -1,6 +1,5 @@
 import {
   AmbientNoiseDosimeter,
-  AcousticSample,
 } from '../../core/sensors/AmbientNoiseDosimeter';
 
 describe('AmbientNoiseDosimeter', () => {

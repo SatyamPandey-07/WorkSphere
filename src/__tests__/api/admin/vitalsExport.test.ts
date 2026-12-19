@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { GET, escapeCsvField, aggregateRouteMetrics, formatMetricsCsv } from "@/app/api/admin/vitals/export/route";
+import { GET, escapeCsvField } from "@/app/api/admin/vitals/export/route";
 import * as adminAuth from "@/lib/admin";
 import * as rateLimiter from "@/lib/rateLimit";
 import * as perfCollector from "@/lib/telemetry/collectors/performanceCollector";

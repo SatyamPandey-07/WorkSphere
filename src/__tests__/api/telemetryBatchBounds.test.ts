@@ -1,6 +1,5 @@
 import {
   POST,
-  telemetryReadingSchema,
   validateTelemetryBatchParallel,
   isValidTimestampValue,
   MIN_TIMESTAMP_MS,

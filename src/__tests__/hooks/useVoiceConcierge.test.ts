@@ -3,8 +3,6 @@ import {
   useVoiceConcierge,
   StreamingAudioRingBuffer,
   convertInt16ToFloat32,
-  DEFAULT_SAMPLE_RATE,
-  DEFAULT_CHUNK_DURATION_MS,
 } from "@/hooks/useVoiceConcierge";
 
 describe("StreamingAudioRingBuffer and useVoiceConcierge", () => {

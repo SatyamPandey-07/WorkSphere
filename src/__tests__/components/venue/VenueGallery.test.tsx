@@ -8,7 +8,7 @@ jest.mock("next/image", () => ({
   __esModule: true,
   default: (props: any) => {
     // Drop next/image-only boolean props that are invalid on a plain <img>
-    const { fill, priority, ...imgProps } = props;
+    const { fill: _fill, priority: _priority, ...imgProps } = props;
     // eslint-disable-next-line @next/next/no-img-element
     return <img {...imgProps} alt={props.alt} />;
   },

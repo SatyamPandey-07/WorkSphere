@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   ZKProofCompositionEngine,
   CompositionFieldMath,
-  COMPOSITION_PRIME,
 } from '../../core/zkp/ZKProofCompositionEngine';
 
 describe('ZKProofCompositionEngine', () => {

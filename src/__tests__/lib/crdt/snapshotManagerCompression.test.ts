@@ -2,7 +2,6 @@ import * as Y from "yjs";
 import {
   COMPRESSION_MAGIC_HEADER,
   compressYjsUpdate,
-  decompressYjsUpdate,
 } from "@/lib/crdt/yjsCompression";
 import {
   InMemorySnapshotStorage,

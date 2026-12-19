@@ -1,7 +1,6 @@
 import {
     FairShareScheduler,
-    ScheduledTask,
-    TenantQueueConfig
+    ScheduledTask
 } from '../../core/queue/FairShareScheduler';
 
 describe('FairShareScheduler', () => {

@@ -97,7 +97,6 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
     });
 
     it("gracefully falls back to today's date for filename when generatedAt is an invalid or non-ISO date", () => {
-      const today = new Date().toISOString().slice(0, 10);
       const invalidDateData = {
         ...mockAnalyticsData,
         generatedAt: "invalid-date-string",

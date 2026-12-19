@@ -7,7 +7,6 @@
 
 import {
   BN254_FIELD_MODULUS,
-  BN254_SCALAR_ORDER,
   FieldArithmetic,
   G1Group,
   G1Point,

@@ -2,8 +2,6 @@ import { NextRequest } from "next/server";
 import { GET, redactReviewPayload } from "@/app/api/venues/[venueId]/reviews/route";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { rateLimit } from "@/lib/rateLimit";
-import { swrCache } from "@/lib/cache/swrCache";
 
 jest.mock("@clerk/nextjs/server", () => ({
   auth: jest.fn(),

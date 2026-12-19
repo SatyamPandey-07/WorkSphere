@@ -3,7 +3,6 @@ import {
   DistributedKeyRotationProtocol,
   DKRFieldMath,
   DKR_PRIME,
-  DKR_GENERATOR,
 } from '../../core/crypto/DistributedKeyRotationProtocol';
 
 describe('DistributedKeyRotationProtocol', () => {

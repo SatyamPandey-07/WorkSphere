@@ -39,6 +39,64 @@ void main() {
       expect(controller.zoom, 12);
     });
 
+    test('shows pending search only after meaningful viewport drift', () async {
+      final controller = VenueMapController(
+        debounceDuration: const Duration(days: 1),
+        fetchVenues: (_) async => const [],
+      );
+      addTearDown(controller.dispose);
+
+      controller.updateViewport(firstViewport, zoom: 12);
+      await controller.refreshNow();
+      expect(controller.hasPendingViewportSearch, isFalse);
+
+      controller.updateViewport(
+        const VenueViewport(
+          south: 37.705,
+          west: -122.495,
+          north: 37.805,
+          east: -122.395,
+        ),
+        zoom: 12.1,
+      );
+      expect(controller.hasPendingViewportSearch, isFalse);
+
+      controller.updateViewport(secondViewport, zoom: 12.1);
+      expect(controller.hasPendingViewportSearch, isTrue);
+
+      await controller.searchThisArea();
+      controller.updateViewport(secondViewport, zoom: 12.7);
+      expect(controller.hasPendingViewportSearch, isTrue);
+    });
+
+    test(
+      'searches the pending viewport and clears the search prompt',
+      () async {
+        final requested = <VenueViewport>[];
+        final controller = VenueMapController(
+          debounceDuration: const Duration(days: 1),
+          fetchVenues: (viewport) async {
+            requested.add(viewport);
+            return const [];
+          },
+        );
+        addTearDown(controller.dispose);
+
+        controller.updateViewport(firstViewport, zoom: 12);
+        await controller.refreshNow();
+        controller.updateViewport(secondViewport, zoom: 12);
+
+        expect(controller.hasPendingViewportSearch, isTrue);
+        expect(requested, [firstViewport]);
+
+        await controller.searchThisArea();
+
+        expect(requested, [firstViewport, secondViewport]);
+        expect(controller.viewport, same(secondViewport));
+        expect(controller.hasPendingViewportSearch, isFalse);
+      },
+    );
+
     test('debounces viewport updates after pan and zoom changes', () async {
       final requested = <VenueViewport>[];
       final controller = VenueMapController(

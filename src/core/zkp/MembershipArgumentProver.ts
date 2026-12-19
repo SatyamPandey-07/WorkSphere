@@ -137,8 +137,6 @@ export class MembershipArgumentProver {
     }
 
     const rAcc = MemberFieldMath.randomScalar(this.prime);
-    const setProduct = this.computeSetProduct(witness, set); // Must be 0n
-
     // Accumulator commitment: g^Product * h^rAcc = g^0 * h^rAcc = h^rAcc
     const accumulatorCommitment = MemberFieldMath.exp(this.h, rAcc, this.prime);
 

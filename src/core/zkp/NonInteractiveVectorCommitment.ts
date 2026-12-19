@@ -6,7 +6,7 @@
  * cross-position batch aggregation for stateless validation.
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash } from 'crypto';
 
 export const NIVC_PRIME = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 

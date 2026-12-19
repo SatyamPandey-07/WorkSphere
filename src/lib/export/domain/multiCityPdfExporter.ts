@@ -7,10 +7,9 @@
 import {
   PdfDocumentBuilder,
   drawSafeText,
-  safeText,
   truncateText,
 } from "../pdfBuilder";
-import { rgb, StandardFonts, PDFDocument } from "pdf-lib";
+import { rgb } from "pdf-lib";
 import { Venue } from "@/components/chat/ChatMessages";
 
 export { truncateText };

@@ -27,7 +27,7 @@ export async function loadZkpResidencyWasm(): Promise<ZkpResidencyExports> {
     // const zkeyRes = await fetch('/zkp/residency.zkey');
 
     instance = {
-        generateProof: async (witness, zkeyBuffer, wasmBuffer) => {
+        generateProof: async (witness, _zkeyBuffer, _wasmBuffer) => {
             // Simulate the heavy Groth16 computation delay
             await new Promise(resolve => setTimeout(resolve, 1500));
 

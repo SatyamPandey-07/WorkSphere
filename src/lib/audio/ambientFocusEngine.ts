@@ -64,7 +64,7 @@ export class AmbientAudioSynthesizer {
     if (this.ctx && this.ctx.state === "suspended") {
       try {
         this.ctx.resume();
-      } catch (_) {}
+      } catch {}
     }
   }
 
@@ -115,7 +115,7 @@ export class AmbientAudioSynthesizer {
         try {
           node.gain.gain.setValueAtTime(targetGain, this.ctx.currentTime);
           node.panner.pan.setValueAtTime(safePan, this.ctx.currentTime);
-        } catch (_) {}
+        } catch {}
         return;
       }
       this.stopTrack(trackId);
@@ -185,17 +185,17 @@ export class AmbientAudioSynthesizer {
         if (this.ctx) {
           try {
             node.gain.gain.setValueAtTime(0, this.ctx.currentTime);
-          } catch (_) {}
+          } catch {}
         }
         try {
           node.source.stop();
-        } catch (_) {}
+        } catch {}
         try {
           node.source.disconnect();
           node.filter.disconnect();
           node.panner.disconnect();
           node.gain.disconnect();
-        } catch (_) {}
+        } catch {}
       }
       this.noiseNodes.delete(trackId);
     }
@@ -227,12 +227,12 @@ export class AmbientAudioSynthesizer {
         try {
           osc.disconnect();
           gain.disconnect();
-        } catch (_) {}
+        } catch {}
       };
 
       osc.start();
       osc.stop(this.ctx.currentTime + 1.8);
-    } catch (_) {}
+    } catch {}
   }
 
   public setMuted(muted: boolean) {
@@ -243,7 +243,7 @@ export class AmbientAudioSynthesizer {
           const targetGain = this.isMuted ? 0 : node.volume * 0.3;
           try {
             node.gain.gain.setValueAtTime(targetGain, this.ctx.currentTime);
-          } catch (_) {}
+          } catch {}
         }
       }
     }

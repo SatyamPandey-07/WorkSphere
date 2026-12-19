@@ -79,12 +79,16 @@ void main() {
     test(
       'does not auto-fetch a queued viewport after the initial fetch succeeds',
       () async {
+        final initialRequestStarted = Completer<void>();
         final initialResponse = Completer<List<VenueSummary>>();
         final requested = <VenueViewport>[];
         final controller = VenueMapController(
           debounceDuration: const Duration(milliseconds: 20),
           fetchVenues: (viewport) {
             requested.add(viewport);
+            if (requested.length == 1) {
+              initialRequestStarted.complete();
+            }
             return requested.length == 1
                 ? initialResponse.future
                 : Future.value(const []);
@@ -93,12 +97,12 @@ void main() {
         addTearDown(controller.dispose);
 
         controller.updateViewport(firstViewport, zoom: 12);
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+        await initialRequestStarted.future.timeout(const Duration(seconds: 1));
         expect(requested, [firstViewport]);
 
         controller.updateViewport(secondViewport, zoom: 12);
         initialResponse.complete(const []);
-        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await Future<void>.delayed(Duration.zero);
 
         expect(requested, [firstViewport]);
         expect(controller.hasPendingViewportSearch, isTrue);

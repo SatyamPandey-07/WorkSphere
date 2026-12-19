@@ -10,7 +10,7 @@ import {
   Download,
   Loader2,
 } from "lucide-react";
-import type { PassportStamp } from "@/lib/zkp/nomadProof";
+import type { PassportStamp } from "@/lib/zkp/nomadProofShared";
 import {
   downloadNomadPassportPngBadge,
   getNomadPassportPngFilename,

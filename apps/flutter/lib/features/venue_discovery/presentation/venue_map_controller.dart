@@ -50,6 +50,7 @@ class VenueMapController extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   int _requestGeneration = 0;
+  bool _initialFetchStarted = false;
   bool _disposed = false;
 
   VenueViewport? get viewport => _viewport;
@@ -73,10 +74,15 @@ class VenueMapController extends ChangeNotifier {
     _zoom = zoom;
     _debounceTimer?.cancel();
     if (_lastFetchedViewport == null) {
-      _debounceTimer = Timer(debounceDuration, () {
-        _debounceTimer = null;
-        unawaited(_loadViewport(viewport, zoom: zoom));
-      });
+      if (!_initialFetchStarted) {
+        _debounceTimer = Timer(debounceDuration, () {
+          _debounceTimer = null;
+          if (_lastFetchedViewport == null && !_initialFetchStarted) {
+            unawaited(_loadViewport(_viewport ?? viewport, zoom: _zoom));
+          }
+        });
+      }
+      _notifyIfAlive();
       return;
     }
 
@@ -99,6 +105,9 @@ class VenueMapController extends ChangeNotifier {
     VenueViewport viewport, {
     required double zoom,
   }) async {
+    if (_lastFetchedViewport == null) {
+      _initialFetchStarted = true;
+    }
     final generation = ++_requestGeneration;
     _isLoading = true;
     _errorMessage = null;

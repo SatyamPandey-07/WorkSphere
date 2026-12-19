@@ -39,6 +39,76 @@ void main() {
       expect(controller.zoom, 12);
     });
 
+    test(
+      'waits for the initial fetch before requiring manual viewport search',
+      () async {
+        final initialRequestStarted = Completer<void>();
+        final initialResponse = Completer<List<VenueSummary>>();
+        final requested = <VenueViewport>[];
+        final controller = VenueMapController(
+          debounceDuration: const Duration(milliseconds: 10),
+          fetchVenues: (viewport) {
+            requested.add(viewport);
+            if (requested.length == 1) {
+              initialRequestStarted.complete();
+              return initialResponse.future;
+            }
+            return Future.value(const []);
+          },
+        );
+        addTearDown(controller.dispose);
+
+        controller.updateViewport(firstViewport, zoom: 12);
+        await initialRequestStarted.future.timeout(const Duration(seconds: 1));
+        controller.updateViewport(secondViewport, zoom: 12);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        expect(requested, [firstViewport]);
+
+        initialResponse.complete(const []);
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.hasPendingViewportSearch, isTrue);
+
+        await controller.searchThisArea();
+
+        expect(requested, [firstViewport, secondViewport]);
+        expect(controller.hasPendingViewportSearch, isFalse);
+      },
+    );
+
+    test(
+      'does not auto-fetch a queued viewport after the initial fetch succeeds',
+      () async {
+        final initialRequestStarted = Completer<void>();
+        final initialResponse = Completer<List<VenueSummary>>();
+        final requested = <VenueViewport>[];
+        final controller = VenueMapController(
+          debounceDuration: const Duration(milliseconds: 20),
+          fetchVenues: (viewport) {
+            requested.add(viewport);
+            if (requested.length == 1) {
+              initialRequestStarted.complete();
+            }
+            return requested.length == 1
+                ? initialResponse.future
+                : Future.value(const []);
+          },
+        );
+        addTearDown(controller.dispose);
+
+        controller.updateViewport(firstViewport, zoom: 12);
+        await initialRequestStarted.future.timeout(const Duration(seconds: 1));
+        expect(requested, [firstViewport]);
+
+        controller.updateViewport(secondViewport, zoom: 12);
+        initialResponse.complete(const []);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+
+        expect(requested, [firstViewport]);
+        expect(controller.hasPendingViewportSearch, isTrue);
+      },
+    );
+
     test('shows pending search only after meaningful viewport drift', () async {
       final controller = VenueMapController(
         debounceDuration: const Duration(days: 1),

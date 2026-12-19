@@ -101,6 +101,11 @@ export async function GET(
         entry.download >= 0
       ) {
         hourlyData[hour].downloads.push(entry.download);
+      } else if (
+        typeof entry.download === "number" &&
+        !Number.isFinite(entry.download)
+      ) {
+        hourlyData[hour].downloads.push(0);
       }
 
       if (
@@ -172,11 +177,9 @@ export async function GET(
       const downloadSpeed = Number.isFinite(avgDownload)
         ? Math.max(0, Math.round(avgDownload))
         : 0;
-      const calculatedUploadSpeed = Number.isFinite(avgUpload)
-        ? Math.round(avgUpload)
-        : 0;
-      const uploadWasClamped = calculatedUploadSpeed < 0.1;
-      const uploadSpeed = Math.max(0.1, calculatedUploadSpeed);
+      const finiteUploadAverage = Number.isFinite(avgUpload) ? avgUpload : 0;
+      const uploadWasClamped = finiteUploadAverage < 0.1;
+      const uploadSpeed = Math.max(0.1, finiteUploadAverage);
       const latencyMs = Number.isFinite(avgLatency)
         ? Math.max(0, Math.round(avgLatency))
         : 0;

@@ -240,6 +240,35 @@ describe("GET /api/venues/[venueId]/wifi-prediction", () => {
     expect(data.predictions[0].quality).toBe("degraded");
   });
 
+  it.each([
+    ["exactly the minimum", 0.1, "good"],
+    ["a fractional upload", 0.3, "good"],
+  ])("preserves %s upload precision and quality", async (_label, upload, quality) => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_precise_upload",
+      name: "Precise Upload Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download: 50,
+          upload,
+          latency: 10,
+          crowdLevel: "quiet",
+          timestamp: new Date("2026-11-20T09:00:00Z"),
+        },
+      ],
+    });
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/venues/venue_precise_upload/wifi-prediction"),
+      { params: Promise.resolve({ venueId: "venue_precise_upload" }) },
+    );
+    const data = await res.json();
+
+    expect(data.predictions[0].upload).toBe(upload);
+    expect(data.predictions[0].quality).toBe(quality);
+  });
+
   it("keeps normal positive upload predictions and quality unchanged", async () => {
     (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
       id: "venue_normal_upload",
@@ -294,8 +323,49 @@ describe("GET /api/venues/[venueId]/wifi-prediction", () => {
 
     expect(data.rssiSummary.avgRssiDbm).toBe(-95);
     expect(data.predictions[0].upload).toBe(0.1);
-    expect(JSON.stringify(data)).not.toMatch(/NaN|Infinity/);
     Object.values(data.predictions[0]).forEach((value) => {
+      if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
+    });
+  });
+
+  it.each([
+    ["download", Number.NaN, 40, 15, 0],
+    ["download", Number.POSITIVE_INFINITY, 40, 15, 0],
+    ["download", Number.NEGATIVE_INFINITY, 40, 15, 0],
+    ["upload", 50, Number.NaN, 15, 0.1],
+    ["upload", 50, Number.POSITIVE_INFINITY, 15, 0.1],
+    ["upload", 50, Number.NEGATIVE_INFINITY, 15, 0.1],
+    ["latency", 50, 40, Number.NaN, 0],
+    ["latency", 50, 40, Number.POSITIVE_INFINITY, 0],
+    ["latency", 50, 40, Number.NEGATIVE_INFINITY, 0],
+  ])("uses finite fallback values for non-finite %s metrics", async (_metric, download, upload, latency, expected) => {
+    (prisma.venue.findUnique as jest.Mock).mockResolvedValue({
+      id: "venue_non_finite_metrics",
+      name: "Non-finite Metrics Venue",
+      wifiSpeed: 100,
+      wifiTelemetry: [
+        {
+          download,
+          upload,
+          latency,
+          crowdLevel: "quiet",
+          timestamp: new Date("2026-11-20T09:00:00Z"),
+        },
+      ],
+    });
+
+    const res = await GET(
+      new NextRequest("http://localhost/api/venues/venue_non_finite_metrics/wifi-prediction"),
+      { params: Promise.resolve({ venueId: "venue_non_finite_metrics" }) },
+    );
+    const data = await res.json();
+
+    expect(data.predictions).toHaveLength(1);
+    const prediction = data.predictions[0];
+    if (_metric === "download") expect(prediction.download).toBe(expected);
+    if (_metric === "upload") expect(prediction.upload).toBe(expected);
+    if (_metric === "latency") expect(prediction.latency).toBe(expected);
+    Object.values(prediction).forEach((value) => {
       if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
     });
   });

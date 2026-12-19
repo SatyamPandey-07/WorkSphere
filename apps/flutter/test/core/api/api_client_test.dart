@@ -220,6 +220,38 @@ void main() {
         ),
       );
     });
+
+    test('wraps malformed JSON error bodies in ApiException', () async {
+      final failures = <http.Response>[
+        http.Response('upstream unavailable', 502),
+        http.Response('<html><body>Gateway timeout</body></html>', 504),
+      ];
+
+      for (final failure in failures) {
+        final api = ApiClient(
+          client: MockClient((_) async => failure),
+          baseUrl: 'https://api.example.com',
+        );
+
+        await expectLater(
+          api.get<Map<String, dynamic>>('/venues'),
+          throwsA(
+            isA<ApiException>()
+                .having(
+                  (error) => error.statusCode,
+                  'statusCode',
+                  failure.statusCode,
+                )
+                .having((error) => error.message, 'message', failure.body)
+                .having(
+                  (error) => error.responseBody,
+                  'responseBody',
+                  failure.body,
+                ),
+          ),
+        );
+      }
+    });
   });
 }
 

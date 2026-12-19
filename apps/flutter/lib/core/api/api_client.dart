@@ -312,7 +312,10 @@ class ApiClient {
           return message.toString();
         }
       }
-    } catch (_) {}
+    } on FormatException {
+      // Proxy and gateway failures can return plain text or HTML instead of
+      // the JSON error envelope used by the API.
+    }
     return body;
   }
 

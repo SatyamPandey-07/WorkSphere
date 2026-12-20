@@ -163,13 +163,13 @@ export class BinauralSpatializer {
     }
 
     // Azimuth: angle in horizontal plane (X-Z plane). 0 = forward (+Z), +90 = right (+X), -90 = left (-X)
-    let azimuthRad = Math.atan2(rotX, rotZ);
-    let azimuthDeg = (azimuthRad * 180) / Math.PI;
+    const azimuthRad = Math.atan2(rotX, rotZ);
+    const azimuthDeg = (azimuthRad * 180) / Math.PI;
 
     // Elevation: angle above/below horizontal plane
     const horizontalDistance = Math.sqrt(rotX * rotX + rotZ * rotZ);
-    let elevationRad = Math.atan2(rotY, horizontalDistance);
-    let elevationDeg = (elevationRad * 180) / Math.PI;
+    const elevationRad = Math.atan2(rotY, horizontalDistance);
+    const elevationDeg = (elevationRad * 180) / Math.PI;
 
     return {
       azimuth: azimuthDeg,

@@ -8,7 +8,7 @@ jest.mock("@/lib/analytics", () => ({
 
 describe("Offline Sync Idempotency, Conflict Resolution, and Backoff", () => {
   it("assembles out-of-order DTN fragments once and ignores duplicate replays within TTL", () => {
-    let now = 1_000;
+    const now = 1_000;
     const inbox = new DtnBundleInbox({
       defaultTtlMs: 10_000,
       nowFn: () => now,

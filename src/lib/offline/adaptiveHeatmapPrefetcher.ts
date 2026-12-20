@@ -143,7 +143,7 @@ export function get1RingNeighborTiles(center: TileCoordinate): TileCoordinate[] 
       if (dx === 0 && dy === 0) continue;
 
       let nx = center.x + dx;
-      let ny = center.y + dy;
+      const ny = center.y + dy;
 
       // Wrap longitude X
       if (nx < 0) nx = maxCoord;

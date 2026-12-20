@@ -346,9 +346,9 @@ export class GaussianVoxelEngine {
 
       // Sigma' = M * T^T (2x2) with low-pass blur filter nu = 0.3 to prevent aliasing
       const nu = 0.3;
-      let covXX = M00 * T00 + M01 * T01 + M02 * T02 + nu;
-      let covXY = M00 * T10 + M01 * T11 + M02 * T12;
-      let covYY = M10 * T10 + M11 * T11 + M12 * T12 + nu;
+      const covXX = M00 * T00 + M01 * T01 + M02 * T02 + nu;
+      const covXY = M00 * T10 + M01 * T11 + M02 * T12;
+      const covYY = M10 * T10 + M11 * T11 + M12 * T12 + nu;
 
       // Eigenvalue analysis for 2D ellipse bounding radius (3-sigma bound)
       const trace = covXX + covYY;

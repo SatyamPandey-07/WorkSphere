@@ -204,7 +204,7 @@ export function parsePartitionPeriod(partitionName: string): {
 export async function getAllVenuePartitions(): Promise<VenuePartitionSummary> {
   const checkedAt = new Date().toISOString();
   const partitions: VenuePartitionDetails[] = [];
-  let isCritical = false;
+  const isCritical = false;
 
   try {
     // 1. Query attached public partitions from PostgreSQL catalog

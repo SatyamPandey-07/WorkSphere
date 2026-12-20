@@ -88,7 +88,7 @@ export class PredictiveOrientation {
             -q[0] * wx * halfDt - q[1] * wy * halfDt - q[2] * wz * halfDt,
         ];
 
-        let result = [
+        const result = [
             q[0] + dq[0],
             q[1] + dq[1],
             q[2] + dq[2],

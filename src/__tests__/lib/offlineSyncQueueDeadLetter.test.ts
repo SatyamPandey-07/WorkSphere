@@ -76,7 +76,7 @@ describe("Offline Sync Queue Dead-Letter & Resiliency", () => {
         throw new SyncError("Database temporary failure", 500);
       });
 
-      let item = queue.getItem("item-2");
+      const item = queue.getItem("item-2");
       expect(item?.status).toBe("retry");
       expect(item?.attempts).toBe(1);
 

@@ -102,7 +102,7 @@ export class CircadianLightingController {
     if (chronotype === 'NIGHT_OWL') phaseShiftHours = 2.0; // Peak 2h later
 
     const hourDecimal = date.getHours() + date.getMinutes() / 60.0 + date.getSeconds() / 3600.0;
-    let adjustedHour = (hourDecimal - phaseShiftHours + 24) % 24;
+    const adjustedHour = (hourDecimal - phaseShiftHours + 24) % 24;
 
     let diurnalPhase: DiurnalPhase = 'NIGHT';
     let cct = 2200;

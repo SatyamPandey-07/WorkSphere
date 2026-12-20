@@ -19,8 +19,8 @@ export interface BatteryOptimizationState {
 export const LOW_BATTERY_THRESHOLD = 0.2;
 export const NORMAL_CRDT_BATCH_MS = 50;
 export const LOW_POWER_CRDT_BATCH_MS = 500;
-export const NORMAL_FFT_SIZE: 2048 = 2048;
-export const LOW_POWER_FFT_SIZE: 256 = 256;
+export const NORMAL_FFT_SIZE = 2048 as const;
+export const LOW_POWER_FFT_SIZE = 256 as const;
 
 export function computeBatteryOptimizationState(
   level: number | null,

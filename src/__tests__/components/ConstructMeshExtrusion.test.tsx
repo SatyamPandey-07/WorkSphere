@@ -116,9 +116,8 @@ describe('ConstructMeshExtrusion Component', () => {
   it('connects to PartyKit WebSocket and syncs incoming transform messages', () => {
     const mockSend = jest.fn();
     const mockClose = jest.fn();
-    let socketInstance: any = null;
-
     class MockWebSocket {
+      static instance: MockWebSocket | null = null;
       onopen: (() => void) | null = null;
       onmessage: ((e: { data: string }) => void) | null = null;
       onerror: (() => void) | null = null;
@@ -127,7 +126,7 @@ describe('ConstructMeshExtrusion Component', () => {
       close = mockClose;
 
       constructor(_url: string) {
-        socketInstance = this;
+        MockWebSocket.instance = this;
       }
     }
 
@@ -142,11 +141,11 @@ describe('ConstructMeshExtrusion Component', () => {
       />
     );
 
-    expect(socketInstance).not.toBeNull();
+    expect(MockWebSocket.instance).not.toBeNull();
 
     // Trigger onopen
     act(() => {
-      socketInstance.onopen();
+      MockWebSocket.instance!.onopen?.();
     });
 
     expect(screen.getByTestId('sync-status').textContent).toBe('(connected)');
@@ -156,7 +155,7 @@ describe('ConstructMeshExtrusion Component', () => {
 
     // Trigger onmessage with transform payload
     act(() => {
-      socketInstance.onmessage({
+      MockWebSocket.instance!.onmessage?.({
         data: JSON.stringify({
           type: 'sync-transform',
           payload: { rotationX: 45, rotationY: 90, scale: 2 },
@@ -171,9 +170,8 @@ describe('ConstructMeshExtrusion Component', () => {
 
   it('cleans up WebSocket and event listeners on unmount', () => {
     const mockClose = jest.fn();
-    let socketInstance: any = null;
-
     class MockWebSocket {
+      static instance: MockWebSocket | null = null;
       onopen: (() => void) | null = null;
       onmessage: ((e: { data: string }) => void) | null = null;
       onerror: (() => void) | null = null;
@@ -181,7 +179,7 @@ describe('ConstructMeshExtrusion Component', () => {
       close = mockClose;
 
       constructor() {
-        socketInstance = this;
+        MockWebSocket.instance = this;
       }
     }
 
@@ -193,7 +191,7 @@ describe('ConstructMeshExtrusion Component', () => {
 
     unmount();
     expect(mockClose).toHaveBeenCalled();
-    expect(socketInstance.onopen).toBeNull();
-    expect(socketInstance.onmessage).toBeNull();
+    expect(MockWebSocket.instance?.onopen).toBeNull();
+    expect(MockWebSocket.instance?.onmessage).toBeNull();
   });
 });

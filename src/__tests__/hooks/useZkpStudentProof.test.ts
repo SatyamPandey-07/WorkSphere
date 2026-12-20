@@ -187,7 +187,6 @@ describe("useZkpStudentProof (#6509)", () => {
 
       // Stage 1 fail
       act(() => {
-        (result.current as any);
         const w1 = workerFactory.mock.results[0].value;
         w1.onmessage({ data: { type: "error", error: "OOM error", isOom: true } });
       });

@@ -20,7 +20,6 @@ describe('SeatHoldLockManager - Redlock Quorum & Fencing', () => {
   });
 
   test('should calculate quorum correctly for N=3 nodes', () => {
-    // @ts-ignore
     expect(lockManager.getQuorum()).toBe(2);
   });
 
@@ -29,7 +28,7 @@ describe('SeatHoldLockManager - Redlock Quorum & Fencing', () => {
       query: jest.fn().mockResolvedValue({ rowCount: 0 }),
       release: jest.fn()
     };
-    // @ts-ignore
+    // @ts-expect-error - The mocked pool returns a minimal client for this query-only test.
     mockPool.connect.mockResolvedValue(mockClient);
 
     await expect(

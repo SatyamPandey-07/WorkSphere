@@ -18,7 +18,6 @@ async function startScanning() {
     // Note: Web Bluetooth API is not fully available in standard Web Workers 
     // in all browsers, but this represents the logical flow for the mesh scanner.
     try {
-        // @ts-ignore - Web Bluetooth types
         if (!navigator.bluetooth) {
             self.postMessage({ type: 'BLUETOOTH_UNSUPPORTED' });
             return;

@@ -259,9 +259,9 @@ describe("CRDT Differential Snapshot State Vector Compression — Issue #7628", 
     const originalDS = global.DecompressionStream;
     try {
       // Simulate environment where CompressionStream is unavailable
-      // @ts-ignore
+      // @ts-expect-error - Simulate a runtime without the native compression API.
       delete global.CompressionStream;
-      // @ts-ignore
+      // @ts-expect-error - Simulate a runtime without the native decompression API.
       delete global.DecompressionStream;
 
       const raw = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

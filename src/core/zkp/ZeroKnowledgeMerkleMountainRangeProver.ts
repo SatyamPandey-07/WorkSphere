@@ -81,7 +81,7 @@ function isAllOnes(n: number): boolean {
  */
 function leafIndexToPos(leafIdx: number): number {
   let pos = 0;
-  let remaining = leafIdx;
+  const remaining = leafIdx;
   // Number of nodes strictly before leafIdx equals 2 * leafIdx - popcount(leafIdx) + 1
   let pop = 0;
   let t = leafIdx;

@@ -51,7 +51,7 @@ export class DepletionForecaster {
         let level = data.slice(0, seasonLength).reduce((a, b) => a + b, 0) / seasonLength;
         let trend = (data.slice(seasonLength, 2 * seasonLength).reduce((a, b) => a + b, 0) / seasonLength) - level;
 
-        let seasonals = new Array(seasonLength).fill(0);
+        const seasonals = new Array(seasonLength).fill(0);
         for (let i = 0; i < seasonLength; i++) {
             seasonals[i] = data[i] / level;
         }

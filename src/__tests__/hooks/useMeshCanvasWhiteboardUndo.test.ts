@@ -222,7 +222,7 @@ describe("useMeshCanvasWhiteboard Undo-Tree Manager", () => {
   });
 
   it("isolates undo stacks across room switching without leaking undo history", async () => {
-    let currentCanvasId = "room-1";
+    const currentCanvasId = "room-1";
     let hook: any;
 
     await act(async () => {

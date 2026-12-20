@@ -242,7 +242,7 @@ export class PaillierEngine {
     publicKey: PaillierPublicKey
   ): string {
     const c = BigInt('0x' + cHex);
-    let k = BigInt(scalar);
+    const k = BigInt(scalar);
 
     if (k === 0n) {
       return this.encrypt(0n, publicKey, 1n);

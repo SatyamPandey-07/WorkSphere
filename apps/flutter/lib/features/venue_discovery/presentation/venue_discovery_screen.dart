@@ -129,11 +129,19 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
         _errorMessage = err.toString();
       });
       if (showRefreshError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to refresh venues. Please try again.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Unable to refresh venues. Please try again.'),
+              action: SnackBarAction(
+                label: 'Retry',
+                onPressed: () {
+                  unawaited(_loadVenues(showRefreshError: true));
+                },
+              ),
+            ),
+          );
       }
     }
   }

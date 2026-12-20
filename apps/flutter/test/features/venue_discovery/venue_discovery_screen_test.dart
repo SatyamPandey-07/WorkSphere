@@ -235,11 +235,123 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, 2);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(
         find.text('Unable to refresh venues. Please try again.'),
         findsOneWidget,
       );
+      expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Refresh Failure Venue'), findsOneWidget);
+    });
+
+    testWidgets('retries loading venues when snackbar Retry action is tapped',
+        (tester) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': 'v-1',
+                  'name': 'Initial Venue',
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (calls == 2) {
+          return http.Response('{"error":"upstream"}', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'venues': [
+              {
+                'id': 'v-2',
+                'name': 'Recovered Venue',
+                'avgWifiSpeed': 150,
+                'avgNoiseLevel': 40,
+                'isOpen': true,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: client,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(calls, 3);
+      expect(find.text('Recovered Venue'), findsOneWidget);
+    });
+
+    testWidgets('does not stack duplicate snackbars on rapid refresh retries',
+        (tester) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': 'v-1',
+                  'name': 'Stable Venue',
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{"error":"upstream"}', 503);
+      });
+
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: client,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 3);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.text('Unable to refresh venues. Please try again.'),
+        findsOneWidget,
+      );
     });
 
   });

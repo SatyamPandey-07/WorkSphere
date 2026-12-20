@@ -20,6 +20,7 @@ export interface MeshPeerConfig {
 export const INITIAL_RECONNECT_DELAY_MS = 1000;
 export const MAX_RECONNECT_DELAY_MS = 30000;
 export const MAX_RECONNECT_JITTER_MS = 500;
+export const MAX_ICE_RESTART_ATTEMPTS = 5;
 
 export function calculateReconnectBackoffDelay(
   attempts: number,
@@ -97,6 +98,7 @@ export function scheduleMeshPeerReconnect(
     initialDelay?: number;
     maxDelay?: number;
     randomJitter?: number;
+    maxAttempts?: number;
   }
 ): number | null {
   if (!peerId) return null;
@@ -112,6 +114,10 @@ export function scheduleMeshPeerReconnect(
     return null;
   }
 
+  if (options?.maxAttempts !== undefined && state.attempts >= options.maxAttempts) {
+    return null;
+  }
+
   const delay = calculateReconnectBackoffDelay(state.attempts, options);
   state.attempts++;
 
@@ -120,7 +126,9 @@ export function scheduleMeshPeerReconnect(
       state.timer = null;
     }
     try {
-      void reconnectCallback();
+      Promise.resolve(reconnectCallback()).catch((err) => {
+        console.warn(`[MeshPeerConnection] Reconnect callback error for peer ${peerId}:`, err);
+      });
     } catch (err) {
       console.warn(`[MeshPeerConnection] Reconnect callback error for peer ${peerId}:`, err);
     }
@@ -138,6 +146,9 @@ export class MeshPeerConnection {
   private pc: RTCPeerConnection | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private isClosed = false;
+  private peerGeneration = 0;
+  private restartInFlight = false;
+  private fallbackInFlight = false;
   private readonly iceServers: RTCIceServer[];
   private readonly relayIceServers: RTCIceServer[];
   private readonly restartTimeoutMs: number;
@@ -163,6 +174,7 @@ export class MeshPeerConnection {
   }
 
   private attachPeerConnection(forceRelay: boolean): void {
+    const generation = ++this.peerGeneration;
     const rtcConfig: RTCConfiguration = {
       iceServers: forceRelay ? this.relayIceServers : this.iceServers,
       ...(forceRelay ? { iceTransportPolicy: 'relay' as RTCIceTransportPolicy } : {}),
@@ -170,7 +182,7 @@ export class MeshPeerConnection {
 
     const peer = new RTCPeerConnection(rtcConfig);
     peer.onicecandidate = (event) => {
-      if (event.candidate && this.onIceCandidate) {
+      if (!this.isClosed && generation === this.peerGeneration && peer === this.pc && event.candidate && this.onIceCandidate) {
         this.onIceCandidate(this.peerId, event.candidate.toJSON());
       }
     };
@@ -185,7 +197,7 @@ export class MeshPeerConnection {
   public async handleIceConnectionStateChange(
     peer: RTCPeerConnection | null = this.pc
   ): Promise<void> {
-    if (this.isClosed || !peer) return;
+    if (this.isClosed || !peer || peer !== this.pc) return;
 
     const state = peer.iceConnectionState;
     this.onStateChange?.(this.peerId, state);
@@ -193,38 +205,56 @@ export class MeshPeerConnection {
     if (state === 'connected' || state === 'completed') {
       this.clearRestartTimer();
       resetMeshPeerReconnect(this.peerId);
+      this.restartInFlight = false;
       return;
     }
 
     if (state === 'disconnected' || state === 'failed') {
-      await this.triggerIceRestart(peer);
+      const stateAtSchedule = this.peerGeneration;
+      scheduleMeshPeerReconnect(this.peerId, async () => {
+        if (stateAtSchedule !== this.peerGeneration || this.isClosed || peer !== this.pc) return;
+        await this.triggerIceRestart(peer);
+      }, { maxAttempts: MAX_ICE_RESTART_ATTEMPTS });
     }
   }
 
   public async triggerIceRestart(
     peer: RTCPeerConnection | null = this.pc
   ): Promise<void> {
-    if (this.isClosed || !peer) return;
+    if (this.isClosed || !peer || peer !== this.pc || this.fallbackInFlight || this.restartInFlight) return;
+    this.restartInFlight = true;
+    const generation = this.peerGeneration;
 
-    if (typeof peer.restartIce === 'function') {
-      peer.restartIce();
-    }
+    try {
+      if (typeof peer.restartIce === 'function') peer.restartIce();
+      this.startRestartTimeout();
 
-    this.startRestartTimeout();
-
-    if (typeof peer.createOffer === 'function') {
-      const offer = await peer.createOffer({ iceRestart: true });
-      if (typeof peer.setLocalDescription === 'function') {
-        await peer.setLocalDescription(offer);
+      if (typeof peer.createOffer === 'function') {
+        const offer = await peer.createOffer({ iceRestart: true });
+        if (this.isClosed || generation !== this.peerGeneration || peer !== this.pc) return;
+        if (typeof peer.setLocalDescription === 'function') await peer.setLocalDescription(offer);
+        if (this.isClosed || generation !== this.peerGeneration || peer !== this.pc) return;
+        await this.onSendOffer?.(this.peerId, offer, { forceRelay: false });
       }
-      await this.onSendOffer?.(this.peerId, offer, { forceRelay: false });
+    } finally {
+      this.restartInFlight = false;
+      if (!this.isClosed && generation === this.peerGeneration && peer === this.pc &&
+          (peer.iceConnectionState === 'disconnected' || peer.iceConnectionState === 'failed')) {
+        scheduleMeshPeerReconnect(this.peerId, async () => {
+          if (!this.isClosed && generation === this.peerGeneration && peer === this.pc) {
+            await this.triggerIceRestart(peer);
+          }
+        }, { maxAttempts: MAX_ICE_RESTART_ATTEMPTS });
+      }
     }
   }
 
   private startRestartTimeout(): void {
     this.clearRestartTimer();
     this.restartTimer = setTimeout(() => {
-      void this.fallbackToTurnRelay();
+      void this.fallbackToTurnRelay().catch((err) => {
+        console.warn(`[MeshPeerConnection] TURN fallback error for peer ${this.peerId}:`, err);
+      });
     }, this.restartTimeoutMs);
   }
 
@@ -236,33 +266,41 @@ export class MeshPeerConnection {
   }
 
   public async fallbackToTurnRelay(): Promise<void> {
-    if (this.isClosed) return;
+    if (this.isClosed || this.fallbackInFlight || this.restartInFlight) return;
+    this.fallbackInFlight = true;
     this.clearRestartTimer();
 
-    if (this.pc) {
-      this.pc.oniceconnectionstatechange = null;
-      this.pc.onicecandidate = null;
-      if (typeof this.pc.close === 'function') {
-        this.pc.close();
+    try {
+      if (this.pc) {
+        this.peerGeneration++;
+        this.pc.oniceconnectionstatechange = null;
+        this.pc.onicecandidate = null;
+        if (typeof this.pc.close === 'function') this.pc.close();
+        this.pc = null;
       }
-      this.pc = null;
-    }
 
-    this.onStateChange?.(this.peerId, 'relay_reconnecting');
-    this.attachPeerConnection(true);
+      this.onStateChange?.(this.peerId, 'relay_reconnecting');
+      this.attachPeerConnection(true);
 
-    const relayPeer = this.pc;
-    if (relayPeer && typeof relayPeer.createOffer === 'function') {
-      const offer = await relayPeer.createOffer({ iceRestart: true });
-      if (typeof relayPeer.setLocalDescription === 'function') {
-        await relayPeer.setLocalDescription(offer);
+      const relayPeer = this.pc;
+      const relayGeneration = this.peerGeneration;
+      if (relayPeer && typeof relayPeer.createOffer === 'function') {
+        const offer = await relayPeer.createOffer({ iceRestart: true });
+        if (this.isClosed || relayGeneration !== this.peerGeneration || relayPeer !== this.pc) return;
+        if (typeof relayPeer.setLocalDescription === 'function') await relayPeer.setLocalDescription(offer);
+        if (this.isClosed || relayGeneration !== this.peerGeneration || relayPeer !== this.pc) return;
+        await this.onSendOffer?.(this.peerId, offer, { forceRelay: true });
       }
-      await this.onSendOffer?.(this.peerId, offer, { forceRelay: true });
+    } finally {
+      this.fallbackInFlight = false;
     }
   }
 
   public close(): void {
     this.isClosed = true;
+    this.peerGeneration++;
+    this.restartInFlight = false;
+    this.fallbackInFlight = false;
     this.clearRestartTimer();
     resetMeshPeerReconnect(this.peerId);
     cleanupMeshPeerDataChannels(this);

@@ -22,14 +22,13 @@ describe("webauthnPasskey utility", () => {
   describe("Browser support detection", () => {
     it("returns false when window or navigator is undefined (SSR simulation)", () => {
       const origWindow = global.window;
-      // @ts-ignore
+      // @ts-expect-error - Remove window to exercise server-side rendering behavior.
       delete global.window;
       expect(isWebAuthnSupported()).toBe(false);
       global.window = origWindow;
     });
 
     it("returns true when PublicKeyCredential and credentials.get are present", () => {
-      // @ts-ignore
       global.window.PublicKeyCredential = function () {} as any;
       Object.defineProperty(global.navigator, "credentials", {
         value: { get: jest.fn() },
@@ -40,7 +39,6 @@ describe("webauthnPasskey utility", () => {
     });
 
     it("isPlatformAuthenticatorAvailable returns false if not supported or check returns false", async () => {
-      // @ts-ignore
       global.window.PublicKeyCredential = {
         isUserVerifyingPlatformAuthenticatorAvailable: jest.fn().mockResolvedValue(false),
       } as any;
@@ -50,7 +48,6 @@ describe("webauthnPasskey utility", () => {
     });
 
     it("isPlatformAuthenticatorAvailable returns true when supported and available", async () => {
-      // @ts-ignore
       global.window.PublicKeyCredential = {
         isUserVerifyingPlatformAuthenticatorAvailable: jest.fn().mockResolvedValue(true),
       } as any;
@@ -157,7 +154,6 @@ describe("webauthnPasskey utility", () => {
         value: { get: getMock },
         configurable: true,
       });
-      // @ts-ignore
       global.window.PublicKeyCredential = function () {} as any;
 
       const assertion = await authenticateWithPasskey({
@@ -263,7 +259,6 @@ describe("webauthnPasskey utility", () => {
         value: { get: jest.fn().mockResolvedValue(mockCred) },
         configurable: true,
       });
-      // @ts-ignore
       global.window.PublicKeyCredential = function () {} as any;
 
       const result = await performWebAuthnStepUp(txContext);

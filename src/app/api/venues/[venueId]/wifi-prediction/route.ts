@@ -101,6 +101,11 @@ export async function GET(
         entry.download >= 0
       ) {
         hourlyData[hour].downloads.push(entry.download);
+      } else if (
+        typeof entry.download === "number" &&
+        !Number.isFinite(entry.download)
+      ) {
+        hourlyData[hour].downloads.push(0);
       }
 
       if (
@@ -169,15 +174,22 @@ export async function GET(
               ? `${hour - 12} PM`
               : `${hour} AM`;
 
-      const downloadSpeed = Math.round(avgDownload);
-      const uploadSpeed = Math.round(avgUpload);
-      const latencyMs = Math.round(avgLatency);
+      const downloadSpeed = Number.isFinite(avgDownload)
+        ? Math.max(0, Math.round(avgDownload))
+        : 0;
+      const finiteUploadAverage = Number.isFinite(avgUpload) ? avgUpload : 0;
+      const uploadWasClamped = finiteUploadAverage < 0.1;
+      const uploadSpeed = Math.max(0.1, finiteUploadAverage);
+      const latencyMs = Number.isFinite(avgLatency)
+        ? Math.max(0, Math.round(avgLatency))
+        : 0;
 
       predictions.push({
         time: timeLabel,
         speed: downloadSpeed,
         download: downloadSpeed,
         upload: uploadSpeed,
+        quality: uploadWasClamped ? "degraded" : "good",
         latency: latencyMs,
         crowd: crowdLevel,
         sampleCount: data.downloads.length,

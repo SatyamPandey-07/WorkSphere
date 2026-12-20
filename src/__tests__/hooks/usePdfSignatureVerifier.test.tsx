@@ -15,25 +15,27 @@ jest.mock("@/lib/pdf-verify/caRoots", () => ({
   fetchCaRootsPem: jest.fn().mockResolvedValue("MOCK_CA_ROOTS_PEM"),
 }));
 
+type WorkerEventListener = (event: Event) => void;
+
 class MockWorker {
   static instances: MockWorker[] = [];
   public onmessage: ((e: any) => void) | null = null;
   public onerror: ((e: any) => void) | null = null;
   public terminated = false;
-  private listeners: Record<string, Function[]> = {};
+  private listeners: Record<string, WorkerEventListener[]> = {};
 
   constructor(public scriptUrl: string | URL, public options?: any) {
     MockWorker.instances.push(this);
   }
 
-  addEventListener(type: string, listener: Function) {
+  addEventListener(type: string, listener: WorkerEventListener) {
     if (!this.listeners[type]) {
       this.listeners[type] = [];
     }
     this.listeners[type].push(listener);
   }
 
-  removeEventListener(type: string, listener: Function) {
+  removeEventListener(type: string, listener: WorkerEventListener) {
     if (!this.listeners[type]) return;
     this.listeners[type] = this.listeners[type].filter((l) => l !== listener);
   }

@@ -192,7 +192,7 @@ export class CompressedPolyEvalArgument {
     const lCommitments: bigint[] = [];
     const rCommitments: bigint[] = [];
 
-    let currentBlinding = blinding;
+    const currentBlinding = blinding;
     let transcriptData = `${v.toString(16)}:${z.toString(16)}:${n}`;
 
     let currentA = [...a];

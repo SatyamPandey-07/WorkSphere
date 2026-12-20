@@ -38,7 +38,7 @@
     "@prisma/client": "^7.10.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^13.3.2",
     "@solana/web3.js": "^1.99.0",
     "@upstash/ratelimit": "^2.2.4",

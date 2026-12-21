@@ -14,10 +14,36 @@ class BookingSyncWorker extends ChangeNotifier {
     this.maxAttempts = 5,
     this.leaseDuration = const Duration(minutes: 2),
     this.retryBaseDelay = const Duration(seconds: 1),
+    this.maxRetryDelay = const Duration(minutes: 5),
     String? workerId,
-  })  : _store = store,
-        _api = api,
-        _workerId = workerId ?? _newWorkerId() {
+    Random? random,
+  }) : _store = store,
+       _api = api,
+       _random = random ?? Random(),
+       _workerId = workerId ?? _newWorkerId() {
+    // Checked at runtime (not with assert) so release builds reject bad
+    // retry settings too.
+    if (maxAttempts < 1) {
+      throw ArgumentError.value(
+        maxAttempts,
+        'maxAttempts',
+        'must be at least 1',
+      );
+    }
+    if (retryBaseDelay.isNegative) {
+      throw ArgumentError.value(
+        retryBaseDelay,
+        'retryBaseDelay',
+        'must not be negative',
+      );
+    }
+    if (maxRetryDelay < retryBaseDelay) {
+      throw ArgumentError.value(
+        maxRetryDelay,
+        'maxRetryDelay',
+        'must be at least retryBaseDelay',
+      );
+    }
     _connectivitySubscription = connectivityChanges.listen(
       (online) {
         if (_disposed) {
@@ -44,6 +70,11 @@ class BookingSyncWorker extends ChangeNotifier {
   final Duration leaseDuration;
   final Duration retryBaseDelay;
 
+  /// Upper bound for a single retry delay, before jitter is applied.
+  final Duration maxRetryDelay;
+
+  final Random _random;
+
   StreamSubscription<bool>? _connectivitySubscription;
   Timer? _retryTimer;
   Future<void>? _activeSync;
@@ -54,6 +85,12 @@ class BookingSyncWorker extends ChangeNotifier {
   String? _connectivityError;
 
   List<BookingDraft> get drafts => List.unmodifiable(_drafts);
+
+  /// Drafts that will not be retried again: they hit a permanent API error or
+  /// used up [maxAttempts]. They stay in the store for the user to review.
+  List<BookingDraft> get deadLetterDrafts => List.unmodifiable(
+    _drafts.where((draft) => draft.status == BookingDraftStatus.failed),
+  );
   bool get isOnline => _isOnline;
   bool get isSyncing => _isSyncing;
   String? get connectivityError => _connectivityError;
@@ -138,7 +175,7 @@ class BookingSyncWorker extends ChangeNotifier {
           final isTransient =
               error is! BookingReservationApiException || error.isTransient;
           if (isTransient && attempt < maxAttempts) {
-            final delay = _retryDelay(attempt);
+            final delay = retryDelayFor(attempt);
             final retryNow = DateTime.now();
             await _store.scheduleRetry(
               idempotencyKey: draft.idempotencyKey,
@@ -154,7 +191,9 @@ class BookingSyncWorker extends ChangeNotifier {
             idempotencyKey: draft.idempotencyKey,
             workerId: _workerId,
             now: DateTime.now(),
-            error: _publicError(error),
+            error: isTransient
+                ? _exhaustedError(error, attempt)
+                : _publicError(error),
           );
         }
         await refreshDrafts();
@@ -216,12 +255,33 @@ class BookingSyncWorker extends ChangeNotifier {
     );
   }
 
-  Duration _retryDelay(int attempt) {
-    final multiplier = 1 << (attempt - 1).clamp(0, 8).toInt();
-    final milliseconds = retryBaseDelay.inMilliseconds * multiplier;
-    return Duration(
-      milliseconds: min(milliseconds, 5 * 60 * 1000).toInt(),
-    );
+  /// Delay before retry number [attempt] (1-based).
+  ///
+  /// Exponential backoff (`retryBaseDelay * 2^(attempt - 1)`) capped at
+  /// [maxRetryDelay], with "equal jitter": half of the capped delay is kept and
+  /// the other half is randomised. Jitter spreads out retries from devices that
+  /// come back online at the same time, while the fixed half keeps a minimum
+  /// gap between attempts.
+  @visibleForTesting
+  Duration retryDelayFor(int attempt) {
+    final exponent = (attempt - 1).clamp(0, 30).toInt();
+    final capMs = maxRetryDelay.inMilliseconds;
+    final uncappedMs = retryBaseDelay.inMilliseconds * (1 << exponent);
+    final backoffMs = min(uncappedMs, capMs);
+    final halfMs = backoffMs ~/ 2;
+    final jitterMs = (_random.nextDouble() * (backoffMs - halfMs)).floor();
+    // A positive backoff always waits at least 1 ms, so a tiny base delay
+    // never turns into an immediate retry.
+    final delayMs = backoffMs > 0 ? max(halfMs + jitterMs, 1) : 0;
+    return Duration(milliseconds: delayMs);
+  }
+
+  String _exhaustedError(Object error, int attempts) {
+    final reason = error is BookingReservationApiException
+        ? error.toString()
+        : 'Network request failed.';
+    final noun = attempts == 1 ? 'attempt' : 'attempts';
+    return '$reason Gave up after $attempts $noun.';
   }
 
   String _publicError(Object error) {

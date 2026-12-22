@@ -361,6 +361,100 @@ void main() {
       expect(statuses.first.isPending, isTrue);
     });
 
+    test('honors Retry-After when the status endpoint returns HTTP 429',
+        () async {
+      var pollCount = 0;
+      final stopwatch = Stopwatch()..start();
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+          return http.Response(
+            jsonEncode({'message': 'Rate limited'}),
+            429,
+            headers: {'retry-after': '1'},
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_429',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_429',
+            timeout: const Duration(seconds: 3),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 900)),
+      );
+      expect(pollCount, 2);
+    });
+
+    test('uses exponential backoff when HTTP 429 has no Retry-After header',
+        () async {
+      var pollCount = 0;
+      final stopwatch = Stopwatch()..start();
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount <= 2) {
+          return http.Response(jsonEncode({'message': 'Rate limited'}), 429);
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_429_backoff',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_429_backoff',
+            pollInterval: const Duration(milliseconds: 20),
+            timeout: const Duration(seconds: 2),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 50)),
+      );
+      expect(pollCount, 3);
+    });
+
     test('emits expired when server reports EXPIRED status', () async {
       var pollCount = 0;
       final client = MockClient((request) async {

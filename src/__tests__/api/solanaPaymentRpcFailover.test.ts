@@ -46,8 +46,14 @@ describe("/api/payments/solana/status RPC failover (#5364)", () => {
   it("returns 503 PROCESSING instead of FAILED when RPC endpoints are exhausted", async () => {
     mockedVerify.mockRejectedValue(
       new SolanaRpcFailoverError([
-        { endpoint: "https://primary.example", error: "503 Service Unavailable" },
-        { endpoint: "https://secondary.example", error: "429 Too Many Requests" },
+        {
+          endpoint: "https://primary.example",
+          error: "503 Service Unavailable",
+        },
+        {
+          endpoint: "https://secondary.example",
+          error: "429 Too Many Requests",
+        },
       ]),
     );
 
@@ -57,6 +63,26 @@ describe("/api/payments/solana/status RPC failover (#5364)", () => {
     const data = await res.json();
     expect(data.status).toBe("PROCESSING");
     expect(data.message).toContain("temporarily unavailable");
+    expect(data.rateLimited).toBe(true);
+  });
+
+  it("does not mark ordinary RPC outages as rate limited", async () => {
+    mockedVerify.mockRejectedValue(
+      new SolanaRpcFailoverError([
+        {
+          endpoint: "https://primary.example",
+          error: "503 Service Unavailable",
+        },
+        { endpoint: "https://secondary.example", error: "504 Gateway Timeout" },
+      ]),
+    );
+
+    const res = await GET(statusRequest("tx_rpc_unavailable_ref"));
+
+    expect(res.status).toBe(503);
+    const data = await res.json();
+    expect(data.status).toBe("PROCESSING");
+    expect(data.rateLimited).toBe(false);
   });
 
   it("returns CONFIRMED when on-chain verification succeeds", async () => {

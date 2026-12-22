@@ -19,6 +19,8 @@ Duration? _parseRetryAfter(String? value) {
     final retryAt = HttpDate.parse(trimmedValue).toUtc();
     final delay = retryAt.difference(DateTime.now().toUtc());
     return delay.isNegative ? Duration.zero : delay;
+  } on HttpException {
+    return null;
   } on FormatException {
     return null;
   }
@@ -356,7 +358,10 @@ class SolanaEscrowService {
           final slot = (decoded['slot'] as num?)?.toInt();
           final message = (decoded['message'] ?? decoded['error'])?.toString();
 
-          if (response.statusCode == 429) {
+          final isRateLimited = response.statusCode == 429 ||
+              (response.statusCode == 503 && decoded['rateLimited'] == true);
+
+          if (isRateLimited) {
             emitStatus(
               EscrowTransactionStatus(
                 status: EscrowTransactionPollStatus.pending,

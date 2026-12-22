@@ -14,6 +14,7 @@ class BookingSyncWorker extends ChangeNotifier {
     this.maxAttempts = 5,
     this.leaseDuration = const Duration(minutes: 2),
     this.retryBaseDelay = const Duration(seconds: 1),
+    this.connectivityDebounce = const Duration(milliseconds: 250),
     String? workerId,
   })  : _store = store,
         _api = api,
@@ -23,10 +24,22 @@ class BookingSyncWorker extends ChangeNotifier {
         if (_disposed) {
           return;
         }
+        final wasOnline = _isOnline;
+        final connectivityGeneration = ++_connectivityGeneration;
         _isOnline = online;
+        if (!online) {
+          _connectivityDebounceTimer?.cancel();
+          _connectivityDebounceTimer = null;
+        }
         _connectivityError = null;
         notifyListeners();
-        unawaited(_handleConnectivityChange(online));
+        unawaited(
+          _handleConnectivityChange(
+            online,
+            wasOnline: wasOnline,
+            connectivityGeneration: connectivityGeneration,
+          ),
+        );
       },
       onError: (Object error, StackTrace stackTrace) {
         if (!_disposed) {
@@ -43,14 +56,17 @@ class BookingSyncWorker extends ChangeNotifier {
   final int maxAttempts;
   final Duration leaseDuration;
   final Duration retryBaseDelay;
+  final Duration connectivityDebounce;
 
   StreamSubscription<bool>? _connectivitySubscription;
   Timer? _retryTimer;
+  Timer? _connectivityDebounceTimer;
   Future<void>? _activeSync;
   List<BookingDraft> _drafts = const [];
   bool _isOnline = false;
   bool _isSyncing = false;
   bool _disposed = false;
+  int _connectivityGeneration = 0;
   String? _connectivityError;
 
   List<BookingDraft> get drafts => List.unmodifiable(_drafts);
@@ -191,11 +207,26 @@ class BookingSyncWorker extends ChangeNotifier {
     );
   }
 
-  Future<void> _handleConnectivityChange(bool online) async {
+  Future<void> _handleConnectivityChange(
+    bool online, {
+    required bool wasOnline,
+    required int connectivityGeneration,
+  }) async {
     try {
       await refreshDrafts();
-      if (online && !_disposed) {
-        await syncNow();
+      if (online &&
+          !wasOnline &&
+          !_disposed &&
+          connectivityGeneration == _connectivityGeneration &&
+          _isOnline) {
+        _connectivityDebounceTimer?.cancel();
+        _connectivityDebounceTimer = Timer(connectivityDebounce, () {
+          if (!_disposed &&
+              _isOnline &&
+              connectivityGeneration == _connectivityGeneration) {
+            _runInBackground();
+          }
+        });
       }
     } catch (_) {
       if (!_disposed) {
@@ -250,6 +281,8 @@ class BookingSyncWorker extends ChangeNotifier {
     _disposed = true;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _connectivityDebounceTimer?.cancel();
+    _connectivityDebounceTimer = null;
     unawaited(_connectivitySubscription?.cancel());
     super.dispose();
   }

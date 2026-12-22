@@ -63,6 +63,7 @@ void main() {
     required Stream<bool> connectivity,
     int maxAttempts = 3,
     Duration retryBaseDelay = const Duration(milliseconds: 5),
+    Duration connectivityDebounce = const Duration(milliseconds: 10),
   }) {
     final worker = BookingSyncWorker(
       store: store,
@@ -70,6 +71,7 @@ void main() {
       connectivityChanges: connectivity,
       maxAttempts: maxAttempts,
       retryBaseDelay: retryBaseDelay,
+      connectivityDebounce: connectivityDebounce,
       workerId: 'test-worker-${workers.length}',
     );
     workers.add(worker);
@@ -130,6 +132,83 @@ void main() {
 
     expect(api.keys, [draft.idempotencyKey]);
     expect(completed.status, BookingDraftStatus.completed);
+  });
+
+  test('debounces offline-to-online transitions and ignores online-to-online',
+      () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi();
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      connectivityDebounce: const Duration(milliseconds: 20),
+    );
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-2a'});
+
+    connectivity.add(false);
+    connectivity.add(true);
+    connectivity.add(true);
+    connectivity.add(true);
+    await waitForStatus(store, draft.idempotencyKey, BookingDraftStatus.completed);
+
+    expect(api.keys, [draft.idempotencyKey]);
+  });
+
+  test('cancels a pending restoration sync when connectivity drops', () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi();
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      connectivityDebounce: const Duration(milliseconds: 40),
+    );
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-2c'});
+
+    connectivity.add(false);
+    connectivity.add(true);
+    connectivity.add(false);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(api.keys, isEmpty);
+    expect((await store.listDrafts()).single.idempotencyKey, draft.idempotencyKey);
+  });
+
+  test('does not start a second sync while the first is active', () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(blockRequest: true);
+    final worker = makeWorker(store: store, api: api, connectivity: connectivity.stream);
+    final draft = await worker.enqueueReservation(const {'venueId': 'venue-2b'});
+
+    connectivity.add(false);
+    connectivity.add(true);
+    await api.requestStarted.future;
+    connectivity.add(false);
+    connectivity.add(true);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+
+    expect(api.keys, [draft.idempotencyKey]);
+    api.finishRequest.complete();
+    await waitForStatus(store, draft.idempotencyKey, BookingDraftStatus.completed);
+  });
+
+  test('handles connectivity errors and disposes the subscription', () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final worker = makeWorker(store: store, api: FakeReservationApi(), connectivity: connectivity.stream);
+
+    connectivity.addError(StateError('stream interrupted'));
+    await Future<void>.delayed(Duration.zero);
+    expect(worker.connectivityError, 'Connectivity status is unavailable.');
+
+    worker.dispose();
+    connectivity.add(true);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(worker.isSyncing, isFalse);
   });
 
   test('recovers drafts after reopening the persistent store', () async {

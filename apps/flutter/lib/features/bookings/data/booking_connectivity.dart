@@ -1,13 +1,13 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 Stream<bool> bookingConnectivityChanges(Connectivity connectivity) async* {
-  yield _hasNetwork(await connectivity.checkConnectivity());
+  yield hasBookingNetwork(await connectivity.checkConnectivity());
   await for (final results in connectivity.onConnectivityChanged) {
-    yield _hasNetwork(results);
+    yield hasBookingNetwork(results);
   }
 }
 
-bool _hasNetwork(List<ConnectivityResult> results) {
+bool hasBookingNetwork(List<ConnectivityResult> results) {
   return results.any(
     (result) =>
         result != ConnectivityResult.none &&

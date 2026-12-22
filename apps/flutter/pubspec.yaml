@@ -1,7 +1,7 @@
 name: worksphere_app
 description: WorkSphere mobile and cross-platform Flutter client.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.14.0 <4.0.0"

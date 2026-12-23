@@ -8,10 +8,12 @@ class BookingReservationApiException implements Exception {
   const BookingReservationApiException({
     required this.statusCode,
     required this.isTransient,
+    this.serverDetails = const {},
   });
 
   final int statusCode;
   final bool isTransient;
+  final Map<String, dynamic> serverDetails;
 
   @override
   String toString() => 'Reservation request failed (HTTP $statusCode).';
@@ -66,6 +68,7 @@ class HttpBookingReservationApi implements BookingReservationApi {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final statusCode = response.statusCode;
+      final decodedBody = _decodeResponseBody(response.body);
       final transient = statusCode == 408 ||
           statusCode == 425 ||
           statusCode == 429 ||
@@ -73,7 +76,19 @@ class HttpBookingReservationApi implements BookingReservationApi {
       throw BookingReservationApiException(
         statusCode: statusCode,
         isTransient: transient,
+        serverDetails: decodedBody,
       );
+    }
+  }
+
+  Map<String, dynamic> _decodeResponseBody(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic>
+          ? Map<String, dynamic>.unmodifiable(decoded)
+          : const <String, dynamic>{};
+    } on FormatException {
+      return const <String, dynamic>{};
     }
   }
 }

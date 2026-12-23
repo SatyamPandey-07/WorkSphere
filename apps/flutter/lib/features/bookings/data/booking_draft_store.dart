@@ -48,6 +48,14 @@ abstract interface class BookingDraftStore {
     required DateTime now,
     required String error,
   });
+
+  Future<void> markConflict({
+    required String idempotencyKey,
+    required String workerId,
+    required DateTime now,
+    required String error,
+    required Map<String, dynamic> serverDetails,
+  });
 }
 
 class SqliteBookingDraftStore implements BookingDraftStore {
@@ -68,7 +76,7 @@ class SqliteBookingDraftStore implements BookingDraftStore {
     final database = await factory.openDatabase(
       resolvedDatabasePath,
       options: sqflite.OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE $_table (
@@ -81,13 +89,21 @@ class SqliteBookingDraftStore implements BookingDraftStore {
               next_attempt_at INTEGER NOT NULL,
               last_error TEXT,
               lease_owner TEXT,
-              lease_expires_at INTEGER
+              lease_expires_at INTEGER,
+              conflict_metadata TEXT
             )
           ''');
           await db.execute(
             'CREATE INDEX booking_drafts_sync_idx '
             'ON $_table(status, next_attempt_at, lease_expires_at)',
           );
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'ALTER TABLE $_table ADD COLUMN conflict_metadata TEXT',
+            );
+          }
         },
       ),
     );
@@ -320,6 +336,29 @@ class SqliteBookingDraftStore implements BookingDraftStore {
     );
   }
 
+  @override
+  Future<void> markConflict({
+    required String idempotencyKey,
+    required String workerId,
+    required DateTime now,
+    required String error,
+    required Map<String, dynamic> serverDetails,
+  }) async {
+    await _updateClaimed(
+      idempotencyKey: idempotencyKey,
+      workerId: workerId,
+      values: <String, Object?>{
+        'status': BookingDraftStatus.conflict.name,
+        'updated_at': now.millisecondsSinceEpoch,
+        'last_error': error,
+        'conflict_metadata': jsonEncode(serverDetails),
+        'lease_owner': null,
+        'lease_expires_at': null,
+      },
+      incrementAttemptCount: true,
+    );
+  }
+
   Future<void> _updateClaimed({
     required String idempotencyKey,
     required String workerId,
@@ -350,6 +389,10 @@ class SqliteBookingDraftStore implements BookingDraftStore {
     if (payload is! Map<String, dynamic>) {
       throw const FormatException('Stored booking payload is invalid.');
     }
+    final rawConflictMetadata = row['conflict_metadata'] as String?;
+    final decodedConflictMetadata = rawConflictMetadata == null
+        ? null
+        : jsonDecode(rawConflictMetadata);
     return BookingDraft(
       idempotencyKey: row['idempotency_key']! as String,
       payload: Map<String, dynamic>.unmodifiable(payload),
@@ -360,6 +403,9 @@ class SqliteBookingDraftStore implements BookingDraftStore {
       nextAttemptAt:
           DateTime.fromMillisecondsSinceEpoch(row['next_attempt_at']! as int),
       lastError: row['last_error'] as String?,
+      conflictMetadata: decodedConflictMetadata is Map<String, dynamic>
+          ? Map<String, dynamic>.unmodifiable(decodedConflictMetadata)
+          : null,
     );
   }
 

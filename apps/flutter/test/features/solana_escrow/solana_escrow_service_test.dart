@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -28,7 +29,8 @@ void main() {
   const walletPubkey = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
 
   group('SolanaEscrowService', () {
-    test('requests unsigned tx, signs via wallet, and confirms settlement',
+    test(
+      'requests unsigned tx, signs via wallet, and confirms settlement',
         () async {
       final recordedActions = <String>[];
       final client = MockClient((request) async {
@@ -88,7 +90,8 @@ void main() {
       expect(result.confirmed, isTrue);
       expect(result.signature, validSignature);
       expect(result.state, 'confirmed');
-    });
+      },
+    );
 
     test('handles wallet rejection gracefully without confirming', () async {
       var confirmCalled = false;
@@ -144,7 +147,8 @@ void main() {
       expect(confirmCalled, isFalse);
     });
 
-    test('handles wallet signing timeout gracefully without confirming',
+    test(
+      'handles wallet signing timeout gracefully without confirming',
         () async {
       var confirmCalled = false;
       final client = MockClient((request) async {
@@ -193,7 +197,8 @@ void main() {
         ),
       );
       expect(confirmCalled, isFalse);
-    });
+      },
+    );
 
     test('rejects invalid signature format before calling confirm', () async {
       var confirmCalled = false;
@@ -246,7 +251,8 @@ void main() {
   });
 
   group('SolanaEscrowService.pollTransactionStatus', () {
-    test('emits pending then confirmed when transaction settles on-chain',
+    test(
+      'emits pending then confirmed when transaction settles on-chain',
         () async {
       var pollCount = 0;
       final requestedUris = <Uri>[];
@@ -310,9 +316,11 @@ void main() {
         validSignature,
       );
       expect(authHeaders, everyElement('Bearer clerk_jwt'));
-    });
+      },
+    );
 
-    test('treats HTTP 503 PROCESSING as pending and recovers on confirmation',
+    test(
+      'treats HTTP 503 PROCESSING as pending and recovers on confirmation',
         () async {
       var pollCount = 0;
 
@@ -359,7 +367,257 @@ void main() {
         EscrowTransactionPollStatus.confirmed,
       ]);
       expect(statuses.first.isPending, isTrue);
+      },
+    );
+
+    test(
+      'honors Retry-After when the status endpoint returns HTTP 429',
+        () async {
+      var pollCount = 0;
+      final stopwatch = Stopwatch()..start();
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+          return http.Response(
+            jsonEncode({'message': 'Rate limited'}),
+            429,
+            headers: {'retry-after': '1'},
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_429',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_429',
+              pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 3),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 900)),
+      );
+      expect(pollCount, 2);
+      },
+    );
+
+    test(
+      'uses exponential backoff when HTTP 429 has no Retry-After header',
+        () async {
+      var pollCount = 0;
+      final stopwatch = Stopwatch()..start();
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount <= 2) {
+          return http.Response(jsonEncode({'message': 'Rate limited'}), 429);
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_429_backoff',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+          }),
+          200,
+        );
+      });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_429_backoff',
+            pollInterval: const Duration(milliseconds: 20),
+            timeout: const Duration(seconds: 2),
+          )
+          .toList();
+
+      expect(statuses.map((s) => s.status).toList(), [
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.pending,
+        EscrowTransactionPollStatus.confirmed,
+      ]);
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 50)),
+      );
+      expect(pollCount, 3);
+      },
+    );
+
+    test('honors an HTTP-date Retry-After header', () async {
+      var pollCount = 0;
+      final stopwatch = Stopwatch()..start();
+      final retryAt = HttpDate.format(
+        DateTime.now().toUtc().add(const Duration(seconds: 2)),
+      );
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+          return http.Response(
+            jsonEncode({'message': 'Rate limited'}),
+            429,
+            headers: {'retry-after': retryAt},
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'reference': 'ref_429_date',
+            'status': 'CONFIRMED',
+            'signature': validSignature,
+          }),
+          200,
+        );
     });
+
+      final service = SolanaEscrowService(
+        baseUri: baseUri,
+        tokenProvider: () async => 'clerk_jwt',
+        client: client,
+      );
+
+      final statuses = await service
+          .pollTransactionStatus(
+            reference: 'ref_429_date',
+            pollInterval: const Duration(milliseconds: 5),
+            timeout: const Duration(seconds: 4),
+          )
+          .toList();
+
+      expect(statuses.last.status, EscrowTransactionPollStatus.confirmed);
+      expect(
+        stopwatch.elapsed,
+        greaterThanOrEqualTo(const Duration(seconds: 1)),
+      );
+      expect(pollCount, 2);
+    });
+
+    test(
+      'falls back to exponential backoff for malformed Retry-After',
+      () async {
+      var pollCount = 0;
+        final stopwatch = Stopwatch()..start();
+      final client = MockClient((request) async {
+        pollCount += 1;
+        if (pollCount == 1) {
+            return http.Response(
+              jsonEncode({'message': 'Rate limited'}),
+              429,
+              headers: {'retry-after': 'not-a-valid-date'},
+            );
+          }
+
+          return http.Response(
+            jsonEncode({
+              'reference': 'ref_429_invalid',
+              'status': 'CONFIRMED',
+              'signature': validSignature,
+            }),
+            200,
+          );
+        });
+
+        final service = SolanaEscrowService(
+          baseUri: baseUri,
+          tokenProvider: () async => 'clerk_jwt',
+          client: client,
+        );
+
+        final statuses = await service
+            .pollTransactionStatus(
+              reference: 'ref_429_invalid',
+              pollInterval: const Duration(milliseconds: 40),
+              timeout: const Duration(seconds: 2),
+            )
+            .toList();
+
+        expect(statuses.last.status, EscrowTransactionPollStatus.confirmed);
+        expect(
+          stopwatch.elapsed,
+          greaterThanOrEqualTo(const Duration(milliseconds: 30)),
+        );
+        expect(pollCount, 2);
+      },
+    );
+
+    test(
+      'backs off when backend translates RPC rate limits to HTTP 503',
+      () async {
+        var pollCount = 0;
+        final stopwatch = Stopwatch()..start();
+        final client = MockClient((request) async {
+          pollCount += 1;
+          if (pollCount == 1) {
+            return http.Response(
+              jsonEncode({
+                'status': 'PROCESSING',
+                'rateLimited': true,
+                'message': 'Payment verification is temporarily unavailable.',
+              }),
+              503,
+            );
+          }
+
+          return http.Response(
+            jsonEncode({
+              'reference': 'ref_503_rate_limited',
+              'status': 'CONFIRMED',
+              'signature': validSignature,
+            }),
+            200,
+          );
+        });
+
+        final service = SolanaEscrowService(
+          baseUri: baseUri,
+          tokenProvider: () async => 'clerk_jwt',
+          client: client,
+        );
+
+        final statuses = await service
+            .pollTransactionStatus(
+              reference: 'ref_503_rate_limited',
+              pollInterval: const Duration(milliseconds: 40),
+              timeout: const Duration(seconds: 2),
+            )
+            .toList();
+
+        expect(statuses.map((status) => status.status).toList(), [
+          EscrowTransactionPollStatus.pending,
+          EscrowTransactionPollStatus.confirmed,
+        ]);
+        expect(
+          stopwatch.elapsed,
+          greaterThanOrEqualTo(const Duration(milliseconds: 30)),
+        );
+        expect(pollCount, 2);
+      },
+    );
 
     test('emits expired when server reports EXPIRED status', () async {
       var pollCount = 0;
@@ -367,10 +625,7 @@ void main() {
         pollCount += 1;
         if (pollCount == 1) {
           return http.Response(
-            jsonEncode({
-              'reference': 'ref_exp',
-              'status': 'PENDING',
-            }),
+            jsonEncode({'reference': 'ref_exp', 'status': 'PENDING'}),
             200,
           );
         }
@@ -408,16 +663,14 @@ void main() {
       expect(pollCount, 2);
     });
 
-    test('emits expired when bounded timeout or maxAttempts is exceeded',
+    test(
+      'emits expired when bounded timeout or maxAttempts is exceeded',
         () async {
       var pollCount = 0;
       final client = MockClient((request) async {
         pollCount += 1;
         return http.Response(
-          jsonEncode({
-            'reference': 'ref_timeout',
-            'status': 'PENDING',
-          }),
+            jsonEncode({'reference': 'ref_timeout', 'status': 'PENDING'}),
           200,
         );
       });
@@ -443,16 +696,14 @@ void main() {
         EscrowTransactionPollStatus.expired,
       ]);
       expect(pollCount, 2);
-    });
+      },
+    );
 
     test('emits expired when status request exceeds polling timeout', () async {
       final client = MockClient((request) async {
         await Future<void>.delayed(const Duration(milliseconds: 80));
         return http.Response(
-          jsonEncode({
-            'reference': 'ref_hang',
-            'status': 'PENDING',
-          }),
+          jsonEncode({'reference': 'ref_hang', 'status': 'PENDING'}),
           200,
         );
       });
@@ -480,10 +731,7 @@ void main() {
       final client = MockClient((request) async {
         pollCount += 1;
         return http.Response(
-          jsonEncode({
-            'reference': 'ref_cancel',
-            'status': 'PENDING',
-          }),
+          jsonEncode({'reference': 'ref_cancel', 'status': 'PENDING'}),
           200,
         );
       });
@@ -542,7 +790,11 @@ void main() {
             )
             .toList(),
         throwsA(
-          isA<EscrowApiException>().having((e) => e.statusCode, 'statusCode', 400),
+          isA<EscrowApiException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            400,
+          ),
         ),
       );
     });
@@ -571,9 +823,7 @@ void main() {
     });
 
     test('creates a mainnet-beta Explorer URL without a cluster query', () {
-      final link = service.explorerLinkForSignature(
-        signature: validSignature,
-      );
+      final link = service.explorerLinkForSignature(signature: validSignature);
 
       expect(link.uri.path, '/tx/$validSignature');
       expect(link.uri.queryParameters, isEmpty);
@@ -610,5 +860,4 @@ void main() {
       expect(expired.progress, 0.0);
     });
   });
-
 }

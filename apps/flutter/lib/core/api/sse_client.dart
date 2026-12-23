@@ -52,6 +52,8 @@ class SseClient {
   bool _disposed = false;
   bool _connecting = false;
   Future<void>? _disposeFuture;
+  Future<void>? _reconnectFuture;
+  int _connectionGeneration = 0;
 
   Stream<SseEvent> get events => _events.stream;
   String? get lastEventId => _lastEventId;
@@ -65,12 +67,42 @@ class SseClient {
       return;
     }
     _connecting = true;
-    unawaited(_openConnection());
+    unawaited(_openConnection(_connectionGeneration));
   }
 
-  Future<void> _openConnection() async {
+  /// Immediately replaces the current connection, preserving the resume ID.
+  Future<void> reconnect() {
+    if (_disposed) return Future<void>.value();
+    final activeReconnect = _reconnectFuture;
+    if (activeReconnect != null) return activeReconnect;
+
+    late final Future<void> operation;
+    operation = _replaceConnection().whenComplete(() {
+      if (identical(_reconnectFuture, operation)) _reconnectFuture = null;
+    });
+    _reconnectFuture = operation;
+    return operation;
+  }
+
+  Future<void> _replaceConnection() async {
+    if (_disposed) return;
+
+    _connectionGeneration++;
+    _reconnectAttempt = 0;
+    _cancelInactivityWatchdog();
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    final subscription = _bodySubscription;
+    _bodySubscription = null;
+    _connecting = false;
+    await subscription?.cancel();
+
+    if (!_disposed) connect();
+  }
+
+  Future<void> _openConnection(int generation) async {
     try {
-      if (_disposed) return;
+      if (_disposed || generation != _connectionGeneration) return;
       final request = http.Request('GET', uri)
         ..headers['Accept'] = 'text/event-stream'
         ..headers['Cache-Control'] = 'no-cache';
@@ -78,7 +110,7 @@ class SseClient {
         request.headers['Last-Event-ID'] = _lastEventId!;
       }
       final response = await _httpClient.send(request);
-      if (_disposed) {
+      if (_disposed || generation != _connectionGeneration) {
         await response.stream.drain<void>();
         return;
       }
@@ -91,17 +123,21 @@ class SseClient {
 
       _reconnectAttempt = 0;
       _bodySubscription =
-          _parse(response.stream, onActivity: _resetInactivityWatchdog).listen(
-            _onEvent,
-            onError: _onConnectionFailure,
-            onDone: _onConnectionClosed,
+          _parse(
+            response.stream,
+            onActivity: () => _resetInactivityWatchdog(generation),
+          ).listen(
+            (event) => _onEvent(event, generation),
+            onError: (error, stackTrace) =>
+                _onConnectionFailure(error, stackTrace, generation),
+            onDone: () => _onConnectionClosed(generation),
             cancelOnError: true,
           );
-      _resetInactivityWatchdog();
+      _resetInactivityWatchdog(generation);
     } catch (error, stackTrace) {
-      _onConnectionFailure(error, stackTrace);
+      _onConnectionFailure(error, stackTrace, generation);
     } finally {
-      _connecting = false;
+      if (generation == _connectionGeneration) _connecting = false;
     }
   }
 
@@ -151,20 +187,28 @@ class SseClient {
     }
   }
 
-  void _onEvent(SseEvent event) {
-    if (_disposed) return;
+  void _onEvent(SseEvent event, int generation) {
+    if (_disposed || generation != _connectionGeneration) return;
     if (event.id != null && event.id!.isNotEmpty) _lastEventId = event.id;
     _events.add(event);
   }
 
-  void _onConnectionClosed() {
+  void _onConnectionClosed(int generation) {
+    if (_disposed || generation != _connectionGeneration) return;
     _cancelInactivityWatchdog();
     _bodySubscription = null;
     _scheduleReconnect();
   }
 
-  void _onConnectionFailure(Object error, [StackTrace? stackTrace]) {
-    if (_disposed) return;
+  void _onConnectionFailure(
+    Object error, [
+    StackTrace? stackTrace,
+    int? generation,
+  ]) {
+    if (_disposed ||
+        (generation != null && generation != _connectionGeneration)) {
+      return;
+    }
     _cancelInactivityWatchdog();
     _bodySubscription = null;
     if (!_events.isClosed)
@@ -172,10 +216,17 @@ class SseClient {
     _scheduleReconnect();
   }
 
-  void _resetInactivityWatchdog() {
-    if (_disposed || _bodySubscription == null) return;
+  void _resetInactivityWatchdog(int generation) {
+    if (_disposed ||
+        generation != _connectionGeneration ||
+        _bodySubscription == null) {
+      return;
+    }
     _inactivityTimer?.cancel();
-    _inactivityTimer = Timer(inactivityTimeout, _onInactivityTimeout);
+    _inactivityTimer = Timer(
+      inactivityTimeout,
+      () => _onInactivityTimeout(generation),
+    );
   }
 
   void _cancelInactivityWatchdog() {
@@ -183,10 +234,14 @@ class SseClient {
     _inactivityTimer = null;
   }
 
-  void _onInactivityTimeout() {
+  void _onInactivityTimeout(int generation) {
     _inactivityTimer = null;
     final subscription = _bodySubscription;
-    if (_disposed || subscription == null) return;
+    if (_disposed ||
+        generation != _connectionGeneration ||
+        subscription == null) {
+      return;
+    }
 
     _bodySubscription = null;
     if (!_events.isClosed) {
@@ -202,7 +257,7 @@ class SseClient {
       } catch (_) {
         // Reconnect even when cancelling a stalled transport reports an error.
       }
-      _scheduleReconnect();
+      if (generation == _connectionGeneration) _scheduleReconnect();
     }());
   }
 
@@ -232,6 +287,7 @@ class SseClient {
   }
 
   Future<void> _disposeResources() async {
+    _connectionGeneration++;
     _cancelInactivityWatchdog();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;

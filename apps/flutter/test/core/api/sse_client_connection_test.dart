@@ -6,6 +6,49 @@ import 'package:http/http.dart' as http;
 import 'package:worksphere_app/core/api/sse_client.dart';
 
 void main() {
+  testWidgets('heartbeat comments reset timeout until the stream goes stale',
+      (tester) async {
+    var requests = 0;
+    final secondRequestStarted = Completer<void>();
+    final bodies = [
+      StreamController<List<int>>(),
+      StreamController<List<int>>(),
+    ];
+    final client = _StreamingHttpClient((request) async {
+      final index = requests++;
+      if (index == 1) secondRequestStarted.complete();
+      return http.StreamedResponse(bodies[index].stream, 200);
+    });
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+      heartbeatTimeout: const Duration(milliseconds: 30),
+      initialReconnectDelay: Duration.zero,
+      maxReconnectDelay: Duration.zero,
+    );
+
+    sse.connect();
+    await tester.pump();
+    bodies.first.add(utf8.encode(': heartbeat\n'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    bodies.first.add(utf8.encode(': keepalive\n'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(requests, 1);
+
+    await tester.pump(const Duration(milliseconds: 11));
+    await tester.pump();
+    await tester.pump();
+    await secondRequestStarted.future.timeout(const Duration(seconds: 1));
+    expect(requests, 2);
+
+    await sse.dispose();
+    for (final body in bodies) {
+      await body.close();
+    }
+  });
+
   test('repeated connects reuse the active stream', () async {
     final client = _StreamingClient();
     final sse = SseClient(
@@ -22,6 +65,43 @@ void main() {
     expect(client.requests, 1);
     await sse.dispose();
     await client.body.close();
+  });
+
+  test('manual reconnect cancels the current stream and opens one replacement',
+      () async {
+    var requests = 0;
+    var cancellations = 0;
+    final replacementStarted = Completer<void>();
+    final bodies = [
+      StreamController<List<int>>(onCancel: () => cancellations++),
+      StreamController<List<int>>(onCancel: () => cancellations++),
+    ];
+    final client = _StreamingHttpClient((request) async {
+      final index = requests++;
+      if (index == 1) replacementStarted.complete();
+      return http.StreamedResponse(bodies[index].stream, 200);
+    });
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+      inactivityTimeout: const Duration(seconds: 10),
+    );
+
+    sse.connect();
+    await Future<void>.delayed(Duration.zero);
+    final reconnect = sse.reconnect();
+    final overlappingReconnect = sse.reconnect();
+    expect(identical(reconnect, overlappingReconnect), isTrue);
+    await reconnect;
+    await replacementStarted.future.timeout(const Duration(seconds: 1));
+
+    expect(requests, 2);
+    expect(cancellations, 1);
+    await sse.dispose();
+    expect(cancellations, 2);
+    for (final body in bodies) {
+      await body.close();
+    }
   });
 
   test('sends latest event ID when reconnecting after a stream drop', () async {

@@ -42,6 +42,43 @@ void main() {
     await runtime.dispose();
   });
 
+  test('coalesces overlapping runtime sync requests', () async {
+    final requestStarted = Completer<void>();
+    final response = Completer<http.Response>();
+    var requests = 0;
+    final runtime = await BookingSyncRuntime.open(
+      baseUri: Uri.parse('https://worksphere.app'),
+      connectivityChanges: const Stream<bool>.empty(),
+      databasePath: path.join(temporaryDirectory.path, 'concurrent.db'),
+      databaseFactory: databaseFactoryFfi,
+      httpClient: MockClient((_) {
+        requests++;
+        requestStarted.complete();
+        return response.future;
+      }),
+      scheduleBackgroundSync: false,
+    );
+    await runtime.store.enqueue(
+      const {'venueId': 'venue-1'},
+      idempotencyKey: 'concurrent-booking-key',
+    );
+
+    final firstSync = runtime.syncPendingDrafts(assumeOnline: true);
+    await requestStarted.future;
+    final overlappingSync = runtime.syncPendingDrafts();
+
+    expect(identical(firstSync, overlappingSync), isTrue);
+    expect(requests, 1);
+
+    response.complete(http.Response('{}', 201));
+    await Future.wait([firstSync, overlappingSync]);
+
+    final saved = (await runtime.store.listDrafts()).single;
+    expect(saved.status, BookingDraftStatus.completed);
+    expect(requests, 1);
+    await runtime.dispose();
+  });
+
   test(
     'defers background uploads and preserves their idempotency keys',
     () async {

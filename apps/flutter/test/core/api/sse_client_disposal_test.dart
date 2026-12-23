@@ -48,6 +48,70 @@ void main() {
     expect(sse.isDisposed, isTrue);
   });
 
+  test('concurrent dispose calls await the same cleanup operation', () async {
+    final cancelGate = Completer<void>();
+    final body = StreamController<List<int>>(
+      onCancel: () => cancelGate.future,
+    );
+    final client = _StreamingHttpClient((request) async {
+      return http.StreamedResponse(body.stream, 200);
+    });
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+    );
+
+    sse.connect();
+    await Future<void>.delayed(Duration.zero);
+    var firstDisposed = false;
+    final firstDispose = sse.dispose()..then((_) => firstDisposed = true);
+    final secondDispose = sse.dispose();
+
+    expect(identical(firstDispose, secondDispose), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(firstDisposed, isFalse);
+
+    cancelGate.complete();
+    await Future.wait([firstDispose, secondDispose]);
+    expect(firstDisposed, isTrue);
+    await body.close();
+  });
+
+  test('dispose during an in-flight connection ignores its late response',
+      () async {
+    final requestStarted = Completer<void>();
+    final response = Completer<http.StreamedResponse>();
+    var requests = 0;
+    final client = _StreamingHttpClient((request) {
+      requests++;
+      requestStarted.complete();
+      return response.future;
+    });
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+      initialReconnectDelay: Duration.zero,
+      maxReconnectDelay: Duration.zero,
+    );
+    final events = <SseEvent>[];
+    final subscription = sse.events.listen(events.add);
+
+    sse.connect();
+    await requestStarted.future;
+    await sse.dispose();
+    response.complete(
+      http.StreamedResponse(
+        Stream<List<int>>.value('data: too late\n\n'.codeUnits),
+        200,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(requests, 1);
+    expect(events, isEmpty);
+    await subscription.cancel();
+  });
+
   test(
     'dispose cancels the inactivity watchdog and active body subscription',
     () async {

@@ -82,6 +82,10 @@ class HttpBookingReservationApi implements BookingReservationApi {
   }
 
   Map<String, dynamic> _decodeResponseBody(String body) {
+    if (body.trim().isEmpty) {
+      return const <String, dynamic>{};
+    }
+
     try {
       final decoded = jsonDecode(body);
       return decoded is Map<String, dynamic>

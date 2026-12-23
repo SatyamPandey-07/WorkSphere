@@ -22,6 +22,24 @@ class BookingSyncRuntime {
   final http.Client httpClient;
   final BookingSyncWorker worker;
   bool _disposed = false;
+  Future<void>? _syncInFlight;
+
+  /// Coalesces manual and scheduled sync requests while one drain is active.
+  Future<void> syncPendingDrafts({bool assumeOnline = false}) {
+    if (_disposed) return Future<void>.value();
+
+    final active = _syncInFlight;
+    if (active != null) return active;
+
+    late final Future<void> operation;
+    operation = worker.syncNow(assumeOnline: assumeOnline).whenComplete(() {
+      if (identical(_syncInFlight, operation)) {
+        _syncInFlight = null;
+      }
+    });
+    _syncInFlight = operation;
+    return operation;
+  }
 
   static Future<BookingSyncRuntime> open({
     required Uri baseUri,
@@ -124,7 +142,7 @@ void bookingBackgroundDispatcher() {
         scheduleBackgroundSync: false,
         deferWithoutBiometricUnlock: true,
       );
-      await runtime.worker.syncNow(assumeOnline: true);
+      await runtime.syncPendingDrafts(assumeOnline: true);
       return true;
     } catch (_) {
       return false;

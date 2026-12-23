@@ -66,6 +66,45 @@ class VenueMapController extends ChangeNotifier {
 
   List<VenueMapCluster> get clusters => clusterVenues(_venues, zoom: _zoom);
 
+  /// Fits a camera to valid venue coordinates and returns the padded bounds.
+  /// A null result means there is no usable location to display.
+  VenueViewport? fitBoundsForVenues(
+    Iterable<VenueSummary> venues, {
+    required ValueChanged<VenueViewport> animateCamera,
+  }) {
+    final locatedVenues = venues.where((venue) {
+      final latitude = venue.latitude;
+      final longitude = venue.longitude;
+      return latitude != null &&
+          longitude != null &&
+          latitude.isFinite &&
+          longitude.isFinite &&
+          latitude >= -85.0511 &&
+          latitude <= 85.0511 &&
+          longitude >= -180 &&
+          longitude <= 180;
+    }).toList(growable: false);
+    if (locatedVenues.isEmpty) return null;
+
+    final latitudes = locatedVenues.map((venue) => venue.latitude!);
+    final longitudes = locatedVenues.map((venue) => venue.longitude!);
+    final south = latitudes.reduce((a, b) => math.min(a, b).toDouble());
+    final north = latitudes.reduce((a, b) => math.max(a, b).toDouble());
+    final west = longitudes.reduce((a, b) => math.min(a, b).toDouble());
+    final east = longitudes.reduce((a, b) => math.max(a, b).toDouble());
+    final latitudePadding = math.max((north - south) * 0.1, 0.01);
+    final longitudePadding = math.max((east - west) * 0.1, 0.01);
+    final bounds = VenueViewport.fromBounds(
+      south: math.max(-85.0511, south - latitudePadding).toDouble(),
+      west: west - longitudePadding,
+      north: math.min(85.0511, north + latitudePadding).toDouble(),
+      east: east + longitudePadding,
+    );
+
+    animateCamera(bounds);
+    return bounds;
+  }
+
   void updateViewport(VenueViewport viewport, {required double zoom}) {
     if (_disposed) {
       return;

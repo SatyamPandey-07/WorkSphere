@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -39,10 +40,12 @@ class _VenueMapViewState extends State<VenueMapView> {
   MapLibreMapController? _mapController;
   VenueViewport? _visibleViewport;
   String? _mapError;
+  String? _lastFittedVenueIds;
 
   @override
   void initState() {
     super.initState();
+    widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
     _createVenueMapController();
   }
 
@@ -68,6 +71,7 @@ class _VenueMapViewState extends State<VenueMapView> {
         ..dispose();
       _createVenueMapController();
       final viewport = _visibleViewport;
+      _lastFittedVenueIds = null;
       if (viewport != null) {
         _venueMapController.updateViewport(
           viewport,
@@ -75,17 +79,63 @@ class _VenueMapViewState extends State<VenueMapView> {
         );
       }
     }
+    if (oldWidget.amenityFilterController != widget.amenityFilterController) {
+      oldWidget.amenityFilterController
+          .removeListener(_onAmenityFiltersChanged);
+      widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
+      _lastFittedVenueIds = null;
+      _fitFilteredVenues();
+    }
   }
 
   void _onVenueMapChanged() {
     if (mounted) {
       setState(() {});
+      _fitFilteredVenues();
     }
+  }
+
+  void _onAmenityFiltersChanged() {
+    if (mounted) {
+      setState(() {});
+      _fitFilteredVenues();
+    }
+  }
+
+  void _fitFilteredVenues() {
+    final mapController = _mapController;
+    if (mapController == null) return;
+
+    final visibleVenues = widget.amenityFilterController
+        .filterVenues(_venueMapController.venues);
+    final venueLocations = visibleVenues
+        .map((venue) => '${venue.id}:${venue.latitude}:${venue.longitude}')
+        .join('\u0000');
+    if (venueLocations == _lastFittedVenueIds) return;
+    _lastFittedVenueIds = venueLocations;
+
+    _venueMapController.fitBoundsForVenues(
+      visibleVenues,
+      animateCamera: (bounds) {
+        unawaited(
+          mapController.animateCamera(
+            CameraUpdate.newLatLngBounds(
+              LatLngBounds(
+                southwest: LatLng(bounds.south, bounds.west),
+                northeast: LatLng(bounds.north, bounds.east),
+              ),
+              48,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _onMapCreated(MapLibreMapController mapController) {
     _mapController = mapController;
     _refreshVisibleViewport();
+    _fitFilteredVenues();
   }
 
   Future<void> _refreshVisibleViewport() async {
@@ -148,6 +198,7 @@ class _VenueMapViewState extends State<VenueMapView> {
   @override
   void dispose() {
     _mapController = null;
+    widget.amenityFilterController.removeListener(_onAmenityFiltersChanged);
     _venueMapController
       ..removeListener(_onVenueMapChanged)
       ..dispose();

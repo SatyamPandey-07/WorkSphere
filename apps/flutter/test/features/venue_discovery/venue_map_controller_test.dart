@@ -20,6 +20,67 @@ void main() {
   );
 
   group('VenueMapController', () {
+    test('returns no bounds and does not animate for empty venue lists', () {
+      final controller = VenueMapController(fetchVenues: (_) async => const []);
+      addTearDown(controller.dispose);
+      VenueViewport? animatedBounds;
+
+      final bounds = controller.fitBoundsForVenues(
+        const <VenueSummary>[],
+        animateCamera: (viewport) => animatedBounds = viewport,
+      );
+
+      expect(bounds, isNull);
+      expect(animatedBounds, isNull);
+    });
+
+    test('pads a single venue and animates the camera to its bounds', () {
+      final controller = VenueMapController(fetchVenues: (_) async => const []);
+      addTearDown(controller.dispose);
+      final venue = _venue(
+        id: 'single-venue',
+        latitude: 37.7,
+        longitude: -122.5,
+      );
+      VenueViewport? animatedBounds;
+
+      final bounds = controller.fitBoundsForVenues(
+        [venue],
+        animateCamera: (viewport) => animatedBounds = viewport,
+      );
+
+      final fittedBounds = bounds!;
+      expect(fittedBounds.south, closeTo(37.69, 1e-9));
+      expect(fittedBounds.west, closeTo(-122.51, 1e-9));
+      expect(fittedBounds.north, closeTo(37.71, 1e-9));
+      expect(fittedBounds.east, closeTo(-122.49, 1e-9));
+      expect(animatedBounds, same(fittedBounds));
+      expect(fittedBounds.north, greaterThan(fittedBounds.south));
+      expect(fittedBounds.east, greaterThan(fittedBounds.west));
+    });
+
+    test('fits all valid venue coordinates in the provided collection', () {
+      final controller = VenueMapController(fetchVenues: (_) async => const []);
+      addTearDown(controller.dispose);
+      VenueViewport? animatedBounds;
+
+      final bounds = controller.fitBoundsForVenues(
+        [
+          _venue(id: 'venue-1', latitude: 37.7, longitude: -122.5),
+          _venue(id: 'venue-2', latitude: 37.8, longitude: -122.4),
+          _venue(id: 'missing-location'),
+        ],
+        animateCamera: (viewport) => animatedBounds = viewport,
+      );
+
+      final fittedBounds = bounds!;
+      expect(fittedBounds.south, closeTo(37.69, 1e-9));
+      expect(fittedBounds.west, closeTo(-122.51, 1e-9));
+      expect(fittedBounds.north, closeTo(37.81, 1e-9));
+      expect(fittedBounds.east, closeTo(-122.39, 1e-9));
+      expect(animatedBounds, same(fittedBounds));
+    });
+
     test('passes the current viewport bounds to the venue query', () async {
       VenueViewport? requestedViewport;
       final controller = VenueMapController(

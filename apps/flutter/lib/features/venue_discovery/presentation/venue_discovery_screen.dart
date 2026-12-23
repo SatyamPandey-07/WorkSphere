@@ -35,6 +35,9 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _showMap = false;
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  int _loadGeneration = 0;
   late final VenueAmenityFilterController _amenityFilterController;
   final ScrollController _amenityScrollController = ScrollController();
 
@@ -81,6 +84,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       ..removeListener(_onAmenityFiltersChanged)
       ..dispose();
     _amenityScrollController.dispose();
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -106,6 +111,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Future<void> _loadVenues({bool showRefreshError = false}) async {
+    final generation = ++_loadGeneration;
     if (!mounted) return;
     setState(() {
       _isLoading = _venues.isEmpty;
@@ -115,15 +121,16 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     try {
       final results = await widget.repository.fetchVenues(
         category: widget.category,
+        query: _searchController.text,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _venues = results;
         _isLoading = false;
         _errorMessage = null;
       });
     } catch (err) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _isLoading = false;
         _errorMessage = err.toString();
@@ -146,6 +153,23 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     }
   }
 
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _searchDebounce = null;
+      unawaited(_loadVenues());
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    _searchController.clear();
+    setState(() {});
+    unawaited(_loadVenues());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -161,6 +185,28 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: TextField(
+              key: const Key('venue_discovery_search'),
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                labelText: 'Search venues',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('venue_discovery_search_clear'),
+                        tooltip: 'Clear search',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.clear),
+                      ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ),
           _buildAmenityFilters(),
           Expanded(
             child: _showMap

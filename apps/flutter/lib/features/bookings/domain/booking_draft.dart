@@ -3,6 +3,7 @@ enum BookingDraftStatus {
   syncing,
   completed,
   failed,
+  conflict,
 }
 
 class BookingDraft {
@@ -15,6 +16,7 @@ class BookingDraft {
     required this.attemptCount,
     required this.nextAttemptAt,
     this.lastError,
+    this.conflictMetadata,
   });
 
   final String idempotencyKey;
@@ -25,4 +27,5 @@ class BookingDraft {
   final int attemptCount;
   final DateTime nextAttemptAt;
   final String? lastError;
+  final Map<String, dynamic>? conflictMetadata;
 }

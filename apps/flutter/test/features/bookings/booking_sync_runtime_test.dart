@@ -108,6 +108,62 @@ void main() {
       await connectivity.close();
     },
   );
+
+  test('preserves draft and server details when replay returns HTTP 409',
+      () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      expect(request.headers['Idempotency-Key'], 'conflicting-draft-key');
+      return http.Response(
+        '{"error":"Booking already exists",'
+        '"serverState":{"venueId":"venue-server",'
+        '"startTime":"2025-05-01T10:00:00Z"},"conflictId":"conflict-7"}',
+        409,
+      );
+    });
+    final runtime = await BookingSyncRuntime.open(
+      baseUri: Uri.parse('https://worksphere.app'),
+      connectivityChanges: const Stream<bool>.empty(),
+      databasePath: path.join(temporaryDirectory.path, 'conflicts.db'),
+      databaseFactory: databaseFactoryFfi,
+      httpClient: client,
+      scheduleBackgroundSync: false,
+    );
+    const localPayload = <String, dynamic>{
+      'venueId': 'venue-local',
+      'startTime': '2025-05-01T11:00:00Z',
+      'note': 'Keep my original request',
+    };
+    await runtime.store.enqueue(
+      localPayload,
+      idempotencyKey: 'conflicting-draft-key',
+    );
+
+    await runtime.worker.syncNow(assumeOnline: true);
+
+    var saved = (await runtime.store.listDrafts()).single;
+    expect(saved.status, BookingDraftStatus.conflict);
+    expect(saved.payload, localPayload);
+    expect(saved.idempotencyKey, 'conflicting-draft-key');
+    expect(saved.attemptCount, 1);
+    expect(saved.lastError, contains('HTTP 409'));
+    expect(saved.conflictMetadata, {
+      'error': 'Booking already exists',
+      'serverState': {
+        'venueId': 'venue-server',
+        'startTime': '2025-05-01T10:00:00Z',
+      },
+      'conflictId': 'conflict-7',
+    });
+
+    await runtime.worker.syncNow();
+    saved = (await runtime.store.listDrafts()).single;
+    expect(requests, 1);
+    expect(saved.status, BookingDraftStatus.conflict);
+    expect(saved.payload, localPayload);
+    await runtime.dispose();
+  });
 }
 
 class _RecordingScheduler implements BookingBackgroundTaskScheduler {

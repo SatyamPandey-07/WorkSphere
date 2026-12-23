@@ -150,6 +150,19 @@ class BookingSyncWorker extends ChangeNotifier {
           await refreshDrafts();
           break;
         } catch (error) {
+          if (error is BookingReservationApiException &&
+              error.statusCode == 409) {
+            await _store.markConflict(
+              idempotencyKey: draft.idempotencyKey,
+              workerId: _workerId,
+              now: DateTime.now(),
+              error: _publicError(error),
+              serverDetails: error.serverDetails,
+            );
+            await refreshDrafts();
+            continue;
+          }
+
           final attempt = draft.attemptCount + 1;
           final isTransient =
               error is! BookingReservationApiException || error.isTransient;

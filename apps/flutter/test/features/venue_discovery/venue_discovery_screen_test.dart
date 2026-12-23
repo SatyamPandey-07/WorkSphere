@@ -47,6 +47,59 @@ void main() {
       expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
     });
 
+    testWidgets('debounces venue search and clear reloads unfiltered results',
+        (tester) async {
+      final queries = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          final query = request.url.queryParameters['q'];
+          queries.add(query);
+          final venueName = query == null ? 'All Venues' : 'Coffee Corner';
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': venueName,
+                  'name': venueName,
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All Venues'), findsOneWidget);
+      expect(queries, [null]);
+
+      await tester.enterText(
+        find.byKey(const Key('venue_discovery_search')),
+        'coffee',
+      );
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(queries, [null]);
+
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'coffee']);
+      expect(find.text('Coffee Corner'), findsOneWidget);
+      expect(find.text('All Venues'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('venue_discovery_search_clear')));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'coffee', null]);
+      expect(find.text('All Venues'), findsOneWidget);
+      expect(find.text('Coffee Corner'), findsNothing);
+    });
+
     testWidgets('renders loading state then venue cards with badges',
         (tester) async {
       final completer = Completer<http.Response>();

@@ -206,6 +206,36 @@ void main() {
     await Future.wait(<Future<bool>>[guard.unlock(), guard.unlock()]);
     expect(auth.calls, 1);
   });
+
+  test('clears corrupted token payloads and falls back to signed-out', () async {
+    final store = _MemoryStore();
+    final manager = SecureSessionManager(store: store, clock: () => now);
+
+    await store.write(
+      SecureSessionManager.accessTokenKey,
+      'header.%%%corrupted%%%.signature',
+    );
+    await store.write(
+      SecureSessionManager.expiryKey,
+      now.add(const Duration(hours: 1)).toIso8601String(),
+    );
+    await store.write(SecureSessionManager.refreshTokenKey, 'refresh-token');
+
+    expect(await manager.readCredentials(), isNull);
+    expect(await manager.getAccessToken(), isNull);
+    expect(store.values, isEmpty);
+  });
+
+  test('falls back to signed-out when secure storage throws on read or delete',
+      () async {
+    final manager = SecureSessionManager(
+      store: _ThrowingStore(),
+      clock: () => now,
+    );
+
+    expect(await manager.readCredentials(), isNull);
+    expect(await manager.getAccessToken(), isNull);
+  });
 }
 
 class _PermanentlyLockedOutAuthenticator extends _BiometricStub {
@@ -213,5 +243,22 @@ class _PermanentlyLockedOutAuthenticator extends _BiometricStub {
   Future<bool> authenticate() async {
     calls++;
     throw const BiometricPermanentlyLockedOutException();
+  }
+}
+
+class _ThrowingStore implements SecureCredentialStore {
+  @override
+  Future<void> delete(String key) async {
+    throw StateError('keychain delete failed for $key');
+  }
+
+  @override
+  Future<String?> read(String key) async {
+    throw StateError('keychain read failed for $key');
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    throw StateError('keychain write failed for $key');
   }
 }

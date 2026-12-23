@@ -99,19 +99,35 @@ class SecureSessionManager {
   }
 
   Future<SessionCredentials?> readCredentials() async {
-    final token = await _store.read(accessTokenKey);
-    final expiry = await _store.read(expiryKey);
-    if (token == null || expiry == null || token.isEmpty) return null;
+    final String? token;
+    final String? expiry;
+    try {
+      token = await _store.read(accessTokenKey);
+      expiry = await _store.read(expiryKey);
+    } catch (_) {
+      await clear();
+      return null;
+    }
+    if (token == null && expiry == null) return null;
+    if (token == null || expiry == null || token.isEmpty) {
+      await clear();
+      return null;
+    }
     final expiresAt = DateTime.tryParse(expiry)?.toUtc();
     if (expiresAt == null || !_isJwt(token) || _isExpired(expiresAt)) {
       await clear();
       return null;
     }
-    return SessionCredentials(
-      accessToken: token,
-      expiresAt: expiresAt,
-      refreshToken: await _store.read(refreshTokenKey),
-    );
+    try {
+      return SessionCredentials(
+        accessToken: token,
+        expiresAt: expiresAt,
+        refreshToken: await _store.read(refreshTokenKey),
+      );
+    } catch (_) {
+      await clear();
+      return null;
+    }
   }
 
   Future<String?> getAccessToken({bool refreshIfNeeded = true}) async {
@@ -171,10 +187,18 @@ class SecureSessionManager {
 
   Future<void> clear() async {
     await Future.wait(<Future<void>>[
-      _store.delete(accessTokenKey),
-      _store.delete(refreshTokenKey),
-      _store.delete(expiryKey),
+      _safeDelete(accessTokenKey),
+      _safeDelete(refreshTokenKey),
+      _safeDelete(expiryKey),
     ]);
+  }
+
+  Future<void> _safeDelete(String key) async {
+    try {
+      await _store.delete(key);
+    } catch (_) {
+      // Ignore keychain cleanup failures so startup falls back to signed-out.
+    }
   }
 
   /// Removes cached session credentials after the OS permanently locks biometrics.
@@ -193,7 +217,7 @@ class SecureSessionManager {
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
       );
       final exp = payload is Map<String, dynamic> ? payload['exp'] : null;
-      if (exp is! num) return null;
+      if (exp is! num || !exp.isFinite) return null;
       return DateTime.fromMillisecondsSinceEpoch(
         (exp * 1000).round(),
         isUtc: true,

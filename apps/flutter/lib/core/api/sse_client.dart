@@ -51,6 +51,7 @@ class SseClient {
   String? _lastEventId;
   bool _disposed = false;
   bool _connecting = false;
+  Future<void>? _disposeFuture;
 
   Stream<SseEvent> get events => _events.stream;
   String? get lastEventId => _lastEventId;
@@ -220,9 +221,17 @@ class SseClient {
     });
   }
 
-  Future<void> dispose() async {
-    if (_disposed) return;
+  Future<void> dispose() {
+    final activeDisposal = _disposeFuture;
+    if (activeDisposal != null) return activeDisposal;
+
     _disposed = true;
+    final cleanup = _disposeResources();
+    _disposeFuture = cleanup;
+    return cleanup;
+  }
+
+  Future<void> _disposeResources() async {
     _cancelInactivityWatchdog();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;

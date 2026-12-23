@@ -175,6 +175,51 @@ class SolanaEscrowService {
     );
   }
 
+  /// Releases a confirmed escrow after a fresh biometric/device check.
+  /// Missing or unsuccessful authentication always blocks the request.
+  Future<EscrowReleaseResult> releaseEscrow({
+    required String bookingId,
+    String? recipientWallet,
+  }) async {
+    final guard = unlockGuard;
+    if (guard == null) {
+      throw const BiometricUnlockException(
+        'Biometric authentication is required to release escrow.',
+      );
+    }
+    await guard.requireUnlock();
+
+    final response = await _client.post(
+      _endpoint,
+      headers: await _headers(),
+      body: jsonEncode(<String, dynamic>{
+        'action': 'release',
+        'bookingId': bookingId,
+        if (recipientWallet != null && recipientWallet.trim().isNotEmpty)
+          'recipientWallet': recipientWallet.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw EscrowApiException(
+        decoded['error']?.toString() ??
+            'Failed to release escrow (HTTP ${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic> || data['released'] != true) {
+      throw const EscrowApiException('Malformed escrow release response');
+    }
+    return EscrowReleaseResult(
+      bookingId: (data['bookingId'] ?? bookingId).toString(),
+      signature: (data['signature'] ?? '').toString(),
+      escrowVault: (data['escrowVault'] ?? '').toString(),
+    );
+  }
+
   /// End-to-end flow: build unsigned tx -> sign via MWA/deep-link -> confirm.
   /// Handles wallet rejection and signing timeout gracefully via typed
   /// [WalletSigningException] errors without calling confirmation.

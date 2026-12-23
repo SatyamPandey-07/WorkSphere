@@ -1,10 +1,33 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/features/solana_escrow/data/solana_escrow_service.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 import 'package:worksphere_app/features/solana_escrow/presentation/solana_escrow_progress_view.dart';
+
+class _StubAuthenticator implements BiometricAuthenticator {
+  const _StubAuthenticator(this.result);
+
+  final bool result;
+
+  @override
+  Future<bool> canCheckBiometrics() async => true;
+
+  @override
+  Future<List<BiometricType>> getAvailableBiometrics() async =>
+      const [BiometricType.fingerprint];
+
+  @override
+  Future<bool> isDeviceSupported() async => true;
+
+  @override
+  Future<bool> authenticate() async => result;
+}
 
 void main() {
   final signature = List<String>.filled(87, '1').join();
@@ -55,6 +78,106 @@ void main() {
       ),
     );
 
+    client.close();
+  });
+
+  testWidgets('blocks escrow release when biometric authentication is cancelled',
+      (tester) async {
+    var releaseRequests = 0;
+    final client = MockClient((request) async {
+      if (request.method == 'POST') releaseRequests++;
+      return http.Response(
+        request.method == 'GET'
+            ? '{"status":"CONFIRMED"}'
+            : '{"success":true,"data":{"released":true}}',
+        200,
+      );
+    });
+    final service = SolanaEscrowService(
+      baseUri: Uri.parse('https://api.example.test'),
+      tokenProvider: () async => null,
+      client: client,
+      pollInterval: Duration.zero,
+      unlockGuard: BiometricUnlockGuard(
+        authenticator: const _StubAuthenticator(false),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SolanaEscrowProgressView(
+            service: service,
+            reference: 'booking-123',
+            bookingId: 'booking-123',
+            onOpenExplorer: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final releaseButton = find.byKey(const Key('solana_escrow_release'));
+    expect(releaseButton, findsOneWidget);
+    await tester.tap(releaseButton);
+    await tester.pumpAndSettle();
+
+    expect(releaseRequests, 0);
+    expect(
+      find.byKey(const Key('solana_escrow_release_error')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Biometric authentication'), findsOneWidget);
+    client.close();
+  });
+
+  testWidgets('releases escrow after biometric authentication succeeds',
+      (tester) async {
+    var releaseBody = <String, dynamic>{};
+    final client = MockClient((request) async {
+      if (request.method == 'POST') {
+        releaseBody = jsonDecode(request.body) as Map<String, dynamic>;
+      }
+      return http.Response(
+        request.method == 'GET'
+            ? '{"status":"CONFIRMED"}'
+            : '{"success":true,"data":{"released":true,"bookingId":"booking-123","signature":"sig","escrowVault":"vault"}}',
+        200,
+      );
+    });
+    final service = SolanaEscrowService(
+      baseUri: Uri.parse('https://api.example.test'),
+      tokenProvider: () async => null,
+      client: client,
+      pollInterval: Duration.zero,
+      unlockGuard: BiometricUnlockGuard(
+        authenticator: const _StubAuthenticator(true),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SolanaEscrowProgressView(
+            service: service,
+            reference: 'booking-123',
+            bookingId: 'booking-123',
+            recipientWallet: 'recipient-wallet',
+            onOpenExplorer: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('solana_escrow_release')));
+    await tester.pumpAndSettle();
+
+    expect(releaseBody, {
+      'action': 'release',
+      'bookingId': 'booking-123',
+      'recipientWallet': 'recipient-wallet',
+    });
+    expect(find.text('Escrow released successfully'), findsOneWidget);
     client.close();
   });
 }

@@ -11,6 +11,8 @@ class SolanaEscrowProgressView extends StatefulWidget {
     required this.service,
     required this.reference,
     required this.onOpenExplorer,
+    this.bookingId,
+    this.recipientWallet,
     this.signature,
     this.cluster = SolanaExplorerCluster.mainnetBeta,
   });
@@ -20,6 +22,8 @@ class SolanaEscrowProgressView extends StatefulWidget {
   final String? signature;
   final SolanaExplorerCluster cluster;
   final ValueChanged<Uri> onOpenExplorer;
+  final String? bookingId;
+  final String? recipientWallet;
 
   @override
   State<SolanaEscrowProgressView> createState() =>
@@ -28,6 +32,8 @@ class SolanaEscrowProgressView extends StatefulWidget {
 
 class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
   late Stream<EscrowTransactionStatus> _statusStream;
+  bool _isReleasing = false;
+  String? _releaseError;
 
   @override
   void initState() {
@@ -59,6 +65,33 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
       signature: candidate,
       cluster: widget.cluster,
     );
+  }
+
+  Future<void> _releaseEscrow() async {
+    final bookingId = widget.bookingId?.trim();
+    if (bookingId == null || bookingId.isEmpty || _isReleasing) return;
+
+    setState(() {
+      _isReleasing = true;
+      _releaseError = null;
+    });
+    try {
+      await widget.service.releaseEscrow(
+        bookingId: bookingId,
+        recipientWallet: widget.recipientWallet,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Escrow released successfully')),
+        );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _releaseError = error.toString());
+    } finally {
+      if (mounted) setState(() => _isReleasing = false);
+    }
   }
 
   @override
@@ -109,6 +142,33 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                       label: const Text('View on Solana Explorer'),
                     ),
                   ),
+                ],
+                if (widget.bookingId?.trim().isNotEmpty == true &&
+                    status?.isConfirmed == true) ...[
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    key: const Key('solana_escrow_release'),
+                    onPressed: _isReleasing ? null : _releaseEscrow,
+                    icon: _isReleasing
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.lock_open),
+                    label: Text(
+                      _isReleasing ? 'Verifying identity…' : 'Release escrow',
+                    ),
+                  ),
+                  if (_releaseError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _releaseError!,
+                      key: const Key('solana_escrow_release_error'),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
                 ],
                 if (snapshot.hasError) ...[
                   const SizedBox(height: 8),

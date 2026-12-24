@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// Key-value secure storage abstraction used by [SecureSessionManager].
 abstract interface class SecureCredentialStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
 }
 
+/// Default [SecureCredentialStore] backed by [FlutterSecureStorage] (Keychain / EncryptedSharedPreferences).
 class FlutterSecureCredentialStore implements SecureCredentialStore {
   FlutterSecureCredentialStore({FlutterSecureStorage? storage})
       : _storage = storage ?? const FlutterSecureStorage();
@@ -33,6 +35,7 @@ abstract interface class ClerkTokenRefresher {
   Future<String?> refreshAccessToken();
 }
 
+/// In-memory view of persisted session tokens and expiry timestamp.
 class SessionCredentials {
   const SessionCredentials({
     required this.accessToken,
@@ -44,10 +47,12 @@ class SessionCredentials {
   final DateTime expiresAt;
   final String? refreshToken;
 
+  /// Returns `true` when [expiresAt] is at or before [now] (UTC).
   bool isExpired([DateTime? now]) =>
       !expiresAt.isAfter((now ?? DateTime.now()).toUtc());
 }
 
+/// Thrown when supplied credentials are malformed, missing expiry claims, or already expired.
 class SessionUnavailableException implements Exception {
   const SessionUnavailableException(this.message);
 
@@ -57,7 +62,21 @@ class SessionUnavailableException implements Exception {
   String toString() => 'SessionUnavailableException: $message';
 }
 
+/// Manages persisted Clerk session credentials, JWT expiry checks, and lock/fallback cleanup.
+///
+/// ### Secure Storage Keys
+/// - [accessTokenKey] (`'worksphere.clerk.access-token'`): short-lived Clerk session JWT.
+/// - [refreshTokenKey] (`'worksphere.clerk.refresh-token'`): optional refresh token; deleted when absent/blank.
+/// - [expiryKey] (`'worksphere.clerk.access-token-expiry'`): UTC ISO-8601 expiry parsed from the JWT `exp` claim.
+///
+/// ### Fallback & Lock States
+/// - Corrupted/unreadable storage entries, mismatched expiry, or expired JWTs trigger [clear] and
+///   return `null` so startup falls back to a signed-out state.
+/// - Tokens within [refreshSkew] (1 minute) of expiry invoke [ClerkTokenRefresher.refreshAccessToken]
+///   via a single coalesced in-flight future; missing or failing refresh clears cached keys cleanly.
+/// - On permanent OS biometric lockout, [BiometricUnlockGuard] invokes [clearAfterBiometricLockout] to wipe keys.
 class SecureSessionManager {
+  /// Creates a session manager using [store], optional [tokenRefresher], and injectable [clock].
   SecureSessionManager({
     SecureCredentialStore? store,
     ClerkTokenRefresher? tokenRefresher,
@@ -66,9 +85,16 @@ class SecureSessionManager {
         _tokenRefresher = tokenRefresher,
         _clock = clock ?? DateTime.now;
 
+  /// Keychain/keystore key storing the active Clerk access JWT (`worksphere.clerk.access-token`).
   static const accessTokenKey = 'worksphere.clerk.access-token';
+
+  /// Keychain/keystore key storing the optional refresh token (`worksphere.clerk.refresh-token`).
   static const refreshTokenKey = 'worksphere.clerk.refresh-token';
+
+  /// Keychain/keystore key storing the UTC ISO-8601 token expiration (`worksphere.clerk.access-token-expiry`).
   static const expiryKey = 'worksphere.clerk.access-token-expiry';
+
+  /// Lead window before JWT expiration that triggers proactive background token refresh.
   static const refreshSkew = Duration(minutes: 1);
 
   final SecureCredentialStore _store;
@@ -181,10 +207,12 @@ class SecureSessionManager {
     }
   }
 
+  /// Revalidates stored credentials (refreshing if near expiry) when the app returns to foreground.
   Future<void> revalidateOnResume() async {
     await getAccessToken(refreshIfNeeded: true);
   }
 
+  /// Deletes all cached session keys ([accessTokenKey], [refreshTokenKey], [expiryKey]) safely.
   Future<void> clear() async {
     await Future.wait(<Future<void>>[
       _safeDelete(accessTokenKey),

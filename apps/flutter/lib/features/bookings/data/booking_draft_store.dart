@@ -10,8 +10,8 @@ import 'package:worksphere_app/features/bookings/domain/booking_draft.dart';
 abstract interface class BookingDraftStore {
   /// Persists a draft payload under [idempotencyKey] (or generates a unique `booking_<hex>` key).
   ///
-  /// Re-enqueuing an existing key with an identical payload returns the stored draft; reusing
-  /// the key with a different payload throws [StateError].
+  /// Re-enqueuing an existing key with the same `jsonEncode`-serialized payload returns the stored
+  /// draft; reusing the key with a different serialized payload (including map key order) throws [StateError].
   Future<BookingDraft> enqueue(
     Map<String, dynamic> payload, {
     String? idempotencyKey,
@@ -74,7 +74,7 @@ abstract interface class BookingDraftStore {
 /// `sqflite`-backed [BookingDraftStore] implementing schema v2, sync leases, and incremental migrations.
 ///
 /// ### Schema (`booking_drafts`, version `2`)
-/// - `idempotency_key` (`TEXT PRIMARY KEY`): unique key preventing duplicate server bookings.
+/// - `idempotency_key` (`TEXT PRIMARY KEY`): unique key preventing duplicate local drafts and sent to `/api/bookings` as `Idempotency-Key` (server-side deduplication requires server support).
 /// - `payload` (`TEXT NOT NULL`): JSON-encoded booking request map.
 /// - `status` (`TEXT NOT NULL`): [BookingDraftStatus] name (`pending`, `syncing`, `completed`, `failed`, `conflict`).
 /// - `created_at`, `updated_at` (`INTEGER NOT NULL`): UTC/epoch milliseconds.

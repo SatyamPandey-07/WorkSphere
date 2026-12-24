@@ -49,6 +49,50 @@ apps/flutter/lib/
 - **`features/solana_escrow/`:** Fetches on-chain escrow state (`data/`), maps escrow milestones (`domain/`), and displays progress/transaction signature actions (`presentation/`).
 - **`features/settings/`:** Exposes user preferences, theme switching, and account controls wired to `core/theme/` and `core/auth/`.
 
+## Testing & Mock Setup Guide
+
+All unit and widget tests mirror `apps/flutter/lib/` under `apps/flutter/test/` (`*_test.dart`).
+
+### Running Tests
+
+Run from `apps/flutter`:
+
+```bash
+flutter test                                                # Full suite
+flutter test test/features/bookings/                        # Single feature directory
+flutter test test/core/api/sse_client_test.dart             # Single test file
+flutter test --plain-name "reconnecting"                    # Filter by test name
+```
+
+### Widget Testing Conventions
+
+- Wrap widgets under test in `MaterialApp` (`await tester.pumpWidget(MaterialApp(home: ...))`) and use `tester.pumpAndSettle()` (or `tester.pump()` when testing active loading spinners/timers).
+- Prefer stable `Key(...)` finders (e.g., `find.byKey(const Key('venue_amenity_filter_count'))`) alongside semantic `find.text(...)` / `find.byType(...)` assertions.
+- Inject mock repositories or `MockClient` instances into screen constructors (`VenueDiscoveryScreen(repository: repository)`) so widget tests make zero real network calls.
+
+### SQLite Testing with `sqflite_common_ffi`
+
+Tests for `SqliteBookingDraftStore` and `BookingSyncRuntime` run offline on desktop/CI using `sqflite_common_ffi`:
+
+1. Initialize FFI once in `setUpAll(sqfliteFfiInit)`.
+2. Create an isolated temp directory per test (`Directory.systemTemp.createTemp(...)`) and clean it up in `tearDown` after closing all stores (`await store.close()` / `await runtime.dispose()`).
+3. Pass `databaseFactory: databaseFactoryFfi` and `databasePath` into `SqliteBookingDraftStore.open(...)` or `BookingSyncRuntime.open(...)`:
+
+```dart
+setUpAll(sqfliteFfiInit);
+
+final store = await SqliteBookingDraftStore.open(
+  databasePath: path.join(tempDir.path, 'booking-drafts.db'),
+  databaseFactory: databaseFactoryFfi,
+);
+```
+
+### Mocking HTTP, SSE, and Auth Clients
+
+- **REST (`ApiClient` / repositories):** Pass `MockClient` from `package:http/testing.dart` and deterministic `retryRandom` / `retryDelay` stubs (see `test/core/api/api_client_test.dart`) to test retries without real waits.
+- **SSE (`SseClient`):** Return `http.StreamedResponse(Stream<List<int>>.fromIterable(...), 200)` from `MockClient` to test chunked `data:` parsing, `Last-Event-ID` headers, and watchdog reconnects, then always call `await sse.dispose()` before the test ends.
+- **Auth & Biometrics:** Implement lightweight in-memory fakes for `SecureCredentialStore`, `ClerkTokenRefresher`, and `BiometricAuthenticator` (see `test/core/auth/session_manager_test.dart`) instead of touching platform keychains.
+
 ## SSE Client Reconnection & `Last-Event-ID` Replay
 
 `SseClient` (`lib/core/api/sse_client.dart`) manages long-lived Server-Sent Events (SSE) streams with automatic `Last-Event-ID` replay, heartbeat monitoring, exponential backoff, and idempotent resource cleanup.

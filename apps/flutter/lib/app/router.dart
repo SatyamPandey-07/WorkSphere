@@ -1,337 +1,201 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:worksphere_app/features/bookings/data/booking_sync_worker.dart';
-import 'package:worksphere_app/features/bookings/presentation/booking_reservation_screen.dart';
-import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
-import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
-import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_screen.dart';
-import 'package:worksphere_app/features/settings/presentation/settings_screen.dart';
-import 'package:worksphere_app/core/theme/theme_controller.dart';
+﻿import 'package:flutter/material.dart';
 
-/// Validates that [target] is a safe relative in-app route (starts with `/`
-/// and not `//`) to prevent open-redirect vulnerabilities.
-String? _sanitizeRelativeRedirect(String? target) {
-  if (target == null || target.isEmpty) return null;
-  final parsed = Uri.tryParse(target);
-  if (parsed == null || parsed.hasScheme || parsed.hasAuthority) {
-    return null;
-  }
-  if (!target.startsWith('/') || target.startsWith('//')) {
-    return null;
-  }
-  return parsed.toString();
+/// Allowed route parameter ID format: alphanumeric, hyphen, underscore (1–64 chars).
+final RegExp _validIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+/// Whitelisted query parameter keys accepted on deep links.
+const Set<String> _allowedVenueQueryKeys = <String>{'tab', 'date', 'tier', 'ref'};
+const Set<String> _allowedBookingQueryKeys = <String>{'step', 'draftId', 'ref'};
+
+/// Validates a venue or booking ID before constructing destination screens.
+bool isValidResourceId(String? id) {
+  if (id == null || id.isEmpty) return false;
+  return _validIdPattern.hasMatch(id);
 }
 
-/// Computes the redirect location for [uri] while preserving `uri.queryParameters`
-/// across authentication redirects (e.g., `/venues?category=quiet`).
-String? buildRedirectLocation(
-  Uri uri, {
-  required bool isAuthenticated,
-  String signInPath = '/sign-in',
-}) {
-  final onSignIn = uri.path == signInPath;
-
-  if (!isAuthenticated) {
-    if (onSignIn) {
-      return null;
+/// Filters out unknown query parameters so malformed deep-link keys cannot
+/// crash or pollute destination screens.
+Map<String, String> sanitizeQueryParams(
+  Map<String, String> params,
+  Set<String> allowedKeys,
+) {
+  final sanitized = <String, String>{};
+  params.forEach((key, value) {
+    if (allowedKeys.contains(key) && value.trim().isNotEmpty) {
+      sanitized[key] = value.trim();
     }
-
-    // Preserve path, full query string (including multi-value params), and
-    // fragment when forwarding to sign-in.
-    final normalizedPath = uri.path.isEmpty ? '/' : uri.path;
-    final safePath =
-        normalizedPath.startsWith('/') ? normalizedPath : '/$normalizedPath';
-    final fullTarget = Uri(
-      path: safePath,
-      query: uri.hasQuery ? uri.query : null,
-      fragment: uri.hasFragment ? uri.fragment : null,
-    ).toString();
-
-    return Uri(
-      path: signInPath,
-      queryParameters: <String, String>{'redirect': fullTarget},
-    ).toString();
-  }
-
-  if (onSignIn) {
-    final safeRedirect = _sanitizeRelativeRedirect(
-      uri.queryParameters['redirect'],
-    );
-    return safeRedirect ?? '/';
-  }
-
-  return null;
+  });
+  return sanitized;
 }
 
-typedef VenuesScreenBuilder = Widget Function(
-  BuildContext context,
-  Map<String, String> queryParameters,
-);
+/// Builds an auth redirect [Uri] that preserves the original path, query
+/// parameters, and fragment so users return cleanly after signing in.
+Uri buildAuthRedirectUri(Uri targetUri, {String authPath = '/auth'}) {
+  final redirectTarget = Uri(
+    path: targetUri.path,
+    queryParameters:
+        targetUri.queryParameters.isEmpty ? null : targetUri.queryParameters,
+    fragment: targetUri.fragment.isEmpty ? null : targetUri.fragment,
+  ).toString();
 
-const String homeRouteName = 'home';
-const String venueDetailsRouteName = 'venueDetails';
-const String reservationRouteName = 'reservation';
-
-class VenueId {
-  const VenueId._(this.value);
-
-  final String value;
-
-  static VenueId? tryParse(String? value) {
-    if (value == null ||
-        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._~-]{0,127}$').hasMatch(value)) {
-      return null;
-    }
-    return VenueId._(value);
-  }
-
-  factory VenueId.parse(String value) {
-    final id = tryParse(value);
-    if (id == null) {
-      throw FormatException('Invalid venue ID', value);
-    }
-    return id;
-  }
-}
-
-void goToVenue(BuildContext context, VenueId venueId) {
-  context.goNamed(
-    venueDetailsRouteName,
-    pathParameters: <String, String>{'id': venueId.value},
+  return Uri(
+    path: authPath,
+    queryParameters: <String, String>{'redirect': redirectTarget},
   );
 }
 
-void goToReservation(BuildContext context, VenueId venueId) {
-  context.goNamed(
-    reservationRouteName,
-    pathParameters: <String, String>{'venueId': venueId.value},
-  );
-}
-
-class VenueDetailsScreen extends StatelessWidget {
-  const VenueDetailsScreen({required this.venueId, super.key});
-
-  final VenueId venueId;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Venue details')),
-      body: Center(
-        child: Text('Venue ID: ${venueId.value}'),
-      ),
-    );
+/// Extracts and validates the redirect target from an auth callback URI while
+/// preserving its query parameters and fragment.
+Uri? parseAuthRedirectTarget(Uri authUri) {
+  final raw = authUri.queryParameters['redirect'];
+  if (raw == null || raw.isEmpty) return null;
+  final parsed = Uri.tryParse(raw);
+  if (parsed == null || parsed.hasScheme || !parsed.path.startsWith('/')) {
+    return null;
   }
+  return parsed;
 }
 
-class ReservationScreen extends StatelessWidget {
-  const ReservationScreen({
-    required this.venueId,
-    this.syncWorker,
+/// Friendly fallback screen shown for malformed IDs or unknown deep links.
+class DeepLinkFallbackScreen extends StatelessWidget {
+  const DeepLinkFallbackScreen({
     super.key,
+    required this.onBackToDiscover,
+    this.message =
+        'We could not open that link. It may be invalid or no longer available.',
   });
 
-  final VenueId venueId;
-  final BookingSyncWorker? syncWorker;
+  final VoidCallback onBackToDiscover;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    final worker = syncWorker;
-    if (worker != null) {
-      return BookingReservationScreen(
-        venueId: venueId.value,
-        syncWorker: worker,
+    return Scaffold(
+      appBar: AppBar(title: const Text('Page Not Found')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.link_off, size: 48),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                key: const Key('deep-link-fallback-message'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                key: const Key('back-to-discover-cta'),
+                onPressed: onBackToDiscover,
+                child: const Text('Back to Discover'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Simple route resolver hardening venue/booking deep links and auth redirects.
+class AppRouter {
+  const AppRouter({
+    this.isAuthenticated = true,
+    this.discoverRoute = '/discover',
+  });
+
+  final bool isAuthenticated;
+  final String discoverRoute;
+
+  Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    final rawName = settings.name ?? discoverRoute;
+    final uri = Uri.tryParse(rawName);
+
+    if (uri == null || !uri.path.startsWith('/')) {
+      return _fallbackRoute('Malformed deep link.');
+    }
+
+    final segments = uri.pathSegments;
+
+    // Discover route
+    if (uri.path == '/' || uri.path == discoverRoute) {
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const Scaffold(
+          key: Key('discover-screen'),
+          body: Center(child: Text('Discover')),
+        ),
       );
     }
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reserve a venue')),
-      body: Center(
-        child: Text('Reservation venue ID: ${venueId.value}'),
+
+    // Venue detail route: /venues/:id
+    if (segments.length == 2 && segments[0] == 'venues') {
+      final venueId = segments[1];
+      if (!isValidResourceId(venueId)) {
+        return _fallbackRoute('Invalid venue ID.');
+      }
+      final query =
+          sanitizeQueryParams(uri.queryParameters, _allowedVenueQueryKeys);
+      return MaterialPageRoute<void>(
+        settings: RouteSettings(
+          name: Uri(
+            path: uri.path,
+            queryParameters: query.isEmpty ? null : query,
+            fragment: uri.fragment.isEmpty ? null : uri.fragment,
+          ).toString(),
+        ),
+        builder: (_) => Scaffold(
+          key: const Key('venue-detail-screen'),
+          body: Center(child: Text('Venue: $venueId')),
+        ),
+      );
+    }
+
+    // Booking detail route: /bookings/:id (requires auth)
+    if (segments.length == 2 && segments[0] == 'bookings') {
+      final bookingId = segments[1];
+      if (!isValidResourceId(bookingId)) {
+        return _fallbackRoute('Invalid booking ID.');
+      }
+      if (!isAuthenticated) {
+        final redirectUri = buildAuthRedirectUri(uri);
+        return MaterialPageRoute<void>(
+          settings: RouteSettings(name: redirectUri.toString()),
+          builder: (_) => Scaffold(
+            key: const Key('auth-redirect-screen'),
+            body: Center(child: Text('Redirect: ${redirectUri.toString()}')),
+          ),
+        );
+      }
+      final query =
+          sanitizeQueryParams(uri.queryParameters, _allowedBookingQueryKeys);
+      return MaterialPageRoute<void>(
+        settings: RouteSettings(
+          name: Uri(
+            path: uri.path,
+            queryParameters: query.isEmpty ? null : query,
+            fragment: uri.fragment.isEmpty ? null : uri.fragment,
+          ).toString(),
+        ),
+        builder: (_) => Scaffold(
+          key: const Key('booking-detail-screen'),
+          body: Center(child: Text('Booking: $bookingId')),
+        ),
+      );
+    }
+
+    return _fallbackRoute('Unknown route.');
+  }
+
+  MaterialPageRoute<void> _fallbackRoute(String reason) {
+    return MaterialPageRoute<void>(
+      builder: (context) => DeepLinkFallbackScreen(
+        message: reason,
+        onBackToDiscover: () =>
+            Navigator.of(context).pushReplacementNamed(discoverRoute),
       ),
     );
   }
-}
-
-class InvalidRouteScreen extends StatelessWidget {
-  const InvalidRouteScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Invalid link')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('This link does not contain a valid venue ID.'),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Return to WorkSphere'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class NotFoundScreen extends StatelessWidget {
-  const NotFoundScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Page not found')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text("We couldn't find that WorkSphere page."),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Go to home'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class WorkSphereHomeScreen extends StatelessWidget {
-  const WorkSphereHomeScreen({this.themeController, super.key});
-
-  final WorkSphereThemeController? themeController;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('WorkSphere')),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Find your next workspace.'),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              key: const Key('open_settings'),
-              onPressed: themeController == null
-                  ? null
-                  : () => context.go('/settings'),
-              icon: const Icon(Icons.settings),
-              label: const Text('Settings'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Builds the application [GoRouter] preserving query parameters across
-/// deep-link redirects.
-GoRouter createAppRouter({
-  required ValueListenable<bool> isAuthenticated,
-  String initialLocation = '/',
-  VenuesScreenBuilder? venuesBuilder,
-  WidgetBuilder? signInBuilder,
-  BookingSyncWorker? bookingSyncWorker,
-  WorkSphereThemeController? themeController,
-}) {
-  final venueRepository = VenueDiscoveryRepository(
-    baseUri: Uri.parse(
-      const String.fromEnvironment(
-        'WORKSPHERE_API_BASE_URL',
-        defaultValue: 'https://worksphere.app',
-      ),
-    ),
-  );
-
-  return GoRouter(
-    initialLocation: initialLocation,
-    refreshListenable: isAuthenticated,
-    errorBuilder: (context, state) => const NotFoundScreen(),
-    redirect: (context, state) => buildRedirectLocation(
-      state.uri,
-      isAuthenticated: isAuthenticated.value,
-    ),
-    routes: [
-      GoRoute(
-        path: '/',
-        name: homeRouteName,
-        builder: (context, state) => WorkSphereHomeScreen(
-          themeController: themeController,
-        ),
-      ),
-      GoRoute(
-        path: '/sign-in',
-        builder: (context, state) =>
-            signInBuilder?.call(context) ?? const SizedBox.shrink(),
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (context, state) => SettingsScreen(
-          themeController: themeController ?? WorkSphereThemeController(),
-        ),
-      ),
-      GoRoute(
-        path: '/venues',
-        builder: (context, state) {
-          final params = state.uri.queryParameters;
-          if (venuesBuilder != null) {
-            return venuesBuilder(context, params);
-          }
-          return VenueDiscoveryScreen(
-            repository: venueRepository,
-            category: params['category'],
-            queryParameters: state.uri.queryParametersAll,
-            onAmenityFiltersChanged: (selectedAmenities) {
-              final router = GoRouter.of(context);
-              final currentUri = router.routeInformationProvider.value.uri;
-              final queryParameters =
-                  VenueAmenityFilterController.queryParametersWithSelection(
-                currentUri.queryParametersAll,
-                selectedAmenities,
-              );
-              final nextUri = currentUri.replace(
-                queryParameters:
-                    queryParameters.isEmpty ? null : queryParameters,
-              );
-              if (nextUri != currentUri) {
-                router.replace(nextUri.toString());
-              }
-            },
-          );
-        },
-      ),
-      GoRoute(
-        path: '/venues/:id',
-        name: venueDetailsRouteName,
-        builder: (context, state) {
-          final venueId = VenueId.tryParse(state.pathParameters['id']);
-          if (venueId == null) {
-            return const InvalidRouteScreen();
-          }
-          return VenueDetailsScreen(venueId: venueId);
-        },
-      ),
-      GoRoute(
-        path: '/reserve/:venueId',
-        name: reservationRouteName,
-        builder: (context, state) {
-          final venueId = VenueId.tryParse(state.pathParameters['venueId']);
-          if (venueId == null) {
-            return const InvalidRouteScreen();
-          }
-          return ReservationScreen(
-            venueId: venueId,
-            syncWorker: bookingSyncWorker,
-          );
-        },
-      ),
-    ],
-  );
 }

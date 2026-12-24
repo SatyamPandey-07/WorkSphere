@@ -2,6 +2,53 @@
 
 Cross-platform Flutter application for WorkSphere (`worksphere_app`).
 
+## Quick Commands
+
+Run all commands from `apps/flutter`:
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Pass `--dart-define=WORKSPHERE_API_BASE_URL=<url>` when targeting a custom backend environment (defaults to `https://worksphere.app`).
+
+## Architecture & Folder Structure
+
+`apps/flutter/lib/` follows a **feature-first layered architecture**:
+
+```text
+apps/flutter/lib/
+├── main.dart                     # Bootstraps SecureSessionManager, BiometricUnlockGuard, BookingSyncRuntime, and WorkSphereThemeController
+├── app/
+│   └── router.dart               # GoRouter route tree, query-preserving auth redirects, and deep-link sanitization
+├── core/
+│   ├── api/                      # ApiClient (retry/jitter REST client) and SseClient (streaming + Last-Event-ID replay)
+│   ├── auth/                     # SecureSessionManager (secure credential storage/JWT refresh) and BiometricUnlockGuard
+│   └── theme/                    # WorkSphereThemeController (light/dark/high-contrast theme persistence)
+└── features/
+    ├── bookings/                 # Offline-first reservation queue (data/, domain/, presentation/)
+    │   ├── data/                 # SqliteBookingDraftStore (sqflite), BookingSyncWorker, BookingSyncRuntime, BookingConnectivity, BookingReservationApi
+    │   ├── domain/               # BookingDraft models, status enums, and date normalization
+    │   └── presentation/         # BookingReservationScreen
+    ├── venue_discovery/          # Venue catalog, amenity filtering, and MapLibre map view (data/, domain/, presentation/)
+    ├── solana_escrow/            # Solana escrow inspection, signature copy, and payout progress UI (data/, domain/, presentation/)
+    └── settings/                 # App preferences and session/theme settings screens (presentation/)
+```
+
+### Module Responsibilities & Data Flow
+
+- **`main.dart` & `app/`:** `main.dart` initializes `SecureSessionManager`, wires `BiometricUnlockGuard` (clearing cached session keys on permanent OS lockout), opens `BookingSyncRuntime`, restores `WorkSphereThemeController`, and mounts `WorkSphereApp`. `app/router.dart` routes between screens while sanitizing relative deep links and preserving query parameters across `/sign-in` redirects.
+- **`core/`:** Shared cross-cutting infrastructure:
+  - `core/api/` wraps REST calls (`ApiClient`) and live event streams (`SseClient`).
+  - `core/auth/` manages Clerk JWTs in `FlutterSecureStorage` and single-flight biometric verification.
+  - `core/theme/` persists and notifies light/dark/high-contrast theme mode updates.
+- **`features/bookings/`:** UI screens enqueue booking payloads into `SqliteBookingDraftStore` with client-generated `idempotency_key`s. `BookingSyncRuntime` monitors connectivity/app lifecycle and drives `BookingSyncWorker`, which claims leased drafts, enforces biometric unlock when needed, and posts to `BookingReservationApi`.
+- **`features/venue_discovery/`:** Loads paginated venue listings from the backend via `data/`, models viewport bounds and filter criteria in `domain/`, and drives `VenueDiscoveryScreen`, amenity filter controllers, and `MapLibre` map controllers in `presentation/`.
+- **`features/solana_escrow/`:** Fetches on-chain escrow state (`data/`), maps escrow milestones (`domain/`), and displays progress/transaction signature actions (`presentation/`).
+- **`features/settings/`:** Exposes user preferences, theme switching, and account controls wired to `core/theme/` and `core/auth/`.
+
 ## SSE Client Reconnection & `Last-Event-ID` Replay
 
 `SseClient` (`lib/core/api/sse_client.dart`) manages long-lived Server-Sent Events (SSE) streams with automatic `Last-Event-ID` replay, heartbeat monitoring, exponential backoff, and idempotent resource cleanup.

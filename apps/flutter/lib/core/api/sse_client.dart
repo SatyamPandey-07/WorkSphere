@@ -3,17 +3,27 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+/// A parsed Server-Sent Event frame emitted by [SseClient.events].
 class SseEvent {
+  /// Creates an [SseEvent] with its [event] type, joined [data] payload, and optional [id].
   const SseEvent({required this.event, required this.data, this.id});
 
+  /// Event type from the SSE `event:` field, defaulting to `'message'`.
   final String event;
+
+  /// Payload reconstructed from one or more `data:` lines joined by `'\n'`.
   final String data;
+
+  /// Optional event identifier from the SSE `id:` field (excluding NUL characters).
   final String? id;
 }
 
+/// Exception emitted on [SseClient.events] when the stream stalls past [SseClient.inactivityTimeout].
 class SseConnectionException implements Exception {
+  /// Creates an [SseConnectionException] describing the connection timeout or failure.
   const SseConnectionException(this.message);
 
+  /// Human-readable reason for the SSE connection interruption.
   final String message;
 
   @override
@@ -24,6 +34,10 @@ class SseConnectionException implements Exception {
 /// reconnect timer for an SSE stream. The owner must call [dispose] from its
 /// widget's dispose method.
 class SseClient {
+  /// Creates an SSE client for [uri] with configurable inactivity and backoff bounds.
+  ///
+  /// When [httpClient] (or legacy alias [client]) is omitted, the client allocates
+  /// its own [http.Client] and closes it when [dispose] completes.
   SseClient({
     required this.uri,
     http.Client? httpClient,
@@ -55,10 +69,19 @@ class SseClient {
   Future<void>? _reconnectFuture;
   int _connectionGeneration = 0;
 
+  /// Broadcast stream of parsed events and connection/watchdog errors.
   Stream<SseEvent> get events => _events.stream;
+
+  /// Most recent non-empty event identifier received, sent as `Last-Event-ID` on reconnect.
   String? get lastEventId => _lastEventId;
+
+  /// Whether [dispose] has been called on this client.
   bool get isDisposed => _disposed;
 
+  /// Opens the SSE connection if not already connected, connecting, scheduled to reconnect, or disposed.
+  ///
+  /// Sends `Accept: text/event-stream`, `Cache-Control: no-cache`, and `Last-Event-ID`
+  /// when [lastEventId] is available.
   void connect() {
     if (_disposed ||
         _connecting ||
@@ -276,6 +299,9 @@ class SseClient {
     });
   }
 
+  /// Cancels active timers, subscriptions, and the underlying HTTP client, then closes [events].
+  ///
+  /// Safe to call multiple times: concurrent callers await the same in-flight cleanup [Future].
   Future<void> dispose() {
     final activeDisposal = _disposeFuture;
     if (activeDisposal != null) return activeDisposal;

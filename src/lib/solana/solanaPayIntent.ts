@@ -1,8 +1,43 @@
-﻿import { Keypair, PublicKey } from "@solana/web3.js";
+﻿const BASE58_ALPHABET =
+  "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function encodeBase58(bytes: Uint8Array): string {
+  if (bytes.length === 0) return "";
+  const digits = [0];
+  for (let i = 0; i < bytes.length; i++) {
+    let carry = bytes[i];
+    for (let j = 0; j < digits.length; j++) {
+      carry += digits[j] << 8;
+      digits[j] = carry % 58;
+      carry = (carry / 58) | 0;
+    }
+    while (carry > 0) {
+      digits.push(carry % 58);
+      carry = (carry / 58) | 0;
+    }
+  }
+  let output = "";
+  for (let i = 0; i < bytes.length && bytes[i] === 0; i++) {
+    output += "1";
+  }
+  for (let i = digits.length - 1; i >= 0; i--) {
+    output += BASE58_ALPHABET[digits[i]];
+  }
+  return output;
+}
+
+/**
+ * Generates a fresh 32-byte cryptographic Base58 reference key (Solana public key format)
+ * using Web Crypto / Node CSPRNG — never cached, never time-seeded.
+ */
+function generateFreshReferenceBase58(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return encodeBase58(bytes);
+}
 
 export interface SolanaPayIntent {
-  /** Fresh cryptographic reference public key unique to this modal mount / tier */
-  reference: PublicKey;
+  /** Fresh cryptographic Base58 reference public key unique to this modal mount / tier */
   referenceBase58: string;
   /** Exact expected amount in lamports (must match on-chain transfer) */
   expectedLamports: bigint;
@@ -20,10 +55,6 @@ export interface OnChainTransfer {
   confirmed: boolean;
 }
 
-/**
- * Generates a brand-new cryptographic reference Keypair per modal mount / booking intent.
- * Never caches or time-seeds the reference key, preventing cross-tier collisions within <500ms.
- */
 export function createSolanaPayIntent(
   tierId: string,
   expectedLamports: bigint | number,
@@ -35,15 +66,13 @@ export function createSolanaPayIntent(
   if (lamports <= 0n) {
     throw new Error("expectedLamports must be a positive integer");
   }
-  const keypair = Keypair.generate();
-  const referenceBase58 = keypair.publicKey.toBase58();
+  const referenceBase58 = generateFreshReferenceBase58();
   const intentId =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
       : `${referenceBase58}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   return {
-    reference: keypair.publicKey,
     referenceBase58,
     expectedLamports: lamports,
     tierId,

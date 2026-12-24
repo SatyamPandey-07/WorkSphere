@@ -3,7 +3,7 @@ import {
   createSolanaPayIntent,
   startReferencePolling,
   verifyOnChainTransfer,
-} from "@/lib/solana/solanaPayIntent";
+} from "../../../lib/solana/solanaPayIntent";
 
 describe("Solana Pay Intent & Verification (#9954)", () => {
   it("generates a unique cryptographic reference on rapid back-to-back opens (<500ms)", () => {

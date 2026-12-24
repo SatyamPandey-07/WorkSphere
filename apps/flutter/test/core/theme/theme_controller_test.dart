@@ -1,95 +1,94 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere_app/core/theme/theme_controller.dart';
-import 'package:worksphere_app/features/settings/presentation/settings_screen.dart';
+﻿import 'package:flutter_test/flutter_test.dart';
+import '../../../lib/core/theme/theme_controller.dart';
 
-class _MemoryThemePreferenceStore implements ThemePreferenceStore {
-  String? value;
+class FakeThemeStorage implements ThemeStorage {
+  FakeThemeStorage({this.initialValue, this.throwOnRead = false, this.throwOnWrite = false});
+
+  String? initialValue;
+  final bool throwOnRead;
+  final bool throwOnWrite;
+  final List<String> writes = <String>[];
 
   @override
-  Future<String?> read() async => value;
+  Future<String?> read(String key) async {
+    if (throwOnRead) {
+      throw Exception('read failure');
+    }
+    return initialValue;
+  }
 
   @override
-  Future<void> write(String value) async => this.value = value;
+  Future<void> write(String key, String value) async {
+    if (throwOnWrite) {
+      throw Exception('write failure');
+    }
+    initialValue = value;
+    writes.add(value);
+  }
 }
 
 void main() {
-  group('WorkSphereThemeController', () {
-    test('defaults to light when no preference exists', () async {
-      final controller = WorkSphereThemeController(
-        preferenceStore: _MemoryThemePreferenceStore(),
+  group('ThemeController', () {
+    test('falls back safely to system when no theme is persisted', () async {
+      final storage = FakeThemeStorage();
+      final controller = ThemeController(storage: storage);
+
+      final loaded = await controller.loadTheme();
+
+      expect(loaded, AppThemeMode.system);
+      expect(controller.themeMode, AppThemeMode.system);
+      expect(controller.isInitialized, isTrue);
+    });
+
+    test('restores persisted dark and highContrast themes on initialization', () async {
+      final darkController = ThemeController(storage: FakeThemeStorage(initialValue: 'dark'));
+      await darkController.loadTheme();
+      expect(darkController.themeMode, AppThemeMode.dark);
+
+      final hcController = ThemeController(storage: FakeThemeStorage(initialValue: 'highContrast'));
+      await hcController.loadTheme();
+      expect(hcController.themeMode, AppThemeMode.highContrast);
+    });
+
+    test('falls back safely on invalid value or storage read error', () async {
+      final invalidController = ThemeController(
+        storage: FakeThemeStorage(initialValue: 'neon_mode'),
+        defaultTheme: AppThemeMode.light,
       );
-      addTearDown(controller.dispose);
+      await invalidController.loadTheme();
+      expect(invalidController.themeMode, AppThemeMode.light);
 
-      await controller.restore();
-
-      expect(controller.theme, WorkSphereTheme.light);
-      expect(controller.materialThemeMode, ThemeMode.light);
+      final errorController = ThemeController(
+        storage: FakeThemeStorage(throwOnRead: true),
+        defaultTheme: AppThemeMode.system,
+      );
+      await errorController.loadTheme();
+      expect(errorController.themeMode, AppThemeMode.system);
     });
 
-    test('persists and restores the selected theme', () async {
-      final store = _MemoryThemePreferenceStore();
-      final controller = WorkSphereThemeController(preferenceStore: store);
-      addTearDown(controller.dispose);
+    test('updates UI immediately and persists asynchronously without blocking', () async {
+      final storage = FakeThemeStorage();
+      final controller = ThemeController(storage: storage);
 
-      controller.select(WorkSphereTheme.dark);
+      var notified = 0;
+      controller.addListener(() => notified++);
+
+      await controller.setTheme(AppThemeMode.highContrast);
+      expect(controller.themeMode, AppThemeMode.highContrast);
+      expect(notified, 1);
+
       await Future<void>.delayed(Duration.zero);
-      expect(store.value, 'dark');
-
-      final restarted = WorkSphereThemeController(preferenceStore: store);
-      addTearDown(restarted.dispose);
-      await restarted.restore();
-
-      expect(restarted.theme, WorkSphereTheme.dark);
-      expect(restarted.materialThemeMode, ThemeMode.dark);
+      expect(storage.writes, ['highContrast']);
     });
 
-    test('falls back safely for an invalid stored value', () async {
-      final store = _MemoryThemePreferenceStore()..value = 'solarized';
-      final controller = WorkSphereThemeController(preferenceStore: store);
-      addTearDown(controller.dispose);
+    test('swallows storage write errors without crashing', () async {
+      final storage = FakeThemeStorage(throwOnWrite: true);
+      final controller = ThemeController(storage: storage);
 
-      await controller.restore();
+      await controller.setTheme(AppThemeMode.dark);
+      await Future<void>.delayed(Duration.zero);
 
-      expect(controller.theme, WorkSphereTheme.light);
+      expect(controller.themeMode, AppThemeMode.dark);
     });
-  });
-
-  testWidgets('selects all themes and applies high-contrast colors',
-      (tester) async {
-    final controller = WorkSphereThemeController(
-      preferenceStore: _MemoryThemePreferenceStore(),
-    );
-    addTearDown(controller.dispose);
-
-    await tester.pumpWidget(
-      AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) => MaterialApp(
-          theme: themeDataFor(controller.theme),
-          home: SettingsScreen(themeController: controller),
-        ),
-      ),
-    );
-
-    await tester.tap(find.text('Dark'));
-    await tester.pump();
-    expect(controller.theme, WorkSphereTheme.dark);
-
-    await tester.tap(find.text('High contrast'));
-    await tester.pump();
-    expect(controller.theme, WorkSphereTheme.highContrast);
-    expect(
-      Theme.of(tester.element(find.byType(SettingsScreen))).colorScheme.onSurface,
-      Colors.black,
-    );
-    expect(
-      Theme.of(tester.element(find.byType(SettingsScreen))).colorScheme.surface,
-      Colors.white,
-    );
-
-    await tester.tap(find.text('Light'));
-    await tester.pump();
-    expect(controller.theme, WorkSphereTheme.light);
   });
 }

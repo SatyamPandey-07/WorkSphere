@@ -1,16 +1,40 @@
-import 'package:connectivity_plus/connectivity_plus.dart';
+﻿import 'dart:async';
 
-Stream<bool> bookingConnectivityChanges(Connectivity connectivity) async* {
-  yield _hasNetwork(await connectivity.checkConnectivity());
-  await for (final results in connectivity.onConnectivityChanged) {
-    yield _hasNetwork(results);
-  }
+/// Contract for observing network connectivity during booking reservation flows.
+abstract class BookingConnectivity {
+  /// Current connectivity snapshot (`true` when online, `false` when offline).
+  bool get isOnline;
+
+  /// Emits connectivity updates whenever online/offline state changes.
+  Stream<bool> get onStatusChanged;
+
+  /// Releases any underlying stream resources.
+  void dispose() {}
 }
 
-bool _hasNetwork(List<ConnectivityResult> results) {
-  return results.any(
-    (result) =>
-        result != ConnectivityResult.none &&
-        result != ConnectivityResult.bluetooth,
-  );
+/// Simple controllable implementation useful for defaults and widget tests.
+class StaticBookingConnectivity extends BookingConnectivity {
+  StaticBookingConnectivity({bool initialOnline = true})
+      : _isOnline = initialOnline,
+        _controller = StreamController<bool>.broadcast();
+
+  bool _isOnline;
+  final StreamController<bool> _controller;
+
+  @override
+  bool get isOnline => _isOnline;
+
+  @override
+  Stream<bool> get onStatusChanged => _controller.stream;
+
+  void setOnline(bool online) {
+    if (_isOnline == online) return;
+    _isOnline = online;
+    _controller.add(online);
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+  }
 }

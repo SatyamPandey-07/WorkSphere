@@ -31,6 +31,10 @@ import {
 } from "./ConnectionStatusPill";
 import { OfflineSyncBanner } from "./OfflineSyncBanner";
 import { CollaboratorPresence } from "./CollaboratorPresence";
+import {
+  buildSafeHtmlNoteExport,
+  buildSafeMarkdownNoteExport,
+} from "./noteExportSanitizer";
 
 export type AwarenessPeer = {
   clientId: number;
@@ -500,25 +504,12 @@ export function GroupNotesEditor({
       return;
     }
 
-    const title = venueName || "Venue Notes";
-    const dateStr = new Date().toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    const markdownDoc = [
-      `# ${title}`,
-      `> Exported from WorkSphere Collaborative Notes on ${dateStr}`,
-      `> Room ID: \`${roomId}\``,
-      "",
-      "---",
-      "",
+    const markdownDoc = buildSafeMarkdownNoteExport({
+      venueName,
+      roomId,
+      dateStr,
       content,
-      "",
-    ].join("\n");
+    });
 
     const blob = new Blob([markdownDoc], {
       type: "text/markdown;charset=utf-8",
@@ -537,6 +528,50 @@ export function GroupNotesEditor({
     URL.revokeObjectURL(url);
 
     toast("Exported venue notes as Markdown (.md) file", "success");
+  }, [roomId, toast, venueName]);
+
+  const handleExportHtml = useCallback(() => {
+    const ytext = yTextRef.current;
+    const editor = editorRef.current;
+    const content = ytext?.toString() || editor?.innerText || "";
+
+    if (!content.trim()) {
+      toast("No notes to export yet", "warning");
+      return;
+    }
+
+    const dateStr = new Date().toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const htmlDoc = buildSafeHtmlNoteExport({
+      venueName,
+      roomId,
+      dateStr,
+      content,
+    });
+
+    const blob = new Blob([htmlDoc], {
+      type: "text/html;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const sanitizedTitle = (venueName || roomId)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    link.href = url;
+    link.download = `${sanitizedTitle || "venue"}-notes-${new Date().toISOString().split("T")[0]}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast("Exported venue notes as HTML (.html) file", "success");
   }, [roomId, toast, venueName]);
 
   const trimmedEditorText = editorText.trim();
@@ -588,6 +623,12 @@ export function GroupNotesEditor({
             onClick={handleExportMarkdown}
           >
             <FileDown className="h-3.5 w-3.5 text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 transition-colors" />
+          </FormatButton>
+          <FormatButton
+            label="Export HTML (.html)"
+            onClick={handleExportHtml}
+          >
+            <FileDown className="h-3.5 w-3.5 text-zinc-500 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400 transition-colors" />
           </FormatButton>
           <FormatButton label="Clear notes" onClick={handleDeleteNotes}>
             <Trash2 className="h-3.5 w-3.5 text-zinc-400 hover:text-red-500 transition-colors" />

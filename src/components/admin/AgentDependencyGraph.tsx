@@ -276,7 +276,6 @@ export function AgentDependencyGraph({
           {nodes.map((node) => {
             const theme = STATUS_THEMES[node.status] || STATUS_THEMES.pending;
             const isSelected = activeId === node.id;
-            const Icon = theme.icon;
             const x = node.x ?? 100;
             const y = node.y ?? 100;
 

@@ -55,8 +55,9 @@ void main() {
     });
   });
 
-  testWidgets('selects all themes and applies high-contrast colors',
-      (tester) async {
+  testWidgets('selects all themes and applies high-contrast colors', (
+    tester,
+  ) async {
     final controller = WorkSphereThemeController(
       preferenceStore: _MemoryThemePreferenceStore(),
     );
@@ -73,14 +74,16 @@ void main() {
     );
 
     await tester.tap(find.text('Dark'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.theme, WorkSphereTheme.dark);
 
     await tester.tap(find.text('High contrast'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.theme, WorkSphereTheme.highContrast);
     expect(
-      Theme.of(tester.element(find.byType(SettingsScreen))).colorScheme.onSurface,
+      Theme.of(tester.element(find.byType(SettingsScreen)))
+          .colorScheme
+          .onSurface,
       Colors.black,
     );
     expect(
@@ -89,7 +92,29 @@ void main() {
     );
 
     await tester.tap(find.text('Light'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(controller.theme, WorkSphereTheme.light);
+  });
+
+  testWidgets('theme controls have accessible labels and tap targets', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    final controller = WorkSphereThemeController(
+      preferenceStore: _MemoryThemePreferenceStore(),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsScreen(themeController: controller)),
+    );
+
+    for (final label in ['Light', 'Dark', 'High contrast']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
   });
 }

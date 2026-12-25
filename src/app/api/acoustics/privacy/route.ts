@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { venueId, zoneId, avgMaskingIntensity, durationSeconds } = body;
+        const { venueId, zoneId, avgMaskingIntensity } = body;
 
         if (!venueId || !zoneId || typeof avgMaskingIntensity !== 'number') {
             return NextResponse.json({ error: 'Invalid privacy zone payload' }, { status: 400 });

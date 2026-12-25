@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
     try {
         // In production, fetch user ID and name from Clerk session
         const userId = 'user_12345';

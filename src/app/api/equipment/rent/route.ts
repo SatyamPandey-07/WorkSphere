@@ -21,7 +21,7 @@ export interface RentalResponse {
 }
 
 // Mock database / service calls
-async function checkEquipmentAvailability(equipmentId: string): Promise<boolean> {
+async function checkEquipmentAvailability(_equipmentId: string): Promise<boolean> {
     // In reality, query EquipmentInventoryGraph or DB
     return true;
 }
@@ -32,7 +32,7 @@ async function deductTokens(userId: string, amount: number): Promise<boolean> {
     return true;
 }
 
-async function generateUnlockToken(rentalId: string, equipmentId: string, userId: string, expiresAt: number): Promise<string> {
+async function generateUnlockToken(rentalId: string, equipmentId: string, _userId: string, _expiresAt: number): Promise<string> {
     // In reality, call SmartLockProtocol.generateToken
     return `mock-token-${rentalId}-${equipmentId}`;
 }

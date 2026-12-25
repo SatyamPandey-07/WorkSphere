@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { venueId, ancScore, transientDensity } = body;
+        const { venueId, ancScore } = body;
 
         if (!venueId || typeof ancScore !== 'number') {
             return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });

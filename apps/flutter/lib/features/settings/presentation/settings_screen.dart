@@ -21,20 +21,28 @@ class SettingsScreen extends StatelessWidget {
               label: 'Application theme',
               child: SegmentedButton<WorkSphereTheme>(
                 key: const Key('theme_selector'),
+                style: const ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  visualDensity: VisualDensity.standard,
+                ),
                 segments: const [
                   ButtonSegment(
                     value: WorkSphereTheme.light,
-                    label: Text('Light'),
+                    label: Text('Light', semanticsLabel: 'Light'),
                     icon: Icon(Icons.light_mode),
                   ),
                   ButtonSegment(
                     value: WorkSphereTheme.dark,
-                    label: Text('Dark'),
+                    label: Text('Dark', semanticsLabel: 'Dark'),
                     icon: Icon(Icons.dark_mode),
                   ),
                   ButtonSegment(
                     value: WorkSphereTheme.highContrast,
-                    label: Text('High contrast'),
+                    label: Text(
+                      'High contrast',
+                      semanticsLabel: 'High contrast',
+                    ),
                     icon: Icon(Icons.contrast),
                   ),
                 ],

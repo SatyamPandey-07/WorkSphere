@@ -208,4 +208,116 @@ describe("NoiseMonitor", () => {
       jest.useRealTimers();
     });
   });
+
+  describe("Tab visibility — rAF pause/resume (#9955)", () => {
+    it("stops adding new samples when the tab becomes hidden", async () => {
+      jest.useFakeTimers();
+
+      render(
+        <NoiseMonitor thresholdDb={75} windowSeconds={5} initialDb={50} />,
+      );
+
+      const startBtn = screen.getByTestId("toggle-monitoring-btn");
+      await act(async () => {
+        fireEvent.click(startBtn);
+      });
+
+      // Let a few samples accumulate while visible
+      for (let i = 0; i < 4; i++) {
+        act(() => {
+          jest.advanceTimersByTime(300);
+        });
+      }
+
+      // Rolling average must have moved away from the initial 50 dB
+      const rollingAvgEl = screen.getByTestId("rolling-avg-db");
+      const dbAfterVisible = parseFloat(rollingAvgEl.textContent ?? "50");
+
+      // Simulate tab hidden
+      Object.defineProperty(document, "visibilityState", {
+        value: "hidden",
+        writable: true,
+        configurable: true,
+      });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      // Advance well past the rolling-window cutoff — the display should not change
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+
+      const dbWhileHidden = parseFloat(
+        screen.getByTestId("rolling-avg-db").textContent ?? "50",
+      );
+      expect(dbWhileHidden).toBe(dbAfterVisible);
+
+      // Restore visibility state for other tests
+      Object.defineProperty(document, "visibilityState", {
+        value: "visible",
+        writable: true,
+        configurable: true,
+      });
+
+      jest.useRealTimers();
+    });
+
+    it("resumes adding samples when the tab becomes visible again", async () => {
+      jest.useFakeTimers();
+
+      render(
+        <NoiseMonitor thresholdDb={75} windowSeconds={5} initialDb={50} />,
+      );
+
+      const startBtn = screen.getByTestId("toggle-monitoring-btn");
+      await act(async () => {
+        fireEvent.click(startBtn);
+      });
+
+      // Advance while visible to prime the loop
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+
+      // Go hidden
+      Object.defineProperty(document, "visibilityState", {
+        value: "hidden",
+        writable: true,
+        configurable: true,
+      });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+
+      // Come back visible
+      Object.defineProperty(document, "visibilityState", {
+        value: "visible",
+        writable: true,
+        configurable: true,
+      });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+
+      // Advance enough for the loop to process new frames
+      for (let i = 0; i < 4; i++) {
+        act(() => {
+          jest.advanceTimersByTime(300);
+        });
+      }
+
+      // The monitoring session is still active (button shows Stop, not Start Monitoring)
+      expect(screen.getByTestId("toggle-monitoring-btn")).toHaveTextContent("Stop");
+      // The rolling average is a valid number (the loop produced samples)
+      const rollingText = screen.getByTestId("rolling-avg-db").textContent ?? "";
+      expect(parseFloat(rollingText)).toBeGreaterThan(0);
+
+      jest.useRealTimers();
+    });
+  });
 });

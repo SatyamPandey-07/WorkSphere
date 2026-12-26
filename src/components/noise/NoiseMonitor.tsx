@@ -68,6 +68,8 @@ export function NoiseMonitor({
   const streamRef = useRef<MediaStream | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const isMonitoringRef = useRef(false);
+  const rafLoopRef = useRef<(() => void) | null>(null);
 
   const stopMonitoring = useCallback(() => {
     if (animationFrameRef.current) {
@@ -82,6 +84,7 @@ export function NoiseMonitor({
       audioContextRef.current.close().catch(() => {});
       audioContextRef.current = null;
     }
+    isMonitoringRef.current = false;
     setIsMonitoring(false);
   }, []);
 
@@ -137,10 +140,17 @@ export function NoiseMonitor({
 
       const buffer = new Float32Array(analyser.fftSize);
       setIsMonitoring(true);
+      isMonitoringRef.current = true;
       setAlertDismissed(false);
 
       let lastSampleTime = 0;
       const update = () => {
+        // Pause sampling when the tab is hidden; resume on visibilitychange
+        if (document.visibilityState === "hidden") {
+          animationFrameRef.current = null;
+          return;
+        }
+
         analyser.getFloatTimeDomainData(buffer);
         let sumSquares = 0;
         for (let i = 0; i < buffer.length; i++) {
@@ -162,6 +172,7 @@ export function NoiseMonitor({
         animationFrameRef.current = requestAnimationFrame(update);
       };
 
+      rafLoopRef.current = update;
       animationFrameRef.current = requestAnimationFrame(update);
     } catch {
       stopMonitoring();
@@ -173,6 +184,26 @@ export function NoiseMonitor({
       stopMonitoring();
     };
   }, [stopMonitoring]);
+
+  // Pause the rAF sampling loop when the tab is hidden; resume when visible again.
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && isMonitoringRef.current) {
+        // rAF was halted in `update`; restart it if no frame is pending
+        if (animationFrameRef.current === null && rafLoopRef.current) {
+          animationFrameRef.current = requestAnimationFrame(rafLoopRef.current);
+        }
+      }
+      // When hidden: the next `update` call checks visibilityState and
+      // sets animationFrameRef.current = null without scheduling a new frame,
+      // so the loop stops itself automatically.
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, []);
 
   // Compute 5-second rolling average
   const now = Date.now();

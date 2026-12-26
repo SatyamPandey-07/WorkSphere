@@ -17,7 +17,29 @@ class _UnavailableAuthenticator implements BiometricAuthenticator {
   Future<bool> isDeviceSupported() async => false;
 
   @override
-  Future<bool> authenticate() async => false;
+  Future<bool> authenticate({String? localizedReason}) async => false;
+}
+
+/// Authenticator that records the last [localizedReason] it received and
+/// always grants authentication so [requireUnlock] does not throw.
+class _RecordingAuthenticator implements BiometricAuthenticator {
+  String? capturedReason;
+
+  @override
+  Future<bool> canCheckBiometrics() async => true;
+
+  @override
+  Future<List<BiometricType>> getAvailableBiometrics() async =>
+      [BiometricType.fingerprint];
+
+  @override
+  Future<bool> isDeviceSupported() async => true;
+
+  @override
+  Future<bool> authenticate({String? localizedReason}) async {
+    capturedReason = localizedReason;
+    return true;
+  }
 }
 
 void main() {
@@ -59,5 +81,30 @@ void main() {
       throwsA(isA<BiometricUnlockException>()),
     );
     expect(requests, 0);
+  });
+
+  test('forwards custom localizedReason to the authenticator', () async {
+    final recorder = _RecordingAuthenticator();
+    final guard = BiometricUnlockGuard(authenticator: recorder);
+
+    await guard.requireUnlock(
+      localizedReason: 'Confirm your booking to continue.',
+    );
+
+    expect(
+      recorder.capturedReason,
+      equals('Confirm your booking to continue.'),
+    );
+  });
+
+  test('uses default reason when no localizedReason is provided', () async {
+    final recorder = _RecordingAuthenticator();
+    final guard = BiometricUnlockGuard(authenticator: recorder);
+
+    await guard.requireUnlock();
+
+    // null is passed through to LocalBiometricAuthenticator which applies
+    // its own default; at the guard level the value is simply null.
+    expect(recorder.capturedReason, isNull);
   });
 }

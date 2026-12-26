@@ -4,7 +4,7 @@ abstract interface class BiometricAuthenticator {
   Future<bool> canCheckBiometrics();
   Future<bool> isDeviceSupported();
   Future<List<BiometricType>> getAvailableBiometrics();
-  Future<bool> authenticate();
+  Future<bool> authenticate({String? localizedReason});
 }
 
 class LocalBiometricAuthenticator implements BiometricAuthenticator {
@@ -24,8 +24,9 @@ class LocalBiometricAuthenticator implements BiometricAuthenticator {
       _auth.getAvailableBiometrics();
 
   @override
-  Future<bool> authenticate() => _auth.authenticate(
-        localizedReason: 'Verify your identity to continue.',
+  Future<bool> authenticate({String? localizedReason}) => _auth.authenticate(
+        localizedReason:
+            localizedReason ?? 'Verify your identity to continue.',
         options: const AuthenticationOptions(
           biometricOnly: true,
           useErrorDialogs: true,
@@ -50,29 +51,29 @@ class BiometricUnlockGuard {
   final BiometricAuthenticator _authenticator;
   Future<bool>? _inFlight;
 
-  Future<bool> unlock() {
+  Future<bool> unlock({String? localizedReason}) {
     final current = _inFlight;
     if (current != null) return current;
-    final operation = _authenticate();
+    final operation = _authenticate(localizedReason: localizedReason);
     _inFlight = operation;
     return operation.whenComplete(() {
       if (identical(_inFlight, operation)) _inFlight = null;
     });
   }
 
-  Future<void> requireUnlock() async {
-    if (!await unlock()) {
+  Future<void> requireUnlock({String? localizedReason}) async {
+    if (!await unlock(localizedReason: localizedReason)) {
       throw const BiometricUnlockException('Biometric authentication was not completed.');
     }
   }
 
-  Future<bool> _authenticate() async {
+  Future<bool> _authenticate({String? localizedReason}) async {
     try {
       final available = await _authenticator.canCheckBiometrics();
       final supported = await _authenticator.isDeviceSupported();
       final enrolled = await _authenticator.getAvailableBiometrics();
       if (!available || !supported || enrolled.isEmpty) return false;
-      return await _authenticator.authenticate();
+      return await _authenticator.authenticate(localizedReason: localizedReason);
     } catch (_) {
       return false;
     }

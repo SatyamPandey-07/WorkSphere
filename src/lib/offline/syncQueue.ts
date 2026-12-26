@@ -245,3 +245,208 @@ export class OfflineSyncQueue<TPayload = unknown> {
     return { replayedIds, failedIds };
   }
 }
+
+// ---------------------------------------------------------------------------
+// QR Passcard Replay Guard
+// ---------------------------------------------------------------------------
+
+import { createHmac } from 'crypto';
+
+/**
+ * Produces a hex HMAC-SHA256 signature for a check-in event.
+ * Message format: `<seatId>:<timestamp>:<nonce>`
+ */
+export function signCheckinTimestamp(
+  seatId: string,
+  timestamp: number,
+  nonce: string,
+  secretKey: string,
+): string {
+  return createHmac('sha256', secretKey)
+    .update(`${seatId}:${timestamp}:${nonce}`)
+    .digest('hex');
+}
+
+export interface ReplayNonceStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export interface PasscardScan {
+  seatId: string;
+  timestamp: number;
+  nonce: string;
+  signature: string;
+}
+
+export type PasscardVerifyResult =
+  | { valid: true }
+  | { valid: false; reason: 'invalid_signature' | 'timestamp_expired' | 'timestamp_future_skew' | 'replayed_nonce' };
+
+interface NonceRecord {
+  /** Unix ms when this nonce was first seen (= the scan timestamp) */
+  seenAt: number;
+}
+
+export interface PasscardReplayGuardOptions {
+  secretKey: string;
+  /** Maximum ms a passcard timestamp may be in the past. */
+  maxPastSkewMs: number;
+  /** Maximum ms a passcard timestamp may be in the future. */
+  maxFutureSkewMs: number;
+  /**
+   * How long a consumed nonce is kept in memory before being eligible for
+   * pruning. Defaults to `maxPastSkewMs`. Must be >= maxPastSkewMs to prevent
+   * replay attacks within the skew window.
+   */
+  nonceTtlMs?: number;
+  /** Injectable clock for testing. Defaults to `Date.now`. */
+  nowFn?: () => number;
+  /** Optional persistent storage for cross-reload nonce protection. */
+  storage?: ReplayNonceStorage;
+  /** Key used when writing to `storage`. */
+  storageKey?: string;
+  /** If set, runs `pruneExpiredNonces` on this interval (ms). */
+  pruneIntervalMs?: number;
+}
+
+/**
+ * Guards against QR passcard replay attacks by:
+ * 1. Verifying the HMAC-SHA256 signature of each scan.
+ * 2. Rejecting timestamps outside the configurable skew window.
+ * 3. Tracking consumed nonces and refusing duplicates until they expire.
+ *
+ * The `maxPastSkewMs` / `maxFutureSkewMs` parameters allow per-venue security
+ * tiers: tighter windows for high-security venues, looser ones for low-latency
+ * environments.
+ */
+export class PasscardReplayGuard {
+  private readonly secretKey: string;
+  private readonly maxPastSkewMs: number;
+  private readonly maxFutureSkewMs: number;
+  private readonly nonceTtlMs: number;
+  private readonly nowFn: () => number;
+  private readonly storage: ReplayNonceStorage | null;
+  private readonly storageKey: string;
+  private readonly nonces = new Map<string, NonceRecord>();
+  private pruneTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options: PasscardReplayGuardOptions) {
+    this.secretKey = options.secretKey;
+    this.maxPastSkewMs = options.maxPastSkewMs;
+    this.maxFutureSkewMs = options.maxFutureSkewMs;
+    this.nonceTtlMs = options.nonceTtlMs ?? options.maxPastSkewMs;
+    this.nowFn = options.nowFn ?? Date.now;
+    this.storage = options.storage ?? null;
+    this.storageKey = options.storageKey ?? 'passcard-replay-nonces';
+
+    this._loadFromStorage();
+
+    if (options.pruneIntervalMs != null && options.pruneIntervalMs > 0) {
+      this.pruneTimer = setInterval(
+        () => this.pruneExpiredNonces(this.nowFn()),
+        options.pruneIntervalMs,
+      );
+    }
+  }
+
+  verifyAndConsume(scan: PasscardScan): PasscardVerifyResult {
+    const now = this.nowFn();
+    const { seatId, timestamp, nonce, signature } = scan;
+
+    // 1. Signature check
+    const expected = signCheckinTimestamp(seatId, timestamp, nonce, this.secretKey);
+    if (expected !== signature) {
+      return { valid: false, reason: 'invalid_signature' };
+    }
+
+    // 2. Timestamp window check
+    if (now - timestamp > this.maxPastSkewMs) {
+      return { valid: false, reason: 'timestamp_expired' };
+    }
+    if (timestamp - now > this.maxFutureSkewMs) {
+      return { valid: false, reason: 'timestamp_future_skew' };
+    }
+
+    // 3. Replay check
+    const key = `${seatId}::${nonce}`;
+    if (this.nonces.has(key)) {
+      return { valid: false, reason: 'replayed_nonce' };
+    }
+
+    this.nonces.set(key, { seenAt: timestamp });
+    this._persistToStorage();
+
+    return { valid: true };
+  }
+
+  /**
+   * Prunes nonces that are beyond both `nonceTtlMs` AND `maxPastSkewMs` from
+   * `atMs`, meaning replaying them would already be caught by the timestamp check.
+   * Returns the number of entries removed.
+   */
+  pruneExpiredNonces(atMs: number): number {
+    const cutoff = atMs - Math.max(this.nonceTtlMs, this.maxPastSkewMs);
+    let pruned = 0;
+    for (const [key, record] of this.nonces) {
+      if (record.seenAt < cutoff) {
+        this.nonces.delete(key);
+        pruned++;
+      }
+    }
+    if (pruned > 0) {
+      this._persistToStorage();
+    }
+    return pruned;
+  }
+
+  getActiveNonceCount(): number {
+    return this.nonces.size;
+  }
+
+  /** Stops the periodic prune timer. Call when the guard is no longer needed. */
+  destroy(): void {
+    if (this.pruneTimer !== null) {
+      clearInterval(this.pruneTimer);
+      this.pruneTimer = null;
+    }
+  }
+
+  private _loadFromStorage(): void {
+    if (!this.storage) return;
+    const raw = this.storage.getItem(this.storageKey);
+    if (!raw) return;
+    try {
+      const parsed: Record<string, number> = JSON.parse(raw);
+      const now = this.nowFn();
+      const cutoff = now - Math.max(this.nonceTtlMs, this.maxPastSkewMs);
+      let hadStale = false;
+      for (const [key, seenAt] of Object.entries(parsed)) {
+        if (typeof seenAt === 'number' && seenAt >= cutoff) {
+          this.nonces.set(key, { seenAt });
+        } else {
+          hadStale = true;
+        }
+      }
+      if (hadStale) {
+        this._persistToStorage();
+      }
+    } catch {
+      // corrupt storage — ignore and start fresh
+    }
+  }
+
+  private _persistToStorage(): void {
+    if (!this.storage) return;
+    if (this.nonces.size === 0) {
+      this.storage.removeItem(this.storageKey);
+      return;
+    }
+    const obj: Record<string, number> = {};
+    for (const [key, record] of this.nonces) {
+      obj[key] = record.seenAt;
+    }
+    this.storage.setItem(this.storageKey, JSON.stringify(obj));
+  }
+}

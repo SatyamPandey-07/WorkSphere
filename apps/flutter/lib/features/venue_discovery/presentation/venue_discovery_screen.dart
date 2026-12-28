@@ -170,6 +170,16 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     unawaited(_loadVenues());
   }
 
+  void _clearAllFilters() {
+    final hadSearch = _searchController.text.isNotEmpty;
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    _searchController.clear();
+    _clearAmenityFilters();
+    setState(() {});
+    if (hadSearch) unawaited(_loadVenues());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -292,6 +302,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
 
   Widget _buildBody(BuildContext context) {
     final filteredVenues = _amenityFilterController.filterVenues(_venues);
+    final hasFilters = _amenityFilterController.selectedAmenities.isNotEmpty ||
+        _searchController.text.trim().isNotEmpty;
     if (_isLoading) {
       return const VenueDiscoveryLoading(key: Key('venue_discovery_loading'));
     }
@@ -331,9 +343,13 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       child: filteredVenues.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 120),
-                Center(child: Text('No matching venues found')),
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 64),
+                _VenueEmptyState(
+                  hasFilters: hasFilters,
+                  onClearFilters: _clearAllFilters,
+                ),
               ],
             )
           : ListView.separated(
@@ -351,6 +367,59 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                 );
               },
             ),
+    );
+  }
+}
+
+class _VenueEmptyState extends StatelessWidget {
+  const _VenueEmptyState({
+    required this.hasFilters,
+    required this.onClearFilters,
+  });
+
+  final bool hasFilters;
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.location_searching, size: 44, color: colors.primary),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'No matching venues found',
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          hasFilters
+              ? 'Try clearing your filters to see more venues.'
+              : 'Check back later for more venues in your area.',
+          textAlign: TextAlign.center,
+        ),
+        if (hasFilters) ...[
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: const Key('venue_empty_clear_filters'),
+            onPressed: onClearFilters,
+            icon: const Icon(Icons.filter_alt_off_outlined),
+            label: const Text('Clear Filters'),
+          ),
+        ],
+      ],
     );
   }
 }

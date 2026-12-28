@@ -42,6 +42,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       17,
     );
     try {
+      BookingDateNormalization.validateRange(start: start, end: end);
       await widget.syncWorker.enqueueReservation(<String, dynamic>{
         'venueId': widget.venueId,
         'startTime': start.toUtc().toIso8601String(),
@@ -60,6 +61,12 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
           ),
         ),
       );
+    } on BookingDateRangeException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
     } catch (_) {
       if (!mounted) {
         return;

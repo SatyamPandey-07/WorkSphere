@@ -24,6 +24,30 @@ This document describes the Flutter offline booking queue, its runtime lifecycle
 
 The runtime owns these resources. Its idempotent `dispose()` method disposes the worker, closes the HTTP client, and closes the draft store. The runtime wires the dependencies together; queue draining, retry decisions, and wakeup scheduling remain the worker's responsibility.
 
+## Background scheduling on Android and iOS
+
+`WorkmanagerBookingScheduler` registers `worksphere.booking.sync` with a requested 15-minute period and a connected-network constraint. The dispatcher opens its own runtime and closes it after the sync attempt. Drafts requiring a foreground session remain queued until the app can process them.
+
+- **Android:** WorkManager periodic work has a minimum interval of 15 minutes. Execution is inexact and may be delayed by Doze, battery optimization, or app standby. The connected-network constraint must be satisfied before work can run. Device connectivity alone does not guarantee that the API is reachable.
+- **iOS:** Workmanager uses `BGTaskScheduler`. The system decides when to launch tasks based on usage and power conditions. An earliest start time is a lower bound, and periodic execution is not guaranteed. Background task registration and the appropriate background modes must be configured in the iOS host app according to the plugin instructions. Verify these settings in the host app before expecting background launches on a device.
+- **Both platforms:** The worker's in-process retry timer runs only while its runtime is alive. Scheduled work may run later than requested. Keep the original draft and idempotency key available across launches.
+
+See [Android periodic work](https://developer.android.com/reference/androidx/work/PeriodicWorkRequest), [Apple background tasks](https://developer.apple.com/documentation/uikit/using-background-tasks-to-update-your-app), and the [Workmanager setup guide](https://docs.page/fluttercommunity/flutter_workmanager/quickstart).
+
+### Test sync locally
+
+From `apps/flutter`, install dependencies and run the runtime and worker tests.
+
+```bash
+flutter pub get
+flutter test test/features/bookings/booking_sync_runtime_test.dart
+flutter test test/features/bookings/booking_sync_worker_test.dart
+```
+
+The tests use temporary SQLite databases and mocked HTTP and connectivity, so they do not require a device or a real background scheduler.
+
+For a device check, launch the app with a reachable test backend, go offline, and queue a reservation. Restore connectivity and return to the app to verify the draft is processed or remains pending when foreground action is required. On Android or iOS, also background the app and inspect the platform logs for the scheduled task. A delayed or absent wake during a short observation window is expected under OS scheduling policies.
+
 ## Idempotency Keys & Lease Claiming
 
 1. **Idempotency Key**: Each enqueued draft is assigned a stable `idempotencyKey` stored in `BookingDraft`. On every replay attempt, `HttpBookingReservationApi.createReservation` sends:

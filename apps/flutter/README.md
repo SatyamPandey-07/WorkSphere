@@ -12,6 +12,8 @@ flutter analyze
 flutter test
 ```
 
+See the [offline booking sync guide](../../docs/FLUTTER_OFFLINE_BOOKING_SYNC.md#background-scheduling-on-android-and-ios) for Android and iOS scheduling constraints and local sync checks.
+
 Pass `--dart-define=WORKSPHERE_API_BASE_URL=<url>` when targeting a custom backend environment (defaults to `https://worksphere.app`).
 
 ## Architecture & Folder Structure

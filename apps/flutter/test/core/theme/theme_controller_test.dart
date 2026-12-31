@@ -154,5 +154,7 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+ main
+ main
   });
 }

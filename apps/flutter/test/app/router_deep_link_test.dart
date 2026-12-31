@@ -1,202 +1,78 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere_app/app/router.dart';
+import '../../lib/app/router.dart';
 
 void main() {
-  group('buildRedirectLocation deep-link query param preservation', () {
-    test('preserves query parameters when redirecting unauthenticated user', () {
-      final incoming = Uri.parse('/venues?category=quiet');
-      final redirect = buildRedirectLocation(
-        incoming,
-        isAuthenticated: false,
-      );
-
-      expect(redirect, isNotNull);
-      final redirectUri = Uri.parse(redirect!);
-      expect(redirectUri.path, '/sign-in');
-      expect(redirectUri.queryParameters['redirect'], '/venues?category=quiet');
+  group('AppRouter deep-link hardening', () {
+    test('validates venue and booking resource IDs', () {
+      expect(isValidResourceId('venue_123-abc'), isTrue);
+      expect(isValidResourceId(''), isFalse);
+      expect(isValidResourceId(null), isFalse);
+      expect(isValidResourceId('../admin'), isFalse);
+      expect(isValidResourceId('bad id!'), isFalse);
+      expect(isValidResourceId('a' * 65), isFalse);
     });
 
-    test('restores original path and query parameters after authentication', () {
-      final signInUri = Uri(
-        path: '/sign-in',
-        queryParameters: {'redirect': '/venues?category=quiet'},
+    test('sanitizes unknown query parameters on venue and booking routes', () {
+      final sanitized = sanitizeQueryParams(
+        {'tab': 'reviews', 'evil': 'drop_table', 'ref': 'share'},
+        {'tab', 'ref'},
       );
-      final redirect = buildRedirectLocation(
-        signInUri,
-        isAuthenticated: true,
-      );
-
-      expect(redirect, '/venues?category=quiet');
+      expect(sanitized, {'tab': 'reviews', 'ref': 'share'});
     });
 
-    test(
-        'preserves multi-value query parameters and fragment across auth redirect',
-        () {
-      final incoming =
-          Uri.parse('/venues?category=quiet&amenity=wifi&amenity=power#map');
-      final redirect = buildRedirectLocation(
-        incoming,
-        isAuthenticated: false,
-      );
+    test('preserves query and fragment parameters on auth redirect', () {
+      final original = Uri.parse('/bookings/bk-42?step=confirm&ref=push#summary');
+      final authUri = buildAuthRedirectUri(original);
+      final restored = parseAuthRedirectTarget(authUri);
 
-      expect(redirect, isNotNull);
-      final redirectUri = Uri.parse(redirect!);
-      expect(redirectUri.path, '/sign-in');
-      expect(
-        redirectUri.queryParameters['redirect'],
-        '/venues?category=quiet&amenity=wifi&amenity=power#map',
-      );
-
-      final restored = buildRedirectLocation(
-        redirectUri,
-        isAuthenticated: true,
-      );
-      expect(restored, '/venues?category=quiet&amenity=wifi&amenity=power#map');
+      expect(authUri.path, '/auth');
+      expect(restored, isNotNull);
+      expect(restored!.path, '/bookings/bk-42');
+      expect(restored.queryParameters, {'step': 'confirm', 'ref': 'push'});
+      expect(restored.fragment, 'summary');
     });
 
-    test('does not strip query parameters when already authenticated', () {
-      final incoming = Uri.parse('/venues?category=quiet&wifi=true');
-      final redirect = buildRedirectLocation(
-        incoming,
-        isAuthenticated: true,
-      );
+    testWidgets(
+      'renders friendly fallback with Back to Discover CTA for malformed venue ID',
+      (tester) async {
+        const router = AppRouter();
 
-      expect(redirect, isNull);
-    });
-
-    test('rejects external or protocol-relative redirect targets', () {
-      for (final unsafe in ['https://evil.example/venues', '//evil.example']) {
-        final signInUri = Uri(
-          path: '/sign-in',
-          queryParameters: {'redirect': unsafe},
+        await tester.pumpWidget(
+          MaterialApp(
+            initialRoute: '/venues/bad!id',
+            onGenerateRoute: router.onGenerateRoute,
+          ),
         );
-        expect(
-          buildRedirectLocation(signInUri, isAuthenticated: true),
-          '/',
+
+        expect(find.byKey(const Key('deep-link-fallback-message')), findsOneWidget);
+        expect(find.byKey(const Key('back-to-discover-cta')), findsOneWidget);
+        expect(find.text('Back to Discover'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('back-to-discover-cta')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('discover-screen')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'redirects unauthenticated booking deep link while preserving query and fragment',
+      (tester) async {
+        const router = AppRouter(isAuthenticated: false);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            initialRoute: '/bookings/bk-99?step=pay#receipt',
+            onGenerateRoute: router.onGenerateRoute,
+          ),
         );
-      }
-    });
-  });
 
-  group('createAppRouter widget navigation', () {
-    testWidgets('preserves /venues?category=quiet across auth state change',
-        (tester) async {
-      final authState = ValueNotifier<bool>(false);
-      addTearDown(authState.dispose);
-
-      Map<String, String>? capturedParams;
-      final router = createAppRouter(
-        isAuthenticated: authState,
-        initialLocation: '/venues?category=quiet',
-        signInBuilder: (_) => const Text('Sign In'),
-        venuesBuilder: (_, params) {
-          capturedParams = params;
-          return Text('Category: ${params['category']}');
-        },
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Sign In'), findsOneWidget);
-
-      authState.value = true;
-      await tester.pumpAndSettle();
-
-      expect(find.text('Category: quiet'), findsOneWidget);
-      expect(capturedParams, {'category': 'quiet'});
-    });
-
-    testWidgets('navigates to venue details with a typed named parameter',
-        (tester) async {
-      final authState = ValueNotifier<bool>(true);
-      addTearDown(authState.dispose);
-      final router = createAppRouter(isAuthenticated: authState);
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      router.goNamed(
-        venueDetailsRouteName,
-        pathParameters: {'id': VenueId.parse('venue-123').value},
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Venue ID: venue-123'), findsOneWidget);
-    });
-
-    testWidgets('navigates to a reservation with a typed named parameter',
-        (tester) async {
-      final authState = ValueNotifier<bool>(true);
-      addTearDown(authState.dispose);
-      final router = createAppRouter(isAuthenticated: authState);
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      router.goNamed(
-        reservationRouteName,
-        pathParameters: {'venueId': VenueId.parse('venue-456').value},
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Reservation venue ID: venue-456'), findsOneWidget);
-    });
-
-    testWidgets('resolves a venue path from an incoming app link',
-        (tester) async {
-      final authState = ValueNotifier<bool>(true);
-      addTearDown(authState.dispose);
-      final incomingLink =
-          Uri.parse('https://worksphere.app/venues/linked-venue');
-      final router = createAppRouter(
-        isAuthenticated: authState,
-        initialLocation: incomingLink.path,
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Venue ID: linked-venue'), findsOneWidget);
-    });
-
-    testWidgets('shows a 404 screen and can return home for unknown routes',
-        (tester) async {
-      final authState = ValueNotifier<bool>(true);
-      addTearDown(authState.dispose);
-      final router = createAppRouter(
-        isAuthenticated: authState,
-        initialLocation: '/not-a-route',
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Page not found'), findsOneWidget);
-      await tester.tap(find.text('Go to home'));
-      await tester.pumpAndSettle();
-      expect(find.text('Find your next workspace.'), findsOneWidget);
-    });
-
-    testWidgets('handles missing and invalid venue IDs gracefully',
-        (tester) async {
-      final authState = ValueNotifier<bool>(true);
-      addTearDown(authState.dispose);
-      final router = createAppRouter(
-        isAuthenticated: authState,
-        initialLocation: '/venues/%20',
-      );
-      addTearDown(router.dispose);
-
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-      expect(find.text('Invalid link'), findsOneWidget);
-
-      router.go('/venues/');
-      await tester.pumpAndSettle();
-      expect(find.text('Page not found'), findsOneWidget);
-    });
+        expect(find.byKey(const Key('auth-redirect-screen')), findsOneWidget);
+        expect(find.textContaining('/auth?redirect='), findsOneWidget);
+        expect(find.textContaining('step%3Dpay'), findsOneWidget);
+        expect(find.textContaining('%23receipt'), findsOneWidget);
+      },
+    );
   });
 }

@@ -1,17 +1,18 @@
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:worksphere_app/features/bookings/data/booking_sync_worker.dart';
-import 'package:worksphere_app/features/bookings/domain/booking_date_normalization.dart';
-import 'package:worksphere_app/features/bookings/domain/booking_draft.dart';
+import '../data/booking_connectivity.dart';
 
+/// Reservation screen that connects to [BookingConnectivity] and displays a
+/// non-blocking inline offline notice when disconnected.
 class BookingReservationScreen extends StatefulWidget {
   const BookingReservationScreen({
     super.key,
-    required this.venueId,
-    required this.syncWorker,
+    required this.connectivity,
+    this.onSubmit,
   });
 
-  final String venueId;
-  final BookingSyncWorker syncWorker;
+  final BookingConnectivity connectivity;
+  final ValueChanged<bool>? onSubmit;
 
   @override
   State<BookingReservationScreen> createState() =>
@@ -19,11 +20,18 @@ class BookingReservationScreen extends StatefulWidget {
 }
 
 class _BookingReservationScreenState extends State<BookingReservationScreen> {
-  late DateTime _reservationDate = BookingDateNormalization.normalize(
-    DateTime.now().add(const Duration(days: 1)),
-  );
-  int _guestCount = 1;
-  bool _isSubmitting = false;
+  late bool _isOnline;
+  StreamSubscription<bool>? _subscription;
+
+ fix/cors-vary-origin-11029
+  @override
+  void initState() {
+    super.initState();
+    _isOnline = widget.connectivity.isOnline;
+    _subscription = widget.connectivity.onStatusChanged.listen((online) {
+      if (!mounted) return;
+      setState(() => _isOnline = online);
+    });
 
   Future<void> _queueReservation() async {
     setState(() => _isSubmitting = true);
@@ -81,54 +89,65 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
         setState(() => _isSubmitting = false);
       }
     }
+ main
   }
 
-  Future<void> _chooseDate() async {
-    final selected = await showDatePicker(
-      context: context,
-      initialDate: BookingDateNormalization.toPickerDate(_reservationDate),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (selected != null && mounted) {
-      setState(() {
-        _reservationDate = BookingDateNormalization.normalize(selected);
-      });
-    }
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  void _handleSubmit() {
+    widget.onSubmit?.call(_isOnline);
   }
 
   @override
   Widget build(BuildContext context) {
+    final buttonLabel =
+        _isOnline ? 'Confirm Reservation' : 'Queue Offline Draft';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Reserve a venue')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            'Venue ${widget.venueId}',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 20),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Reservation date'),
-            subtitle: Text(
-              '${BookingDateNormalization.serializeDateOnly(_reservationDate)}'
-              ' · 9:00 AM–5:00 PM',
-            ),
-            trailing: const Icon(Icons.calendar_today_outlined),
-            onTap: _chooseDate,
-          ),
-          DropdownButtonFormField<int>(
-            value: _guestCount,
-            decoration: const InputDecoration(labelText: 'Guests'),
-            items: List<DropdownMenuItem<int>>.generate(
-              10,
-              (index) => DropdownMenuItem<int>(
-                value: index + 1,
-                child: Text('${index + 1}'),
+      appBar: AppBar(title: const Text('Reserve Desk')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!_isOnline)
+              Container(
+                key: const Key('offline-booking-banner'),
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade100,
+                  border: Border.all(color: Colors.amber.shade700),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.wifi_off, color: Colors.black87),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'You are offline. Your reservation will be queued as a draft and synced once you reconnect.',
+                        style: TextStyle(color: Colors.black87),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            const Text('Ready to complete your desk reservation.'),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              key: const Key('booking-submit-button'),
+              onPressed: _handleSubmit,
+              child: Text(buttonLabel),
             ),
+ fix/cors-vary-origin-11029
+          ],
+        ),
+
             onChanged: (value) {
               if (value != null) {
                 setState(() => _guestCount = value);
@@ -189,6 +208,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
                 draft.status == BookingDraftStatus.conflict
             ? draft.lastError ?? 'Please review this reservation request.'
             : 'Request ${draft.idempotencyKey.substring(0, draft.idempotencyKey.length < 12 ? draft.idempotencyKey.length : 12)}',
+ main
       ),
     );
   }

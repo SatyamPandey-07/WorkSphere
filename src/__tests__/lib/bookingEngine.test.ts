@@ -4,8 +4,6 @@ import {
 } from "@/lib/booking/bookingEngine";
 import {
   normalizeBookingTime,
-  parseBookingStart,
-  parseBookingDateTime,
 } from "@/lib/booking/dateTimeAdapter";
 
 describe("BookingEngine & Domain Schedule Validation (#6730)", () => {

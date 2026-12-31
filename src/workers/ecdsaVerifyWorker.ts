@@ -105,14 +105,14 @@ self.onmessage = async (event: MessageEvent<EcdsaWorkerMessageRequest>) => {
 
   if (data.type === "INIT_WASM") {
     try {
-      let module: WebAssembly.Module;
+      let wasmModule: WebAssembly.Module;
       if (data.payload.wasmBytes) {
-        module = await WebAssembly.compile(data.payload.wasmBytes);
+        wasmModule = await WebAssembly.compile(data.payload.wasmBytes);
       } else {
         const url = data.payload.wasmUrl || "/wasm/ecdsa_verify.wasm";
         const response = await fetch(url);
         const buffer = await response.arrayBuffer();
-        module = await WebAssembly.compile(buffer);
+        wasmModule = await WebAssembly.compile(buffer);
       }
 
       const importObject = {
@@ -121,7 +121,7 @@ self.onmessage = async (event: MessageEvent<EcdsaWorkerMessageRequest>) => {
         },
       };
 
-      wasmInstance = await WebAssembly.instantiate(module, importObject);
+      wasmInstance = await WebAssembly.instantiate(wasmModule, importObject);
       wasmMemory = importObject.env.memory as WebAssembly.Memory;
 
       self.postMessage({

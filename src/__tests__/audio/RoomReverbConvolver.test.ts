@@ -2,7 +2,6 @@ import {
   RoomReverbConvolver,
   generateImpulseResponse,
   ROOM_REVERB_PRESETS,
-  type RoomAcousticPreset,
 } from "@/lib/audio/RoomReverbConvolver";
 
 function createMockAudioBuffer(channels: number, length: number, sampleRate: number): AudioBuffer {

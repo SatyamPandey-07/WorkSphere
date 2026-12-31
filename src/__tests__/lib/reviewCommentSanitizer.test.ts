@@ -1,8 +1,6 @@
 import {
   sanitizeReviewComment,
   validateReviewComment,
-  filterAllowedHtml,
-  stripScriptAndEventHandlers,
   maskProfanity,
   stripControlCharacters,
   cleanControlCharacters,

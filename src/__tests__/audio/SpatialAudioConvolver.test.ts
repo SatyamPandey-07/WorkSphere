@@ -1,8 +1,5 @@
 import {
   SpatialAudioConvolver,
-  Vector3D,
-  Orientation3D,
-  SphericalCoordinates,
 } from '../../core/audio/SpatialAudioConvolver';
 
 describe('SpatialAudioConvolver', () => {
@@ -190,7 +187,7 @@ describe('SpatialAudioConvolver', () => {
       // Pulse near end of block 1
       block1[58] = 1.0;
 
-      const out1 = convolver.convolveBlock(block1);
+      convolver.convolveBlock(block1);
       const out2 = convolver.convolveBlock(block2);
 
       // Block 2 should have non-zero energy carried over via overlap-add buffer

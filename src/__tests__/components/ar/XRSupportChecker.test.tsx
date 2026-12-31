@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import {
   XRSupportChecker,
-  XRSupportCheckerProps,
 } from "@/components/ar/XRSupportChecker";
 import DefaultXRSupportChecker from "@/components/ar/XRSupportChecker";
 import { useWebXR } from "@/hooks/useWebXR";

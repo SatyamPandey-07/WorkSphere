@@ -153,7 +153,7 @@ export class PoseidonPermutation {
    * R_F / 2 full rounds -> R_P partial rounds -> R_F / 2 full rounds.
    */
   public permute(state: bigint[]): bigint[] {
-    const { t, rf, rp, roundConstants, mdsMatrix } = this.params;
+    const { t, rf, rp, mdsMatrix } = this.params;
     if (state.length !== t) {
       throw new Error(`PoseidonPermutation: Invalid state length ${state.length}, expected ${t}`);
     }

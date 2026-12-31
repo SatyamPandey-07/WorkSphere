@@ -5,7 +5,7 @@
  * for venue ratings, feedback, and user reviews.
  */
 
-import { CsvBuilder, escapeCSVField, triggerBrowserDownload } from "../csvBuilder";
+import { CsvBuilder, triggerBrowserDownload } from "../csvBuilder";
 
 export interface VenueRatingRecord {
   id?: string;

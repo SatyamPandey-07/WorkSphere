@@ -60,8 +60,6 @@ describe("findAlternativeVenues distance sorting", () => {
 
     // Simple check: if sorted by distance, first result should be "near"
     if (results.length >= 2) {
-      const firstId = results[0].id;
-      const lastId = results[results.length - 1].id;
       // "near" should appear before "far" in sorted results
       const nearIdx = results.findIndex((v) => v.id === "near");
       const farIdx = results.findIndex((v) => v.id === "far");

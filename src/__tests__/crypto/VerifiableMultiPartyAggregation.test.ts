@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   VerifiableMultiPartyAggregation,
   MPAFieldMath,
-  MPA_PRIME,
 } from '../../core/crypto/VerifiableMultiPartyAggregation';
 
 describe('VerifiableMultiPartyAggregation', () => {

@@ -7,9 +7,6 @@ import {
   calculateGradient,
   normalizeTransportationMode,
   extractElevationValues,
-  DEFAULT_BODY_WEIGHT_KG,
-  WALKING_MET,
-  CYCLING_MET,
 } from "@/lib/routing/elevationCalculator";
 
 describe("elevationCalculator", () => {

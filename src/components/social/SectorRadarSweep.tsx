@@ -221,7 +221,7 @@ export const SectorRadarSweep: React.FC<SectorRadarSweepProps> = memo(({
         // Calculate angular difference relative to current sweep beam
         // Normalize sweep beam angle to 0..2PI relative to -Y (North)
         const sweepBearing = (nextAngle * 180) / Math.PI;
-        let angleDiff = (sweepBearing - colleague.bearingDegrees + 360) % 360;
+        const angleDiff = (sweepBearing - colleague.bearingDegrees + 360) % 360;
 
         let blipState = blipStateRef.current.get(colleague.id);
         if (!blipState) {

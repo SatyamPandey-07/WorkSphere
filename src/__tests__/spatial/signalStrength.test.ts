@@ -4,7 +4,6 @@ import {
   getSignalQualityLabel,
   getSignalBarColors,
   calculateRssiDistance,
-  SIGNAL_TIER_THRESHOLDS,
 } from "@/lib/spatial/signalStrength";
 
 describe("signalStrength mapping & RSSI tier validation (#5766)", () => {

@@ -11,6 +11,80 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_disco
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('clears amenity filters from the empty state', (tester) async {
+      final changes = <List<String>>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response(
+              '{"venues":[{"id":"v1","name":"Library",'
+              '"hasQuietZone":false}]}',
+              200,
+            )),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VenueDiscoveryScreen(
+            repository: repository,
+            onAmenityFiltersChanged: changes.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching venues found'), findsOneWidget);
+      expect(find.byKey(const Key('venue_empty_clear_filters')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_empty_clear_filters')));
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('No matching venues found'), findsNothing);
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(changes, [
+        ['quiet-zone'],
+        <String>[],
+      ]);
+    });
+
+    testWidgets('clears a search and reloads venues from the empty state',
+        (tester) async {
+      final queries = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          final query = request.url.queryParameters['q'];
+          queries.add(query);
+          return http.Response(
+            query == null
+                ? '{"venues":[{"id":"v1","name":"Library"}]}'
+                : '{"venues":[]}',
+            200,
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('venue_discovery_search')),
+        'unmatched',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching venues found'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_empty_clear_filters')));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'unmatched', null]);
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.byKey(const Key('venue_discovery_search_clear')), findsNothing);
+    });
+
     testWidgets('updates the active amenity filter count badge on toggle',
         (tester) async {
       final repository = VenueDiscoveryRepository(

@@ -1,11 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   RecursiveProofAccumulator,
-  AccumulatorFieldMath,
   VenueMembershipProof,
   AccumulatedVerificationResult,
-  ACCUMULATOR_PROTOCOL_VERSION,
-  DOMAIN_SEPARATION_TAGS,
 } from '../RecursiveProofAccumulator';
 
 describe('RecursiveProofAccumulator', () => {

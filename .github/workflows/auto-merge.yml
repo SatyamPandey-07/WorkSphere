@@ -7,7 +7,7 @@ on:
   issue_comment:
     types: [created]
   workflow_run:
-    workflows: ["Continuous Integration"]
+    workflows: ["Continuous Integration", "PR Quality Check"]
     types: [completed]
   schedule:
     - cron: '*/5 * * * *'

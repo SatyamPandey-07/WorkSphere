@@ -42,6 +42,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       17,
     );
     try {
+      BookingDateNormalization.validateRange(start: start, end: end);
       await widget.syncWorker.enqueueReservation(<String, dynamic>{
         'venueId': widget.venueId,
         'startTime': start.toUtc().toIso8601String(),
@@ -60,6 +61,12 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
           ),
         ),
       );
+    } on BookingDateRangeException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
     } catch (_) {
       if (!mounted) {
         return;
@@ -163,12 +170,14 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       BookingDraftStatus.syncing => 'Syncing',
       BookingDraftStatus.completed => 'Confirmed',
       BookingDraftStatus.failed => 'Could not be submitted',
+      BookingDraftStatus.conflict => 'Needs conflict resolution',
     };
     final icon = switch (draft.status) {
       BookingDraftStatus.pending => Icons.cloud_upload_outlined,
       BookingDraftStatus.syncing => Icons.sync,
       BookingDraftStatus.completed => Icons.check_circle_outline,
       BookingDraftStatus.failed => Icons.error_outline,
+      BookingDraftStatus.conflict => Icons.sync_problem,
     };
     return ListTile(
       dense: true,
@@ -176,8 +185,9 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       leading: Icon(icon),
       title: Text(status),
       subtitle: Text(
-        draft.status == BookingDraftStatus.failed
-            ? draft.lastError ?? 'Please submit a new request.'
+        draft.status == BookingDraftStatus.failed ||
+                draft.status == BookingDraftStatus.conflict
+            ? draft.lastError ?? 'Please review this reservation request.'
             : 'Request ${draft.idempotencyKey.substring(0, draft.idempotencyKey.length < 12 ? draft.idempotencyKey.length : 12)}',
       ),
     );

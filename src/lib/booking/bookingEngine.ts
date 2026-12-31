@@ -13,7 +13,6 @@ import {
   BookingCancellationEligibility,
   BookingEngineConfig,
   BookingInterval,
-  BookingSlot,
   BookingWindowValidation,
   BOOKING_CANCELLATION_POLICY_MESSAGE,
   BOOKING_CANCELLATION_WINDOW_MS,
@@ -25,7 +24,6 @@ import {
   ValidateWindowParams,
 } from "./types";
 import {
-  BookingDateTimeAdapter,
   DateTimeAdapter,
   defaultDateTimeAdapter,
 } from "./dateTimeAdapter";

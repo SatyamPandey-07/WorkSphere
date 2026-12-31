@@ -1,6 +1,5 @@
 import {
   DTNBundleProtocol,
-  Bundle,
   BundlePriority,
   BundleExpirationEvent,
 } from '@/core/network/DTNBundleProtocol';

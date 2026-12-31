@@ -123,6 +123,7 @@ When `verifyAndConsume()` returns `{ valid: false, reason }`, `reason` is one of
 | Error Code              | Condition                                                                         |
 | :---------------------- | :-------------------------------------------------------------------------------- |
 | `missing_fields`        | Missing `seatId`, `nonce`, `signature`, or non-numeric / non-finite `timestamp`.  |
+| `malformed_nonce`       | `nonce` is not exactly 32 lowercase hexadecimal characters (16 bytes).               |
 | `timestamp_expired`     | `nowMs - input.timestamp > maxPastSkewMs`.                                        |
 | `timestamp_future_skew` | `input.timestamp - nowMs > maxFutureSkewMs`.                                      |
 | `invalid_signature`     | Constant-time HMAC-SHA256 comparison fails or hex length mismatches.              |
@@ -130,5 +131,5 @@ When `verifyAndConsume()` returns `{ valid: false, reason }`, `reason` is one of
 
 ### Related Tests
 
-- [`src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts`](../../src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts) — Verifies valid scan acceptance, immediate `replayed_nonce` rejection, `nonceTtlMs` expiry recovery, `timestamp_expired`, `timestamp_future_skew`, and `invalid_signature`.
+- [`src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts`](../../src/__tests__/lib/offline/qrPasscardReplayGuard.test.ts) — Verifies valid scan acceptance, immediate `replayed_nonce` rejection, `nonceTtlMs` expiry recovery, `malformed_nonce`, `timestamp_expired`, `timestamp_future_skew`, and `invalid_signature`.
 - [`src/__tests__/lib/offline/qrPasscardReplayGuardSweep.test.ts`](../../src/__tests__/lib/offline/qrPasscardReplayGuardSweep.test.ts) — Verifies persistent replay-nonce pruning, skew-window retention, and periodic sweep cleanup.

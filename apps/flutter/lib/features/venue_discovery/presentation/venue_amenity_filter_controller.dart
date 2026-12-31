@@ -95,6 +95,20 @@ class VenueAmenityFilterController extends ChangeNotifier {
   Set<VenueAmenity> get selectedAmenities =>
       Set<VenueAmenity>.unmodifiable(_selectedAmenities);
 
+  /// Number of active amenity filters, for the filter count badge.
+  int get activeFilterCount => _selectedAmenities.length;
+
+  /// Whether any amenity filter is active.
+  bool get hasActiveFilters => _selectedAmenities.isNotEmpty;
+
+  /// Accessible description of the active filters, e.g. "2 active amenity
+  /// filters", or an empty string when none are active.
+  String get activeFilterCountLabel => switch (activeFilterCount) {
+        0 => '',
+        1 => '1 active amenity filter',
+        final count => '$count active amenity filters',
+      };
+
   /// Monotonically increasing identifier of the latest filter query.
   int get currentRequestId => _requestSequence;
 

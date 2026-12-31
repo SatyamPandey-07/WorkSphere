@@ -2,7 +2,6 @@ import {
   calculateSavedCarbon,
   CarbonCreditMinter,
   CAR_BASELINE_G_PER_KM,
-  ECO_NOMAD_BADGES,
 } from "@/core/sustainability/CarbonCreditMinter";
 
 describe("CarbonCreditMinter Sustainability Engine", () => {

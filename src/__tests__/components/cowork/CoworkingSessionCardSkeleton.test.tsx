@@ -3,7 +3,6 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import {
   CoworkingSessionCardSkeleton,
-  CoworkingShimmer,
 } from "@/components/cowork/CoworkingSessionCardSkeleton";
 
 describe("CoworkingSessionCardSkeleton", () => {

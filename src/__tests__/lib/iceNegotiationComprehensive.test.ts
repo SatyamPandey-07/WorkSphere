@@ -3,18 +3,12 @@
  * Tests realistic network switch scenarios.
  */
 
-interface PeerConnectionState {
-  iceConnectionState: string;
-  restartIceCalled: boolean;
-  closedByTimeout: boolean;
-}
-
 type ICEAction = "restart" | "grace_period" | "cleanup" | "noop";
 
 function handleICEStateChange(
   state: string,
   hasRestartIce: boolean,
-  gracePeriodMs: number,
+  _gracePeriodMs: number,
 ): ICEAction {
   if (state === "failed") {
     if (hasRestartIce) return "restart";

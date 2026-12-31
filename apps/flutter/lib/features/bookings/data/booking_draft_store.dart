@@ -1,4 +1,7 @@
+ fix/flutter-router-deep-link-hardening
+
  fix/cors-vary-origin-11029
+ main
 ﻿import 'package:flutter/foundation.dart';
 
 /// Represents a booking reservation draft queued while offline.
@@ -7,6 +10,22 @@ class BookingDraft {
     required this.id,
     required this.venueId,
     required this.createdAt,
+ fix/flutter-router-deep-link-hardening
+  });
+
+  final String id;
+  final String venueId;
+  final DateTime createdAt;
+}
+
+/// Reactive store for offline booking drafts awaiting sync.
+///
+/// Exposes [pendingCount] and [pendingCountListenable] so navigation chrome
+/// and badges can update reactively whenever drafts are added or synced.
+class BookingDraftStore extends ChangeNotifier {
+  final List<BookingDraft> _pendingDrafts = <BookingDraft>[];
+  final ValueNotifier<int> _pendingCountNotifier = ValueNotifier<int>(0);
+
   });
 
   final String id;
@@ -130,6 +149,7 @@ abstract interface class BookingDraftStore {
 class SqliteBookingDraftStore implements BookingDraftStore {
   SqliteBookingDraftStore._(this._database);
  main
+ main
 
   /// Unmodifiable snapshot of drafts currently awaiting sync.
   List<BookingDraft> get pendingDrafts =>
@@ -137,6 +157,10 @@ class SqliteBookingDraftStore implements BookingDraftStore {
 
   /// Current number of offline booking drafts awaiting sync.
   int get pendingCount => _pendingDrafts.length;
+
+ fix/flutter-router-deep-link-hardening
+  /// Reactive listenable emitting the latest [pendingCount].
+  ValueListenable<int> get pendingCountListenable => _pendingCountNotifier;
 
  fix/cors-vary-origin-11029
   /// Reactive listenable emitting the latest [pendingCount].
@@ -188,11 +212,32 @@ class SqliteBookingDraftStore implements BookingDraftStore {
     return SqliteBookingDraftStore._(database);
   }
  main
+ main
 
   /// Queues a new offline booking draft and notifies listeners.
   void addDraft(BookingDraft draft) {
     _pendingDrafts.add(draft);
     _syncCount();
+ fix/flutter-router-deep-link-hardening
+  }
+
+  /// Marks a draft as synced and removes it from the pending queue.
+  bool markSynced(String draftId) {
+    final before = _pendingDrafts.length;
+    _pendingDrafts.removeWhere((draft) => draft.id == draftId);
+    final removed = _pendingDrafts.length != before;
+    if (removed) {
+      _syncCount();
+    }
+    return removed;
+  }
+
+  /// Clears all pending drafts after a bulk sync.
+  void clearAll() {
+    if (_pendingDrafts.isEmpty) return;
+    _pendingDrafts.clear();
+    _syncCount();
+
   }
 
   /// Marks a draft as synced and removes it from the pending queue.
@@ -243,32 +288,21 @@ class SqliteBookingDraftStore implements BookingDraftStore {
         'lease_expires_at': null,
       },
     );
+ main
+  }
+
+  void _syncCount() {
+    _pendingCountNotifier.value = _pendingDrafts.length;
+    notifyListeners();
   }
 
   @override
-  Future<void> scheduleRetry({
-    required String idempotencyKey,
-    required String workerId,
-    required DateTime now,
-    required DateTime retryAt,
-    required String error,
-  }) async {
-    await _updateClaimed(
-      idempotencyKey: idempotencyKey,
-      workerId: workerId,
-      values: <String, Object?>{
-        'status': BookingDraftStatus.pending.name,
-        'updated_at': now.millisecondsSinceEpoch,
-        'next_attempt_at': retryAt.millisecondsSinceEpoch,
-        'last_error': error,
-        'lease_owner': null,
-        'lease_expires_at': null,
-      },
-      incrementAttemptCount: true,
-    );
+ fix/flutter-router-deep-link-hardening
+  void dispose() {
+    _pendingCountNotifier.dispose();
+    super.dispose();
   }
 
-  @override
   Future<void> markFailed({
     required String idempotencyKey,
     required String workerId,
@@ -373,5 +407,6 @@ class SqliteBookingDraftStore implements BookingDraftStore {
 
   /// Closes the underlying SQLite database handle.
   Future<void> close() => _database.close();
+ main
  main
 }

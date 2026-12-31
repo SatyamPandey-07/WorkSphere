@@ -79,6 +79,19 @@ void main() {
 
       await Future<void>.delayed(Duration.zero);
       expect(storage.writes, ['highContrast']);
+ fix/flutter-router-deep-link-hardening
+    });
+
+    test('swallows storage write errors without crashing', () async {
+      final storage = FakeThemeStorage(throwOnWrite: true);
+      final controller = ThemeController(storage: storage);
+
+      await controller.setTheme(AppThemeMode.dark);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.themeMode, AppThemeMode.dark);
+    });
+
     });
 
  feat/flutter-theme-persistence
@@ -154,6 +167,7 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+ main
  main
  main
   });

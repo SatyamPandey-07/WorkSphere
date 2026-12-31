@@ -5,9 +5,6 @@ import {
   parseRetryAfterMs,
   computeRpc429Delay,
   resetSeatReservations,
-  DEFAULT_RPC_429_MAX_RETRIES,
-  DEFAULT_RPC_429_BASE_DELAY_MS,
-  DEFAULT_RPC_429_MAX_DELAY_MS,
 } from "@/lib/solana/solanaPayEscrow";
 import type { Connection, SignatureStatus } from "@solana/web3.js";
 

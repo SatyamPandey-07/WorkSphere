@@ -4,6 +4,13 @@ WorkSphere uses GitHub Actions to manage issue assignments through the `/claim` 
 
 This guide explains the actual claiming workflow, contributor limits, assignment release, and pull request linking requirements.
 
+## Quick Contributor Checklist (WoC 2027)
+
+- [ ] **Start with one starter issue at a time:** Claim a single unassigned starter issue and ship its PR before stacking additional review requests.
+- [ ] **Self-assign cleanly:** Comment `/claim` on the chosen issue and confirm the bot assigns you before branching.
+- [ ] **Link every PR:** Add `closes #<number>` (or `Closes #<number>`) in the PR description so review/auto-merge automation associates your PR with the assigned issue.
+- [ ] **Coordinate mentor review slots:** Check open review queues, post progress updates if a fix takes more than a few days, address review feedback promptly in one batch, and `/unclaim` early if blocked.
+
 ## 1. Claiming an Issue
 
 Find an open issue that has no assignees.

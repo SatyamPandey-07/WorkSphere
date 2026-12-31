@@ -75,8 +75,8 @@ describe("offlineSyncQueue", () => {
     });
 
     it("filters items by status correctly", () => {
-      const i1 = queue.enqueue("type1", { a: 1 });
-      const i2 = queue.enqueue("type2", { b: 2 });
+      queue.enqueue("type1", { a: 1 });
+      queue.enqueue("type2", { b: 2 });
 
       expect(queue.getItems("pending").length).toBe(2);
       expect(queue.getItems("completed").length).toBe(0);

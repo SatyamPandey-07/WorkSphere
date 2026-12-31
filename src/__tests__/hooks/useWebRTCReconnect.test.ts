@@ -3,7 +3,6 @@ import {
   useWebRTCReconnect,
   calculateBackoffDelay,
   performIceRestart,
-  DEFAULT_MAX_RETRIES,
 } from "@/hooks/useWebRTCReconnect";
 
 describe("useWebRTCReconnect", () => {

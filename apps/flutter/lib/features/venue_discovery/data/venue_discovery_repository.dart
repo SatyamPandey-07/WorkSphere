@@ -25,6 +25,7 @@ class VenueDiscoveryRepository {
 
   Future<List<VenueSummary>> fetchVenues({
     String? category,
+    String? query,
     int page = 1,
     int limit = 20,
     VenueViewport? viewport,
@@ -34,6 +35,7 @@ class VenueDiscoveryRepository {
       'limit': '$limit',
       if (category != null && category.trim().isNotEmpty)
         'category': category.trim(),
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (viewport != null) ...viewport.toQueryParameters(),
     };
 

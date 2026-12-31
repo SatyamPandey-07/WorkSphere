@@ -141,7 +141,6 @@ export function NomadSocialGraph3D() {
     let Graph: any = null;
 
     // Dynamically import to avoid SSR issues
-    // @ts-ignore
     import("3d-force-graph").then((ForceGraph3DModule) => {
       if (!isMounted || !containerRef.current) return;
 

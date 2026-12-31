@@ -502,6 +502,7 @@ describeIfDb("core flows (real database)", () => {
           {
             bookingId: "b_1",
           },
+          { onlyEndpointId: endpoint.id },
         );
 
         expect(results).toEqual([

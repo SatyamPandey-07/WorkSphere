@@ -2,7 +2,6 @@ import {
   AssetGeofenceLedger,
   GeofenceZone,
   AssetEntity,
-  Point2D,
 } from '../../core/inventory/AssetGeofenceLedger';
 
 describe('AssetGeofenceLedger', () => {

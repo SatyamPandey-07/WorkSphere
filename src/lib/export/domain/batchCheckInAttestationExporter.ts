@@ -5,7 +5,7 @@
  * attestation results as an RFC-4180 compliant CSV file with formula injection protection.
  */
 
-import { CsvBuilder, escapeCSVField, triggerBrowserDownload } from "../csvBuilder";
+import { CsvBuilder, triggerBrowserDownload } from "../csvBuilder";
 
 export type AttestationStatus = "verified" | "rejected";
 

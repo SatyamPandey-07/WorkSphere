@@ -3,7 +3,6 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import {
   KeyboardShortcutsModal,
-  DEFAULT_SHORTCUTS,
 } from "@/components/ui/KeyboardShortcutsModal";
 
 const pressKey = (key: string, target: Element | Window = window, init = {}) =>

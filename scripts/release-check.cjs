@@ -55,7 +55,10 @@ function checkVersionParity(rootDir) {
     }
 
     return mismatches.length === 0
-      ? { passed: true, detail: `All root package versions match (${packageVersion}).` }
+      ? {
+          passed: true,
+          detail: `All root package versions match (${packageVersion}).`,
+        }
       : {
           passed: false,
           detail: `${mismatches.join('; ')}. Update package-lock.json from package.json.`,
@@ -136,8 +139,7 @@ function runReleaseCheck({
   return {
     results,
     cleanTreeFailure,
-    exitCode:
-      cleanTreeFailure || results.some(({ passed }) => !passed) ? 1 : 0,
+    exitCode: cleanTreeFailure || results.some(({ passed }) => !passed) ? 1 : 0,
   };
 }
 
@@ -147,18 +149,34 @@ function main({
   runCommand = executeCommand,
   output = console,
 } = {}) {
-  const unknownArguments = argv.filter((argument) => argument !== '--dry-run');
+  const jsonOutput = argv.includes('--json');
+  const unknownArguments = argv.filter(
+    (argument) => argument !== '--dry-run' && argument !== '--json',
+  );
   if (unknownArguments.length > 0) {
-    output.error(`Unknown argument: ${unknownArguments.join(' ')}`);
+    const error = `Unknown argument: ${unknownArguments.join(' ')}`;
+    if (jsonOutput) {
+      const report = { error, exitCode: 2, results: [] };
+      output.log(JSON.stringify(report, null, 2));
+      return report;
+    }
+    output.error(error);
     return { exitCode: 2, results: [] };
   }
 
   const dryRun = argv.includes('--dry-run');
-  if (dryRun) {
-    output.log('DRY RUN: running release validations; Git tags will not be created, modified, or pushed.');
+  if (dryRun && !jsonOutput) {
+    output.log(
+      'DRY RUN: running release validations; Git tags will not be created, modified, or pushed.',
+    );
   }
 
   const report = runReleaseCheck({ rootDir, dryRun, runCommand });
+  if (jsonOutput) {
+    output.log(JSON.stringify(report, null, 2));
+    return report;
+  }
+
   if (report.cleanTreeFailure) {
     output.error(report.cleanTreeFailure);
   }

@@ -6,10 +6,174 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_loading.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_screen.dart';
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('clears amenity filters from the empty state', (tester) async {
+      final changes = <List<String>>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response(
+              '{"venues":[{"id":"v1","name":"Library",'
+              '"hasQuietZone":false}]}',
+              200,
+            )),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VenueDiscoveryScreen(
+            repository: repository,
+            onAmenityFiltersChanged: changes.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching venues found'), findsOneWidget);
+      expect(find.byKey(const Key('venue_empty_clear_filters')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_empty_clear_filters')));
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('No matching venues found'), findsNothing);
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(changes, [
+        ['quiet-zone'],
+        <String>[],
+      ]);
+    });
+
+    testWidgets('clears a search and reloads venues from the empty state',
+        (tester) async {
+      final queries = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          final query = request.url.queryParameters['q'];
+          queries.add(query);
+          return http.Response(
+            query == null
+                ? '{"venues":[{"id":"v1","name":"Library"}]}'
+                : '{"venues":[]}',
+            200,
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('venue_discovery_search')),
+        'unmatched',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching venues found'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_empty_clear_filters')));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'unmatched', null]);
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.byKey(const Key('venue_discovery_search_clear')), findsNothing);
+    });
+
+    testWidgets('updates the active amenity filter count badge on toggle',
+        (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response('{"venues":[]}', 200)),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(find.byType(Scrollbar), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(
+        find.byKey(const Key('venue_amenity_filter_count')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_quiet-zone')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_gigabit-wifi')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+    });
+
+    testWidgets('debounces venue search and clear reloads unfiltered results',
+        (tester) async {
+      final queries = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          final query = request.url.queryParameters['q'];
+          queries.add(query);
+          final venueName = query == null ? 'All Venues' : 'Coffee Corner';
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': venueName,
+                  'name': venueName,
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All Venues'), findsOneWidget);
+      expect(queries, [null]);
+
+      await tester.enterText(
+        find.byKey(const Key('venue_discovery_search')),
+        'coffee',
+      );
+      await tester.pump(const Duration(milliseconds: 299));
+      expect(queries, [null]);
+
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'coffee']);
+      expect(find.text('Coffee Corner'), findsOneWidget);
+      expect(find.text('All Venues'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('venue_discovery_search_clear')));
+      await tester.pumpAndSettle();
+      expect(queries, [null, 'coffee', null]);
+      expect(find.text('All Venues'), findsOneWidget);
+      expect(find.text('Coffee Corner'), findsNothing);
+    });
+
     testWidgets('renders loading state then venue cards with badges',
         (tester) async {
       final completer = Completer<http.Response>();
@@ -26,6 +190,16 @@ void main() {
       );
 
       expect(find.byKey(const Key('venue_discovery_loading')), findsOneWidget);
+      expect(find.byType(VenueDiscoveryLoading), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(VenueDiscoveryLoading),
+          matching: find.byType(Card),
+        ),
+        findsWidgets,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Bandra Quiet Hub'), findsNothing);
 
       completer.complete(
         http.Response(
@@ -55,6 +229,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      expect(find.byType(VenueDiscoveryLoading), findsNothing);
       expect(find.text('Bandra Quiet Hub'), findsOneWidget);
       expect(find.text('185 Mbps'), findsOneWidget);
       expect(find.text('42 dB · Quiet'), findsOneWidget);
@@ -187,11 +362,123 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls, 2);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(
         find.text('Unable to refresh venues. Please try again.'),
         findsOneWidget,
       );
+      expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Refresh Failure Venue'), findsOneWidget);
+    });
+
+    testWidgets('retries loading venues when snackbar Retry action is tapped',
+        (tester) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': 'v-1',
+                  'name': 'Initial Venue',
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (calls == 2) {
+          return http.Response('{"error":"upstream"}', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'venues': [
+              {
+                'id': 'v-2',
+                'name': 'Recovered Venue',
+                'avgWifiSpeed': 150,
+                'avgNoiseLevel': 40,
+                'isOpen': true,
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: client,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(find.text('Retry'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(calls, 3);
+      expect(find.text('Recovered Venue'), findsOneWidget);
+    });
+
+    testWidgets('does not stack duplicate snackbars on rapid refresh retries',
+        (tester) async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        calls++;
+        if (calls == 1) {
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {
+                  'id': 'v-1',
+                  'name': 'Stable Venue',
+                  'avgWifiSpeed': 100,
+                  'avgNoiseLevel': 45,
+                  'isOpen': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('{"error":"upstream"}', 503);
+      });
+
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: client,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(calls, 3);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.text('Unable to refresh venues. Please try again.'),
+        findsOneWidget,
+      );
     });
 
   });

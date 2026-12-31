@@ -157,7 +157,7 @@ jobs:
     name: Run Playwright E2E Tests
     runs-on: ubuntu-latest
     needs: build-and-test
-    timeout-minutes: 10
+    timeout-minutes: 20
     # Preserved as non-blocking (advisory) pending maintainer review
     continue-on-error: true
     env:

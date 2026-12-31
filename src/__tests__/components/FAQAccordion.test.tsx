@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from "@testing-library/react";
-import { FAQAccordion } from "@/components/ui/FAQAccordion";
+import FAQAccordion from "@/components/ui/FAQAccordion";
 
 describe("FAQAccordion", () => {
   it("renders at least one FAQ question", () => {
@@ -17,9 +17,7 @@ describe("FAQAccordion", () => {
 
   it("FAQ answer is not visible before clicking the question", () => {
     render(<FAQAccordion />);
-    // Look for the answer text of the first known FAQ
-    const freeText = screen.queryByText(/completely free/i);
-    // Could be null or hidden — just verify the question button exists
+    expect(screen.queryByText(/completely free/i)).not.toBeInTheDocument();
     const buttons = screen.getAllByRole("button");
     expect(buttons.length).toBeGreaterThan(0);
   });

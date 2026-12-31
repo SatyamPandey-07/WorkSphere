@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -39,10 +40,12 @@ class _VenueMapViewState extends State<VenueMapView> {
   MapLibreMapController? _mapController;
   VenueViewport? _visibleViewport;
   String? _mapError;
+  String? _lastFittedVenueIds;
 
   @override
   void initState() {
     super.initState();
+    widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
     _createVenueMapController();
   }
 
@@ -62,29 +65,77 @@ class _VenueMapViewState extends State<VenueMapView> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.category != widget.category ||
         oldWidget.debounceDuration != widget.debounceDuration) {
+      final previousZoom = _venueMapController.zoom;
       _venueMapController
         ..removeListener(_onVenueMapChanged)
         ..dispose();
       _createVenueMapController();
       final viewport = _visibleViewport;
+      _lastFittedVenueIds = null;
       if (viewport != null) {
         _venueMapController.updateViewport(
           viewport,
-          zoom: _venueMapController.zoom,
+          zoom: previousZoom,
         );
       }
+    }
+    if (oldWidget.amenityFilterController != widget.amenityFilterController) {
+      oldWidget.amenityFilterController
+          .removeListener(_onAmenityFiltersChanged);
+      widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
+      _lastFittedVenueIds = null;
+      _fitFilteredVenues();
     }
   }
 
   void _onVenueMapChanged() {
     if (mounted) {
       setState(() {});
+      _fitFilteredVenues();
     }
+  }
+
+  void _onAmenityFiltersChanged() {
+    if (mounted) {
+      setState(() {});
+      _fitFilteredVenues();
+    }
+  }
+
+  void _fitFilteredVenues() {
+    final mapController = _mapController;
+    if (mapController == null) return;
+
+    final visibleVenues = widget.amenityFilterController
+        .filterVenues(_venueMapController.venues);
+    final venueLocations = visibleVenues
+        .map((venue) => '${venue.id}:${venue.latitude}:${venue.longitude}')
+        .join('\u0000');
+    if (venueLocations == _lastFittedVenueIds) return;
+    _lastFittedVenueIds = venueLocations;
+
+    _venueMapController.fitBoundsForVenues(
+      visibleVenues,
+      animateCamera: (bounds) {
+        unawaited(
+          mapController.animateCamera(
+            CameraUpdate.newLatLngBounds(
+              LatLngBounds(
+                southwest: LatLng(bounds.south, bounds.west),
+                northeast: LatLng(bounds.north, bounds.east),
+              ),
+              48,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _onMapCreated(MapLibreMapController mapController) {
     _mapController = mapController;
     _refreshVisibleViewport();
+    _fitFilteredVenues();
   }
 
   Future<void> _refreshVisibleViewport() async {
@@ -99,12 +150,18 @@ class _VenueMapViewState extends State<VenueMapView> {
       if (!mounted || mapController != _mapController) {
         return;
       }
-      final viewport = VenueViewport(
+      final viewport = VenueViewport.tryFromBounds(
         south: bounds.southwest.latitude,
         west: bounds.southwest.longitude,
         north: bounds.northeast.latitude,
         east: bounds.northeast.longitude,
       );
+      if (viewport == null) {
+        setState(() {
+          _mapError = 'Unable to read the visible map area.';
+        });
+        return;
+      }
       setState(() {
         _visibleViewport = viewport;
         _mapError = null;
@@ -147,6 +204,7 @@ class _VenueMapViewState extends State<VenueMapView> {
   @override
   void dispose() {
     _mapController = null;
+    widget.amenityFilterController.removeListener(_onAmenityFiltersChanged);
     _venueMapController
       ..removeListener(_onVenueMapChanged)
       ..dispose();
@@ -199,6 +257,24 @@ class _VenueMapViewState extends State<VenueMapView> {
           right: 12,
           child: _buildMapStatus(),
         ),
+        if (_venueMapController.hasPendingViewportSearch &&
+            !_venueMapController.isLoading)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 24,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: 'Search this area',
+                child: FilledButton.icon(
+                  onPressed: _venueMapController.searchThisArea,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search this area'),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -119,7 +119,7 @@ describe("VirtualCoworkingCanvas & Spatial Audio Attenuation (#7570)", () => {
   });
 
   it("updates remote cursor position and audio upon cursor_delta message", () => {
-    const { getByTestId } = render(
+    render(
       <VirtualCoworkingCanvas
         roomId="room-1"
         currentUserId="user-me"

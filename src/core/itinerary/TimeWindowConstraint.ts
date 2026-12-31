@@ -122,7 +122,7 @@ export class TimeWindowConstraint {
         const windows = this.parsedWindows.get(venueId);
         if (!windows || windows.length === 0) return null;
 
-        let checkDate = new Date(fromDate);
+        const checkDate = new Date(fromDate);
         for (let i = 0; i < 14; i++) { // Check up to 2 weeks ahead
             const dayOfWeek = checkDate.getDay();
             const relevantWindow = windows.find(w => w.daysOfWeek.includes(dayOfWeek));

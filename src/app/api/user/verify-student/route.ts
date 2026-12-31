@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     }
 
     // ── Extract Signals: Root, Epoch, Nullifier Hash ───────────────────────
-    let root = explicitRoot ? String(explicitRoot) : String(publicSignals[0]);
+    const root = explicitRoot ? String(explicitRoot) : String(publicSignals[0]);
     let epoch = explicitEpoch ? Number(explicitEpoch) : 2026;
     let nullifierHash: string | null = explicitNullifierHash
       ? String(explicitNullifierHash)

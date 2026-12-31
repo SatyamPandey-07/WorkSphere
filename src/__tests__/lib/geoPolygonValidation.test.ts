@@ -4,7 +4,6 @@ import {
   doSegmentsIntersect,
   hasPolygonSelfIntersection,
   validatePolygonRing,
-  computeConvexHull,
   repairSelfIntersectingPolygon,
   ensureCounterClockwise,
   generateFolderBoundingPolygon,
@@ -14,8 +13,8 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
   // Standard valid counter-clockwise rectangular ring [lng, lat]
   const validRectangleRing: number[][] = [
     [-122.42, 37.77],
-    [-122.40, 37.77],
-    [-122.40, 37.79],
+    [-122.4, 37.77],
+    [-122.4, 37.79],
     [-122.42, 37.79],
     [-122.42, 37.77],
   ];
@@ -23,8 +22,8 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
   // Classic bow-tie / figure-8 self-intersecting polygon
   const bowtieRing: number[][] = [
     [-122.42, 37.77],
-    [-122.40, 37.79],
-    [-122.40, 37.77],
+    [-122.4, 37.79],
+    [-122.4, 37.77],
     [-122.42, 37.79],
     [-122.42, 37.77],
   ];
@@ -54,8 +53,18 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
     });
 
     it("rejects rings with fewer than 4 positions", () => {
-      expect(isPolygonRingClosed([[0, 0], [1, 1], [0, 0]])).toBe(false);
-      const validation = validatePolygonRing([[0, 0], [1, 1], [0, 0]]);
+      expect(
+        isPolygonRingClosed([
+          [0, 0],
+          [1, 1],
+          [0, 0],
+        ]),
+      ).toBe(false);
+      const validation = validatePolygonRing([
+        [0, 0],
+        [1, 1],
+        [0, 0],
+      ]);
       expect(validation.isValid).toBe(false);
       expect(validation.error).toMatch(/at least 4 coordinate positions/i);
     });
@@ -63,8 +72,8 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
     it("enforces ring closure via ensurePolygonRingClosed", () => {
       const openRing = [
         [-122.42, 37.77],
-        [-122.40, 37.77],
-        [-122.40, 37.79],
+        [-122.4, 37.77],
+        [-122.4, 37.79],
         [-122.42, 37.79],
       ];
       const closed = ensurePolygonRingClosed(openRing);
@@ -76,21 +85,21 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
 
   describe("Segment Intersection & Self-Intersection Detection", () => {
     it("detects when two crossing line segments intersect", () => {
-      expect(
-        doSegmentsIntersect([0, 0], [10, 10], [0, 10], [10, 0])
-      ).toBe(true);
+      expect(doSegmentsIntersect([0, 0], [10, 10], [0, 10], [10, 0])).toBe(
+        true,
+      );
     });
 
     it("allows adjacent polygon edges sharing a common endpoint without false positive", () => {
-      expect(
-        doSegmentsIntersect([0, 0], [5, 0], [5, 0], [5, 5], true)
-      ).toBe(false);
+      expect(doSegmentsIntersect([0, 0], [5, 0], [5, 0], [5, 5], true)).toBe(
+        false,
+      );
     });
 
     it("detects collinear overlapping edges as intersecting", () => {
-      expect(
-        doSegmentsIntersect([0, 0], [10, 0], [5, 0], [15, 0], false)
-      ).toBe(true);
+      expect(doSegmentsIntersect([0, 0], [10, 0], [5, 0], [15, 0], false)).toBe(
+        true,
+      );
     });
 
     it("confirms valid simple polygons do not have self-intersections", () => {
@@ -134,8 +143,8 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
       const clockwiseRing = [
         [-122.42, 37.77],
         [-122.42, 37.79],
-        [-122.40, 37.79],
-        [-122.40, 37.77],
+        [-122.4, 37.79],
+        [-122.4, 37.77],
         [-122.42, 37.77],
       ];
       const ccw = ensureCounterClockwise(clockwiseRing);
@@ -144,18 +153,39 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
     });
 
     it("generates a valid RFC 7946 GeoJSON Feature bounding polygon", () => {
-      const feature = generateFolderBoundingPolygon([
-        { id: "v1", name: "Venue 1", latitude: 37.77, longitude: -122.42, category: "cafe" },
-        { id: "v2", name: "Venue 2", latitude: 37.79, longitude: -122.40, category: "office" },
-        { id: "v3", name: "Venue 3", latitude: 37.78, longitude: -122.41, category: "library" },
-      ], { folderName: "San Francisco Hubs" });
+      const feature = generateFolderBoundingPolygon(
+        [
+          {
+            id: "v1",
+            name: "Venue 1",
+            latitude: 37.77,
+            longitude: -122.42,
+            category: "cafe",
+          },
+          {
+            id: "v2",
+            name: "Venue 2",
+            latitude: 37.79,
+            longitude: -122.4,
+            category: "office",
+          },
+          {
+            id: "v3",
+            name: "Venue 3",
+            latitude: 37.78,
+            longitude: -122.41,
+            category: "library",
+          },
+        ],
+        { folderName: "San Francisco Hubs" },
+      );
 
       expect(feature).not.toBeNull();
       expect(feature?.type).toBe("Feature");
       expect(feature?.geometry.type).toBe("Polygon");
       expect(Array.isArray(feature?.geometry.coordinates)).toBe(true);
 
-      const ring = feature?.geometry.coordinates[0]!;
+      const ring = feature!.geometry.coordinates[0];
       expect(isPolygonRingClosed(ring)).toBe(true);
       expect(hasPolygonSelfIntersection(ring)).toBe(false);
       expect(validatePolygonRing(ring).isValid).toBe(true);
@@ -168,7 +198,7 @@ describe("GeoJSON Polygon Boundary Validation & Self-Intersection (#4925)", () =
 
       expect(feature).not.toBeNull();
       expect(feature?.geometry.type).toBe("Polygon");
-      const ring = feature?.geometry.coordinates[0]!;
+      const ring = feature!.geometry.coordinates[0];
       expect(isPolygonRingClosed(ring)).toBe(true);
       expect(hasPolygonSelfIntersection(ring)).toBe(false);
       expect(validatePolygonRing(ring).isValid).toBe(true);

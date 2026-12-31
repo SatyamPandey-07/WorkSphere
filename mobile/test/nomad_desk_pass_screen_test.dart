@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:worksphere_mobile/features/passes/data/nomad_desk_pass.dart';
@@ -46,6 +47,90 @@ void main() {
     expect(find.text('booking-123'), findsOneWidget);
     expect(find.text('Nomad House'), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
+  });
+
+  testWidgets('copies the booking ID and confirms with a snackbar', (
+    tester,
+  ) async {
+    final pass = NomadDeskPass.forBooking(
+      bookingId: 'booking-copy-123',
+      venueName: 'Nomad House',
+    );
+    final cache = _MemoryPassCache()..passes[pass.bookingId] = pass;
+    String? copiedText;
+
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText =
+              (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      );
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NomadDeskPassScreen(bookingId: pass.bookingId, cache: cache),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('copy-booking-id')));
+    await tester.pumpAndSettle();
+
+    expect(copiedText, pass.bookingId);
+    expect(find.text('Booking ID copied'), findsOneWidget);
+  });
+
+  testWidgets('QR brightness toggle controls the high-contrast backdrop', (
+    tester,
+  ) async {
+    final pass = NomadDeskPass.forBooking(
+      bookingId: 'booking-contrast',
+      venueName: 'Nomad House',
+    );
+    final cache = _MemoryPassCache()..passes[pass.bookingId] = pass;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: NomadDeskPassScreen(bookingId: pass.bookingId, cache: cache),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    AnimatedContainer qrCard() => tester.widget<AnimatedContainer>(
+          find.byKey(const ValueKey('qr-contrast-card')),
+        );
+
+    expect(
+      (qrCard().decoration! as BoxDecoration).color,
+      Colors.white,
+    );
+    expect(
+      (qrCard().decoration! as BoxDecoration).border,
+      isNotNull,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('qr-brightness-toggle')));
+    await tester.pumpAndSettle();
+
+    expect(
+      (qrCard().decoration! as BoxDecoration).color,
+      isNot(Colors.white),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('qr-brightness-toggle')));
+    await tester.pumpAndSettle();
+    expect((qrCard().decoration! as BoxDecoration).color, Colors.white);
   });
 
   testWidgets('long venue title does not overflow a narrow screen', (

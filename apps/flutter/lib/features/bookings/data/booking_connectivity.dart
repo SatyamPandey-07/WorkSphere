@@ -1,5 +1,6 @@
 ﻿import 'dart:async';
 
+ fix/cors-vary-origin-11029
 /// Contract for observing network connectivity during booking reservation flows.
 abstract class BookingConnectivity {
   /// Current connectivity snapshot (`true` when online, `false` when offline).
@@ -37,4 +38,19 @@ class StaticBookingConnectivity extends BookingConnectivity {
   void dispose() {
     _controller.close();
   }
+
+Stream<bool> bookingConnectivityChanges(Connectivity connectivity) async* {
+  yield hasBookingNetwork(await connectivity.checkConnectivity());
+  await for (final results in connectivity.onConnectivityChanged) {
+    yield hasBookingNetwork(results);
+  }
+}
+
+bool hasBookingNetwork(List<ConnectivityResult> results) {
+  return results.any(
+    (result) =>
+        result != ConnectivityResult.none &&
+        result != ConnectivityResult.bluetooth,
+  );
+ main
 }

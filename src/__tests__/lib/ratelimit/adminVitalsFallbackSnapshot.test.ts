@@ -4,9 +4,8 @@ import {
   type SystemVitalsSnapshot,
 } from "@/lib/export/domain/systemVitalExporter";
 import {
-  getFallbackTelemetrySnapshot,
+
   recordFallbackActivation,
-  recordFallbackRecovery,
   resetFallbackMetrics,
   getOrCreateFallbackLimiter,
 } from "@/lib/rateLimit/tokenBucketFallback";

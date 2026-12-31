@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
   ZKCredentialAccumulator,
-  DEFAULT_ACCUMULATOR_MODULUS,
-  DEFAULT_ACCUMULATOR_GENERATOR,
 } from '../../core/zkp/ZKCredentialAccumulator';
 
 describe('ZKCredentialAccumulator - Cryptographic Accumulator & ZK Proofs', () => {

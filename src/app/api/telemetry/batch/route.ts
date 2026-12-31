@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { rateLimit, getClientIp } from "@/lib/rateLimit";
+import { rateLimit, getClientIp, getRateLimitInfo } from "@/lib/rateLimit";
 import { defaultGatewayRegistry } from "@/lib/telemetry/gatewayAuthRegistry";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,69 @@ export const DEFAULT_TELEMETRY_MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 export const MIN_TELEMETRY_BATCH_SIZE = 1;
 export const MAX_TELEMETRY_BATCH_SIZE = 100;
 const MAX_DATE_TIMESTAMP_MS = 8_640_000_000_000_000;
+
+/** Earliest accepted telemetry timestamp: 2000-01-01T00:00:00Z */
+export const MIN_TIMESTAMP_MS = 946684800000;
+/** Latest accepted telemetry timestamp: 2100-01-01T00:00:00Z */
+export const MAX_TIMESTAMP_MS = 4102444800000;
+
+/** Result returned by {@link isValidTimestampValue}. */
+export interface TimestampValidationResult {
+  valid: boolean;
+  /** Normalised epoch-millisecond value when valid, undefined otherwise. */
+  ms?: number;
+}
+
+/**
+ * Validates an arbitrary timestamp value without converting it to a Date.
+ * Accepts:
+ * - `undefined` / `null` → valid (caller supplies a default)
+ * - epoch milliseconds in [MIN_TIMESTAMP_MS, MAX_TIMESTAMP_MS]
+ * - epoch seconds in [MIN_TIMESTAMP_MS/1000, MAX_TIMESTAMP_MS/1000]
+ * - ISO 8601 date strings that parse to a value in the same range
+ * - `Date` instances that are not `Invalid Date` and are in range
+ *
+ * Rejects booleans, arrays, objects, NaN, Infinity, out-of-range values,
+ * and unparseable strings.
+ */
+export function isValidTimestampValue(
+  value: unknown,
+): TimestampValidationResult {
+  if (value === undefined || value === null) return { valid: true };
+
+  if (typeof value === "boolean" || Array.isArray(value) || (typeof value === "object" && !(value instanceof Date))) {
+    return { valid: false };
+  }
+
+  let ms: number;
+
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) return { valid: false };
+    ms = value.getTime();
+  } else if (typeof value === "number") {
+    if (!Number.isFinite(value) || Number.isNaN(value)) return { valid: false };
+    // Heuristic: values in the unix-seconds range for year 2000–2100
+    const secMin = MIN_TIMESTAMP_MS / 1000;
+    const secMax = MAX_TIMESTAMP_MS / 1000;
+    if (value >= secMin && value <= secMax) {
+      ms = value * 1000;
+    } else if (value >= MIN_TIMESTAMP_MS && value <= MAX_TIMESTAMP_MS) {
+      ms = value;
+    } else {
+      return { valid: false };
+    }
+  } else if (typeof value === "string") {
+    if (value === "NaN" || value.trim() === "") return { valid: false };
+    const parsed = Date.parse(value);
+    if (!Number.isFinite(parsed)) return { valid: false };
+    ms = parsed;
+  } else {
+    return { valid: false };
+  }
+
+  if (ms < MIN_TIMESTAMP_MS || ms > MAX_TIMESTAMP_MS) return { valid: false };
+  return { valid: true, ms };
+}
 
 type TelemetryTimestampInput = number | string | Date;
 
@@ -254,12 +317,29 @@ export async function POST(req: NextRequest) {
 
     // 2. IP Rate Limiting (60 requests / minute)
     const ip = getClientIp(req);
+    const rateLimitKey = `telemetry:batch:${ip}`;
 
-    const allowed = await rateLimit(`telemetry:batch:${ip}`, 60, 60_000);
+    const allowed = await rateLimit(rateLimitKey, 60, 60_000);
+    const rateLimitInfo = typeof getRateLimitInfo === "function"
+      ? await getRateLimitInfo(rateLimitKey, 60, 60_000)
+      : null;
+    const rlRemaining = String(rateLimitInfo?.remaining ?? (allowed ? 59 : 0));
+    const rlReset = String(
+      rateLimitInfo
+        ? Math.ceil(rateLimitInfo.resetTime / 1000)
+        : Math.ceil((Date.now() + 60_000) / 1000),
+    );
+
     if (!allowed) {
       return NextResponse.json(
         { error: "Too many requests. Please retry later." },
-        { status: 429 },
+        {
+          status: 429,
+          headers: {
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": rlReset,
+          },
+        },
       );
     }
 
@@ -344,6 +424,26 @@ export async function POST(req: NextRequest) {
         const d = result.data;
         const val = d.value !== undefined ? d.value : d.decibels!;
         const timestampInput = d.recordedAt ?? d.timestamp;
+
+        // Validate raw timestamp value against absolute bounds before parsing
+        if (timestampInput !== undefined) {
+          const tsCheck = isValidTimestampValue(timestampInput);
+          if (!tsCheck.valid) {
+            const timestampField =
+              d.recordedAt !== undefined ? "recordedAt" : "timestamp";
+            validationErrors.push({
+              index,
+              errors: {
+                formErrors: [],
+                fieldErrors: {
+                  [timestampField]: ["Timestamp is out of supported range"],
+                },
+              },
+            });
+            continue;
+          }
+        }
+
         const parsedTimestampMs =
           timestampInput === undefined
             ? nowMs
@@ -364,12 +464,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        const recAt = new Date(
-          Math.max(
-            earliestAllowedTimestampMs,
-            Math.min(latestAllowedTimestampMs, parsedTimestampMs),
-          ),
-        );
+        const recAt = new Date(parsedTimestampMs);
         const sensor =
           d.sensorId || `sensor-${d.venueId}-${d.type || "noise"}-${index}`;
 
@@ -443,7 +538,13 @@ export async function POST(req: NextRequest) {
         success: true,
         count: result?.count ?? validRecords.length,
       },
-      { status: 201 },
+      {
+        status: 201,
+        headers: {
+          "X-RateLimit-Remaining": rlRemaining,
+          "X-RateLimit-Reset": rlReset,
+        },
+      },
     );
   } catch (error: any) {
     console.error("[telemetry/batch] Batch processing failed:", error);

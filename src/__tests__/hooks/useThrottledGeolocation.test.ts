@@ -3,8 +3,6 @@ import {
   useThrottledGeolocation,
   calculateHaversineDistanceMeters,
   evaluatePositionThrottle,
-  DEFAULT_DISTANCE_THRESHOLD_METERS,
-  DEFAULT_VELOCITY_THRESHOLD_MPS,
 } from "@/hooks/useThrottledGeolocation";
 
 function createMockPosition(
@@ -104,19 +102,16 @@ describe("useThrottledGeolocation and Battery Conserving Filter", () => {
 
   describe("useThrottledGeolocation Hook", () => {
     let watchSuccessCallback: ((pos: GeolocationPosition) => void) | null = null;
-    let watchErrorCallback: ((err: GeolocationPositionError) => void) | null = null;
     let clearWatchMock: jest.Mock;
 
     beforeEach(() => {
       watchSuccessCallback = null;
-      watchErrorCallback = null;
       clearWatchMock = jest.fn();
 
       Object.defineProperty(navigator, "geolocation", {
         value: {
-          watchPosition: jest.fn((success, error) => {
+          watchPosition: jest.fn((success, _error) => {
             watchSuccessCallback = success;
-            watchErrorCallback = error;
             return 999;
           }),
           clearWatch: clearWatchMock,

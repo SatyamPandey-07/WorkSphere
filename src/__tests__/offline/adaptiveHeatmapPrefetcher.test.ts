@@ -5,7 +5,6 @@ import {
   isSaveDataActive,
   isBatterySaverMode,
   AdaptiveHeatmapPrefetcher,
-  DEFAULT_HEATMAP_TILE_TEMPLATE,
   type ViewportMovementEvent,
 } from "@/lib/offline/adaptiveHeatmapPrefetcher";
 import { tileKey, type TileCoordinate } from "@/lib/offline/mapTilePreloader";
@@ -236,11 +235,7 @@ describe("AdaptiveHeatmapPrefetcher Unit Tests", () => {
 
   describe("6. Cancellation on Zoom Changes", () => {
     it("cancels stale queued and in-flight prefetches when zoom changes", async () => {
-      let abortTriggered = false;
-      const mockFetch = jest.fn((url: string, signal: AbortSignal) => {
-        signal.addEventListener("abort", () => {
-          abortTriggered = true;
-        });
+      const mockFetch = jest.fn((_url: string, _signal: AbortSignal) => {
         return new Promise(() => {}); // never resolves to keep in flight
       });
 

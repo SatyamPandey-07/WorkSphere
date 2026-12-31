@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { VenueShareModal } from "@/components/venue/VenueShareModal";
 import * as svgQrModule from "@/lib/qr/svgQr";
 
@@ -9,7 +9,7 @@ jest.mock("@/components/ui/Toast", () => ({
 }));
 
 jest.mock("framer-motion", () => {
-  const React = require("react");
+  const React = jest.requireActual("react") as typeof import("react");
   return {
     AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     motion: {

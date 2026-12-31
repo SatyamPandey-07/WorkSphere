@@ -1,7 +1,6 @@
 import {
   OfflineVenueCache,
   DEFAULT_MAX_CACHED_VENUES,
-  type CachedVenue,
 } from "@/lib/offline/venueCache";
 
 describe("Offline Venue LRU Cache & Eviction Policy", () => {

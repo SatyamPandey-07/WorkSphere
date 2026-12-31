@@ -4,7 +4,7 @@ import "@testing-library/jest-dom";
 import { VenueWifiCard } from "@/components/venue/VenueWifiCard";
 
 jest.mock("@/components/venue/VenueWifiConnectModal", () => ({
-  VenueWifiConnectModal: ({ isOpen, onClose, venueId, venueName }: any) =>
+  VenueWifiConnectModal: ({ isOpen, onClose, venueName }: any) =>
     isOpen ? (
       <div data-testid="mock-wifi-modal">
         <span data-testid="mock-modal-venue">{venueName}</span>

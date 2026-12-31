@@ -28,7 +28,7 @@ export class ReputationWasmLoader {
               publicSignals: ['1'] // Mock valid signal
             };
           },
-          verify: async (vkey: any, publicSignals: any[], proof: any) => {
+          verify: async (vkey: any, publicSignals: any[], _proof: any) => {
             return publicSignals[0] === '1';
           }
         }

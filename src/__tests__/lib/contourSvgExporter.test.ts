@@ -3,7 +3,6 @@ import {
   generateFloorplanSvg,
   downloadFloorplanSvg,
   type ContourPolygon,
-  type ContourSvgExportOptions,
   CONTOUR_STROKE_PRESETS,
   CONTOUR_STROKE_WIDTHS,
 } from "@/lib/floorplan/contourSvgExporter";

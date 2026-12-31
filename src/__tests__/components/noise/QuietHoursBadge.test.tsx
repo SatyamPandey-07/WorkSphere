@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import {
   QuietHoursBadge,
-  QuietHoursBadgeProps,
 } from "@/components/noise/QuietHoursBadge";
 
 describe("QuietHoursBadge Component", () => {

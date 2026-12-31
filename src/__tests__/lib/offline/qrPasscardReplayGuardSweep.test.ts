@@ -41,12 +41,13 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
     });
 
     const signedAt = now;
-    const sig = signCheckinTimestamp("seat-S1", signedAt, "nonce-skew", secret);
+    const nonce = "55555555555555555555555555555555";
+    const sig = signCheckinTimestamp("seat-S1", signedAt, nonce, secret);
     expect(
       guard.verifyAndConsume({
         seatId: "seat-S1",
         timestamp: signedAt,
-        nonce: "nonce-skew",
+        nonce,
         signature: sig,
       }),
     ).toEqual({ valid: true });
@@ -61,7 +62,7 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
       guard.verifyAndConsume({
         seatId: "seat-S1",
         timestamp: signedAt,
-        nonce: "nonce-skew",
+        nonce,
         signature: sig,
       }),
     ).toEqual({ valid: false, reason: "replayed_nonce" });
@@ -88,12 +89,13 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
       storageKey,
     });
 
-    const sig1 = signCheckinTimestamp("seat-P1", now, "nonce-p1", secret);
+    const nonce = "66666666666666666666666666666666";
+    const sig1 = signCheckinTimestamp("seat-P1", now, nonce, secret);
     expect(
       guard1.verifyAndConsume({
         seatId: "seat-P1",
         timestamp: now,
-        nonce: "nonce-p1",
+        nonce,
         signature: sig1,
       }),
     ).toEqual({ valid: true });
@@ -116,7 +118,7 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
       guard2.verifyAndConsume({
         seatId: "seat-P1",
         timestamp: now - 20_000,
-        nonce: "nonce-p1",
+        nonce,
         signature: sig1,
       }),
     ).toEqual({ valid: false, reason: "replayed_nonce" });
@@ -154,24 +156,26 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
       pruneIntervalMs: 5_000,
     });
 
-    const sigOld = signCheckinTimestamp("seat-T1", now, "nonce-old", secret);
+    const oldNonce = "77777777777777777777777777777777";
+    const sigOld = signCheckinTimestamp("seat-T1", now, oldNonce, secret);
     expect(
       guard.verifyAndConsume({
         seatId: "seat-T1",
         timestamp: now,
-        nonce: "nonce-old",
+        nonce: oldNonce,
         signature: sigOld,
       }),
     ).toEqual({ valid: true });
 
     // Add a fresher nonce 25s later; first nonce still active at +25s
     now += 25_000;
-    const sigFresh = signCheckinTimestamp("seat-T1", now, "nonce-fresh", secret);
+    const freshNonce = "88888888888888888888888888888888";
+    const sigFresh = signCheckinTimestamp("seat-T1", now, freshNonce, secret);
     expect(
       guard.verifyAndConsume({
         seatId: "seat-T1",
         timestamp: now,
-        nonce: "nonce-fresh",
+        nonce: freshNonce,
         signature: sigFresh,
       }),
     ).toEqual({ valid: true });
@@ -183,7 +187,7 @@ describe("PasscardReplayGuard persistent replay-nonce pruning sweep", () => {
 
     expect(guard.getActiveNonceCount()).toBe(1);
     const persisted = JSON.parse(storage.store.get(storageKey) || "{}");
-    expect(Object.keys(persisted)).toEqual(["seat-T1::nonce-fresh"]);
+    expect(Object.keys(persisted)).toEqual([`seat-T1::${freshNonce}`]);
 
     // Destroy stops the periodic sweep timer
     guard.destroy();

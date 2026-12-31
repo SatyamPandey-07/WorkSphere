@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MeshCallGrid } from "@/components/audio/MeshCallGrid";
 import { useWebRTCMesh } from "@/hooks/useWebRTCMesh";
-import { useUser } from "@clerk/nextjs";
 
 // Mock clerk useUser
 jest.mock("@clerk/nextjs", () => ({

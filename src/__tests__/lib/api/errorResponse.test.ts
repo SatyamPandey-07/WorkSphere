@@ -7,7 +7,6 @@ import {
   conflict,
   tooManyRequests,
   internalServerError,
-  handleApiError,
   withErrorHandler,
   ApiError,
   ApiFieldError,

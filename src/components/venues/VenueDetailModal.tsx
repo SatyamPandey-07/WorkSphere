@@ -335,10 +335,12 @@ export function VenueDetailModal({
           ) : (
             <div
               data-testid="venue-hero-fallback"
+              role="img"
+              aria-label="Venue photo preview unavailable"
               className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-900 text-zinc-500"
             >
-              <ImageOff className="h-8 w-8 text-zinc-600" />
-              <span className="text-xs font-medium">
+              <ImageOff aria-hidden="true" className="h-8 w-8 text-zinc-600" />
+              <span aria-hidden="true" className="text-xs font-medium">
                 Venue preview unavailable
               </span>
             </div>
@@ -375,6 +377,27 @@ export function VenueDetailModal({
             </>
           )}
         </div>
+
+        {galleryPhotos.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto bg-zinc-950 px-6 py-2">
+            {galleryPhotos.map((photo, index) => (
+              <button
+                key={photo}
+                type="button"
+                aria-pressed={activePhotoIndex === index}
+                onClick={() => setActivePhotoIndex(index)}
+                className={`h-14 w-20 shrink-0 overflow-hidden rounded-md border-2 focus:outline-none focus:ring-2 focus:ring-violet-400 ${activePhotoIndex === index ? "border-violet-400" : "border-transparent"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo}
+                  alt={`Photo ${index + 1} of ${venue.name}`}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Venue Metadata & Booking Actions (stable vertical position before & after image load) */}
         <div className="p-6">

@@ -17,7 +17,6 @@ import {
   queueOfflineReview,
   getQueuedReviews,
   removeQueuedReview,
-  updateQueuedReviewStatus,
   flushPendingReviewsClientFallback,
   resolveReviewConflict,
   detectConcurrentUpdate,
@@ -45,7 +44,7 @@ describe("offlineReviewSync - Concurrency Control & Conflict Resolution (#4924)"
 
   it("passes baseVersionTimestamp and baseVersion in the sync payload", async () => {
     const baseTimestamp = "2026-10-08T10:00:00.000Z";
-    const item = await queueOfflineReview({
+    await queueOfflineReview({
       venueId: "venue-timestamp-test",
       baseVersionTimestamp: baseTimestamp,
       data: {

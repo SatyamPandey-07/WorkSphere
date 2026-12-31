@@ -8,7 +8,6 @@ import {
 import {
   buildDeskPassPngFilename,
   NomadDeskPass,
-  resolveVenueLocationSubtitle,
   sanitizeFilenameSegment,
   type NomadDeskBooking,
 } from '@/components/bookings/NomadDeskPass';
@@ -130,7 +129,7 @@ describe('NomadDeskPass Location Subtitle and Neighborhood Fallback', () => {
   });
 
   it('maintains a stable subtitle container to prevent layout shift between address and fallback', () => {
-    const { container, rerender } = render(
+    const { rerender } = render(
       <NomadDeskPass booking={baseBooking} isOpen={true} />
     );
 

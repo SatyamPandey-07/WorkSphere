@@ -1,6 +1,9 @@
+ fix/cors-vary-origin-11029
+
  docs/flutter-venue-map-viewport-11306
 
  docs/flutter-solana-escrow-lifecycle
+ main
  main
 ﻿import 'dart:async';
 import 'escrow_models.dart';
@@ -29,6 +32,8 @@ abstract class SolanaEscrowService {
 
   /// Refunds an eligible escrow back to the nomad's wallet.
   Future<EscrowRecord> refundEscrow({required String escrowId, String? reason});
+ fix/cors-vary-origin-11029
+
  docs/flutter-venue-map-viewport-11306
 
 
@@ -626,6 +631,7 @@ class SolanaEscrowService {
       return const {};
     }
   }
+ main
  main
  main
 }

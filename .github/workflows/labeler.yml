@@ -113,6 +113,12 @@ jobs:
                 toAdd.push(isDocsOnly ? 'level 1' : 'level 1');
               }
 
+              // Mirror level 1/2/3 to SWoC Season 7 Easy/Medium/Hard labels
+              const allLabelsLower = new Set([...existing, ...toAdd.map(l => l.toLowerCase())]);
+              if (allLabelsLower.has('level 1') && !allLabelsLower.has('easy')) toAdd.push('Easy');
+              if (allLabelsLower.has('level 2') && !allLabelsLower.has('medium')) toAdd.push('Medium');
+              if (allLabelsLower.has('level 3') && !allLabelsLower.has('hard')) toAdd.push('Hard');
+
               if (toAdd.length > 0) {
                 await github.rest.issues.addLabels({
                   owner,

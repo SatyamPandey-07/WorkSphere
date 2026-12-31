@@ -53,6 +53,93 @@ void main() {
       ));
     });
 
+    test('fromBounds swaps inverted latitudes', () {
+      final viewport = VenueViewport.fromBounds(
+        south: 45,
+        west: -10,
+        north: 40,
+        east: 10,
+      );
+
+      expect(viewport.south, 40);
+      expect(viewport.north, 45);
+    });
+
+    test('fromBounds keeps west greater than east across the antimeridian', () {
+      final viewport = VenueViewport.fromBounds(
+        south: -20,
+        west: 170,
+        north: 20,
+        east: -170,
+      );
+
+      expect(viewport.west, 170);
+      expect(viewport.east, -170);
+    });
+
+    test('fromBounds rejects NaN and infinite coordinates', () {
+      expect(
+        () => VenueViewport.fromBounds(
+          south: double.nan,
+          west: 0,
+          north: 10,
+          east: 10,
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => VenueViewport.fromBounds(
+          south: 0,
+          west: double.negativeInfinity,
+          north: 10,
+          east: 10,
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('tryFromBounds returns null for missing or non-finite coordinates', () {
+      expect(
+        VenueViewport.tryFromBounds(
+          south: null,
+          west: 0,
+          north: 10,
+          east: 10,
+        ),
+        isNull,
+      );
+      expect(
+        VenueViewport.tryFromBounds(
+          south: 0,
+          west: 0,
+          north: double.nan,
+          east: 10,
+        ),
+        isNull,
+      );
+      expect(
+        VenueViewport.tryFromBounds(
+          south: 0,
+          west: 0,
+          north: 10,
+          east: double.infinity,
+        ),
+        isNull,
+      );
+    });
+
+    test('tryFromBounds clamps and normalises valid input', () {
+      expect(
+        VenueViewport.tryFromBounds(
+          south: 95,
+          west: -200,
+          north: -95,
+          east: 200,
+        ),
+        const VenueViewport(south: -90, west: -180, north: 90, east: 180),
+      );
+    });
+
     test('uses value equality and matching hash codes', () {
       const first = VenueViewport(
         south: 10,

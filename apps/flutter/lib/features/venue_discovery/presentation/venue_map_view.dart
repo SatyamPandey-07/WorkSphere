@@ -150,12 +150,18 @@ class _VenueMapViewState extends State<VenueMapView> {
       if (!mounted || mapController != _mapController) {
         return;
       }
-      final viewport = VenueViewport(
+      final viewport = VenueViewport.tryFromBounds(
         south: bounds.southwest.latitude,
         west: bounds.southwest.longitude,
         north: bounds.northeast.latitude,
         east: bounds.northeast.longitude,
       );
+      if (viewport == null) {
+        setState(() {
+          _mapError = 'Unable to read the visible map area.';
+        });
+        return;
+      }
       setState(() {
         _visibleViewport = viewport;
         _mapError = null;

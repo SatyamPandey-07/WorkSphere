@@ -26,10 +26,11 @@ import {
   generateBadgeSvgMarkup,
   type NomadProductivityStatement,
   type PassportStamp,
-} from "@/lib/zkp/nomadProof";
+} from "@/lib/zkp/nomadProofShared";
 import { generateClientNomadProof } from "@/lib/zkp/nomadProofClient";
 import { downloadSVG, generateQRCodeSVG } from "@/lib/qr/svgQr";
 import NomadPassportCoin from "./NomadPassportCoin";
+import NomadPassportStampSkeleton from "./NomadPassportStampSkeleton";
 import { PassportAttestationBadge } from "./PassportAttestationBadge";
 
 /**
@@ -259,7 +260,7 @@ export default function NomadPassportGallery({
       const actualStreak = 32;
       const actualHours = 124;
 
-      const payload = await generateClientNomadProof(
+      const _payload = await generateClientNomadProof(
         identitySecret,
         actualStreak,
         actualHours,

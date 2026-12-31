@@ -30,7 +30,7 @@ describe("Partition CSV Export Memory Footprint & Streaming (#5745)", () => {
 
     // Mock prisma.$queryRawUnsafe returning rows in batches of BATCH_SIZE
     (prisma.$queryRawUnsafe as jest.Mock).mockImplementation(
-      async (query: string, ...params: unknown[]) => {
+      async (_query: string, ..._params: unknown[]) => {
         if (fetchedRowsCount >= TOTAL_ROWS) {
           return [];
         }

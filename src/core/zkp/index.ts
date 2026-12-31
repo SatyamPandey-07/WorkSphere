@@ -102,3 +102,28 @@ export * from './ZeroKnowledgeGraphColoringProver';
 export * from './BulletproofInnerProductVerifier';
 export * from './ZeroKnowledgeMerkleSparseNonInclusionProver';
 export * from './VerifiableThresholdRandomBeaconProver';
+
+// Resolve duplicate names explicitly; the original modules remain available
+// for callers that need a module-specific variant of one of these types.
+export type { VerificationResult } from './ZKMembershipVerifier';
+export {
+  GENERATOR_G,
+  GENERATOR_H,
+} from './OccupancyZKPProver';
+export type { PedersenCommitment } from './OccupancyZKPProver';
+export { BN254_PRIME } from './ShufflingZKPProver';
+export type { ShuffleProof } from './ShufflingZKPProver';
+export { FoldingFieldMath } from './BulletproofsVectorFolding';
+export {
+  SHUFFLE_PRIME,
+  ShuffleFieldMath,
+} from './ShuffleProofAccumulator';
+export type { ElGamalCiphertext } from './ShuffleProofAccumulator';
+export type { InnerProductProof } from './ZKRangeVerifier';
+export type { RelaxedR1CSInstance } from './FoldingAccumulatorProver';
+export type { MembershipWitness } from './ZKCredentialAccumulator';
+export type { BalanceConservationProof } from './SuccinctZKStateRollupProver';
+export type { NonMembershipWitness } from './ZKInclusionAccumulator';
+export type { ThresholdKeyShare } from './ThresholdECDSAPresignatureVerifier';
+export type { BatchEvaluationProof } from './PolyEvalArgument';
+export type { IPAFoldingRound } from './InnerProductEqualityProver';

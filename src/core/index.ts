@@ -62,3 +62,24 @@ export * from './webrtc';
 export * from './wasm';
 export * from './partykit';
 export * from './biometrics';
+
+// Keep the root barrel unambiguous while preserving each source module's
+// complete API through its direct module import.
+export type { VerificationResult } from './culture/SoulboundSkillAttestor';
+export type { Vector3, Vector3D } from './audio';
+export { SCALE } from './finance';
+export type { MerkleProof } from './gamification/VerifiableLeaderboard';
+export { EscrowState } from './solana';
+export type {
+  VRFProof,
+  NonceCommitment,
+  SignatureShare,
+} from './consensus';
+export {
+  GENERATOR_G,
+  GENERATOR_H,
+  SECP256K1_ORDER,
+} from './iot';
+export type { SessionState } from './iot';
+export type { DLEQProof, KeyPair, ThresholdCiphertext } from './zkp';
+export type { Dot } from './sync/CausalVectorClockEngine';

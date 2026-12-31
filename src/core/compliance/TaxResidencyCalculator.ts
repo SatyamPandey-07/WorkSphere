@@ -72,7 +72,7 @@ export class TaxResidencyCalculator {
                 const overlapEnd = exit < yearEnd ? exit : yearEnd;
 
                 if (overlapStart <= overlapEnd && overlapEnd.getFullYear() === year) {
-                    let daysInYear = Math.floor((overlapEnd.getTime() - overlapStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+                    const daysInYear = Math.floor((overlapEnd.getTime() - overlapStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
 
                     if (useWeighting) {
                         if (year === targetYear) totalDays += daysInYear;

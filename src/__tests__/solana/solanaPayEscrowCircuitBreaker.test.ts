@@ -1,8 +1,6 @@
 import {
   SolanaPayEscrowManager,
   isHttp429Error,
-  type ReserveSeatOptions,
-  type CircuitBreakerConfig,
 } from "@/lib/solana/solanaPayEscrow";
 import type { Connection, SignatureStatus } from "@solana/web3.js";
 
@@ -43,9 +41,7 @@ describe("SolanaPayEscrow Circuit Breaker & Failover", () => {
   });
 
   it("1. tracks consecutive HTTP 429 responses and 2. automatically rotates to secondary RPC endpoint", async () => {
-    let callCount = 0;
     const pollFn = jest.fn(async (_sig: string, conn: Connection) => {
-      callCount++;
       if (conn === primaryConnection) {
         const err = new Error("RPC Rate Limit Reached (429)");
         (err as any).status = 429;

@@ -43,16 +43,16 @@ describe('BookingConfirmationModal - Add to Calendar (.ics)', () => {
     });
     window.URL.revokeObjectURL = jest.fn();
 
-    jest.spyOn(document, 'createElement').then?.(() => {}) ||
-      jest.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
-        const el = document.createElement.bind(document)(tagName);
-        if (tagName === 'a') {
-          jest.spyOn(el, 'click').mockImplementation(() => {
-            clicked = true;
-            downloadedFileName = el.getAttribute('download');
-          });
-        }
-        return el;
+    const createElement = document.createElement.bind(document);
+    jest.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = createElement(tagName);
+      if (tagName === 'a') {
+        jest.spyOn(el, 'click').mockImplementation(() => {
+          clicked = true;
+          downloadedFileName = el.getAttribute('download');
+        });
+      }
+      return el;
       });
   });
 

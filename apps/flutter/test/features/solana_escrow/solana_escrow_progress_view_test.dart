@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -77,6 +78,97 @@ void main() {
         {'cluster': 'devnet'},
       ),
     );
+
+    client.close();
+  });
+
+  testWidgets('copies the transaction signature and confirms with a snackbar',
+      (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final client = MockClient(
+      (request) async => http.Response(
+        '{"status":"CONFIRMED","signature":"$signature"}',
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    final service = SolanaEscrowService(
+      baseUri: Uri.parse('https://api.example.test'),
+      tokenProvider: () async => null,
+      client: client,
+      pollInterval: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SolanaEscrowProgressView(
+            service: service,
+            reference: 'booking-123',
+            signature: signature,
+            onOpenExplorer: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('solana_escrow_copy_signature')));
+    await tester.pumpAndSettle();
+
+    expect(copied, [signature]);
+    expect(find.text('Transaction signature copied'), findsOneWidget);
+
+    client.close();
+  });
+
+  testWidgets('hides the copy button when the signature is not valid base58',
+      (tester) async {
+    final client = MockClient(
+      (request) async => http.Response(
+        '{"status":"CONFIRMED"}',
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    final service = SolanaEscrowService(
+      baseUri: Uri.parse('https://api.example.test'),
+      tokenProvider: () async => null,
+      client: client,
+      pollInterval: Duration.zero,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SolanaEscrowProgressView(
+            service: service,
+            reference: 'booking-123',
+            signature: 'not-a-signature',
+            onOpenExplorer: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Transaction confirmed'), findsOneWidget);
+
+    expect(find.byKey(const Key('solana_escrow_copy_signature')), findsNothing);
+    expect(find.byKey(const Key('solana_escrow_explorer_link')), findsNothing);
 
     client.close();
   });

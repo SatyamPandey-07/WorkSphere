@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:worksphere_app/features/solana_escrow/data/solana_escrow_service.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 
@@ -58,13 +59,21 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
     );
   }
 
-  SolanaExplorerLink? _explorerLink(String? signature) {
+  /// The transaction signature to show, if it is a valid base58 signature.
+  String? _validSignature(String? signature) {
     final candidate = signature ?? widget.signature;
     if (candidate == null || !isValidBase58Signature(candidate)) return null;
-    return widget.service.explorerLinkForSignature(
-      signature: candidate,
-      cluster: widget.cluster,
-    );
+    return candidate;
+  }
+
+  Future<void> _copySignature(String signature) async {
+    await Clipboard.setData(ClipboardData(text: signature));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(content: Text('Transaction signature copied')),
+      );
   }
 
   Future<void> _releaseEscrow() async {
@@ -115,7 +124,13 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                       'Confirmation timed out',
                     null => 'Checking transaction status…',
                   };
-            final link = _explorerLink(status?.signature);
+            final signature = _validSignature(status?.signature);
+            final link = signature == null
+                ? null
+                : widget.service.explorerLinkForSignature(
+                    signature: signature,
+                    cluster: widget.cluster,
+                  );
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,16 +146,25 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                   const SizedBox(height: 8),
                   Text(status!.message!),
                 ],
-                if (link != null) ...[
+                if (signature != null && link != null) ...[
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const Key('solana_escrow_explorer_link'),
-                      onPressed: () => widget.onOpenExplorer(link.uri),
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('View on Solana Explorer'),
-                    ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        key: const Key('solana_escrow_explorer_link'),
+                        onPressed: () => widget.onOpenExplorer(link.uri),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('View on Solana Explorer'),
+                      ),
+                      TextButton.icon(
+                        key: const Key('solana_escrow_copy_signature'),
+                        onPressed: () => _copySignature(signature),
+                        icon: const Icon(Icons.copy),
+                        label: const Text('Copy signature'),
+                      ),
+                    ],
                   ),
                 ],
                 if (widget.bookingId?.trim().isNotEmpty == true &&

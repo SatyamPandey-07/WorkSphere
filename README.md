@@ -37,7 +37,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-162%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-164%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://www.summerofcode.xyz/)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://osci.osconnect.org/)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
@@ -57,7 +57,7 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-162-active-rockstars"><b>👥 Contributors (162)</b></a> •
+  <a href="#-contributors-164-active-rockstars"><b>👥 Contributors (164)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
@@ -91,9 +91,9 @@ Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranke
 
 ---
 
-### 🚀 Contributors (162 Active Rockstars)
+### 🚀 Contributors (164 Active Rockstars)
 
-A massive thank you to all **162 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **164 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1113,6 +1113,18 @@ A massive thank you to all **162 brilliant contributors and bots** building Work
       <a href="https://github.com/Chaman4211">
         <img src="https://avatars.githubusercontent.com/u/199513518?v=4" width="55px;" height="55px;" alt="Chaman4211" style="border-radius: 50%; object-fit: cover;"/><br />
         <sub><b>Chaman4211</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/utkarshpatwa393-sys">
+        <img src="https://avatars.githubusercontent.com/u/230949662?v=4" width="55px;" height="55px;" alt="utkarshpatwa393-sys" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>utkarshpatwa393-sys</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/raghavjangid72309-svg">
+        <img src="https://avatars.githubusercontent.com/u/324413081?v=4" width="55px;" height="55px;" alt="raghavjangid72309-svg" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>raghavjangid72309-svg</b></sub>
       </a>
     </td>
   </tr>

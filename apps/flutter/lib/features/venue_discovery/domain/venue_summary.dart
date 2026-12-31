@@ -42,8 +42,16 @@ class VenueSummary {
   factory VenueSummary.fromJson(Map<String, dynamic> json) {
     double? toDouble(dynamic value) {
       if (value is num && value.isFinite) return value.toDouble();
-      if (value is String) return double.tryParse(value);
+      if (value is String) {
+        final parsed = double.tryParse(value);
+        return parsed != null && parsed.isFinite ? parsed : null;
+      }
       return null;
+    }
+
+    double? coordinate(dynamic value, double limit) {
+      final parsed = toDouble(value);
+      return parsed != null && parsed.abs() <= limit ? parsed : null;
     }
 
     final location = json['location'];
@@ -91,18 +99,18 @@ class VenueSummary {
           toDouble(json['avgNoiseLevel']) ?? toDouble(json['noiseLevel']),
       isOpen: json['isOpen'] is bool ? json['isOpen'] as bool : null,
       avgRating: toDouble(json['avgRating']),
-      latitude: toDouble(json['latitude']) ??
-          toDouble(json['lat']) ??
-          toDouble(locationMap['latitude']) ??
-          toDouble(locationMap['lat']) ??
-          (coordinateList.length > 1 ? toDouble(coordinateList[1]) : null),
-      longitude: toDouble(json['longitude']) ??
-          toDouble(json['lng']) ??
-          toDouble(json['lon']) ??
-          toDouble(locationMap['longitude']) ??
-          toDouble(locationMap['lng']) ??
-          toDouble(locationMap['lon']) ??
-          (coordinateList.isNotEmpty ? toDouble(coordinateList[0]) : null),
+      latitude: coordinate(json['latitude'], 90) ??
+          coordinate(json['lat'], 90) ??
+          coordinate(locationMap['latitude'], 90) ??
+          coordinate(locationMap['lat'], 90) ??
+          (coordinateList.length > 1 ? coordinate(coordinateList[1], 90) : null),
+      longitude: coordinate(json['longitude'], 180) ??
+          coordinate(json['lng'], 180) ??
+          coordinate(json['lon'], 180) ??
+          coordinate(locationMap['longitude'], 180) ??
+          coordinate(locationMap['lng'], 180) ??
+          coordinate(locationMap['lon'], 180) ??
+          (coordinateList.isNotEmpty ? coordinate(coordinateList[0], 180) : null),
       hasQuietZone: toBool(json['hasQuietZone'] ?? json['quietZone']),
       hasGigabitWifi:
           toBool(json['hasGigabitWifi'] ?? json['gigabitWifi']),

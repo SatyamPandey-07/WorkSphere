@@ -223,7 +223,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Widget _buildAmenityFilters() {
-    final selectedCount = _amenityFilterController.selectedAmenities.length;
+    final selectedCount = _amenityFilterController.activeFilterCount;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Column(
@@ -235,7 +235,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
               if (selectedCount > 0) ...[
                 const SizedBox(width: 8),
                 Semantics(
-                  label: '$selectedCount active amenity filters',
+                  label: _amenityFilterController.activeFilterCountLabel,
                   child: Container(
                     key: const Key('venue_amenity_filter_count'),
                     constraints: const BoxConstraints(minWidth: 20),
@@ -275,7 +275,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                     ),
                     const SizedBox(width: 8),
                   ],
-                  if (_amenityFilterController.selectedAmenities.isNotEmpty)
+                  if (_amenityFilterController.hasActiveFilters)
                     ActionChip(
                       key: const Key('venue_amenity_clear'),
                       label: const Text('Clear filters'),

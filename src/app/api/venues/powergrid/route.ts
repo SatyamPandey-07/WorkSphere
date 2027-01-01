@@ -67,7 +67,7 @@ async function handleAlert(req: NextRequest) {
     return NextResponse.json({ success: true }, { status: 200 });
 }
 
-async function saveTelemetry(data: any): Promise<void> {
+async function saveTelemetry(_data: any): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 10));
 }
 

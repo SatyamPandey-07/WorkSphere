@@ -1,4 +1,4 @@
-import { POST, telemetryReadingSchema, validateTelemetryBatchParallel } from "@/app/api/telemetry/batch/route";
+import { POST, validateTelemetryBatchParallel } from "@/app/api/telemetry/batch/route";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
 import { NextRequest } from "next/server";

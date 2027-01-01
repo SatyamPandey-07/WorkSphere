@@ -6,8 +6,7 @@
 
 import {
   SpeculativeTokenCache,
-  type TokenLogprob,
-  type VerificationResult
+  type TokenLogprob
 } from '../../core/ai/SpeculativeTokenCache';
 
 describe('SpeculativeTokenCache & Streaming LLM Speculative Engine', () => {

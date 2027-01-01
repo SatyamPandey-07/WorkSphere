@@ -137,7 +137,7 @@ describe("CanvasErrorBoundary Component", () => {
       return <canvas data-testid="recovered-canvas" />;
     }
 
-    const { rerender } = render(
+    render(
       <CanvasErrorBoundary onRetry={onRetry}>
         <FlakyCanvas />
       </CanvasErrorBoundary>,

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,68 @@ import 'package:worksphere_app/core/api/api_client.dart';
 
 void main() {
   group('ApiClient', () {
+    test('retries GET 502 and 503 with bounded exponential jitter', () async {
+      final delays = <Duration>[];
+      final statuses = [502, 503, 503, 200];
+      var requests = 0;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          expect(request.method, 'GET');
+          return http.Response('{}', statuses[requests++]);
+        }),
+        retryRandom: Random(42),
+        retryDelay: (delay) async => delays.add(delay),
+      );
+
+      final response = await api.get<Map<String, dynamic>>('/venues');
+      expect(response.statusCode, 200);
+      expect(requests, 4);
+      expect(delays, hasLength(3));
+      for (var i = 0; i < delays.length; i++) {
+        expect(delays[i].inMilliseconds, inInclusiveRange(0, 500 * (1 << i)));
+      }
+    });
+
+    test('stops retrying GET after the limit', () async {
+      var requests = 0;
+      var delays = 0;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          requests++;
+          return http.Response('unavailable', 503);
+        }),
+        retryDelay: (_) async {
+          delays++;
+        },
+      );
+
+      await expectLater(
+        api.get<dynamic>('/venues'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 503)),
+      );
+      expect(requests, 4);
+      expect(delays, 3);
+    });
+
+    test('does not retry mutations or other GET status codes', () async {
+      var requests = 0;
+      var delays = 0;
+      final api = ApiClient(
+        client: MockClient((request) async {
+          requests++;
+          return http.Response('failed', request.method == 'GET' ? 500 : 502);
+        }),
+        retryDelay: (_) async {
+          delays++;
+        },
+      );
+
+      await expectLater(api.post<dynamic>('/venues'), throwsA(isA<ApiException>()));
+      await expectLater(api.get<dynamic>('/venues'), throwsA(isA<ApiException>()));
+      expect(requests, 2);
+      expect(delays, 0);
+    });
+
     test('attaches WorkSphere headers and configured app version', () async {
       final client = MockClient((request) async {
         expect(request.headers[ApiClient.platformHeader], 'flutter');
@@ -219,6 +282,38 @@ void main() {
               ),
         ),
       );
+    });
+
+    test('wraps malformed JSON error bodies in ApiException', () async {
+      final failures = <http.Response>[
+        http.Response('upstream unavailable', 502),
+        http.Response('<html><body>Gateway timeout</body></html>', 504),
+      ];
+
+      for (final failure in failures) {
+        final api = ApiClient(
+          client: MockClient((_) async => failure),
+          baseUrl: 'https://api.example.com',
+        );
+
+        await expectLater(
+          api.get<Map<String, dynamic>>('/venues'),
+          throwsA(
+            isA<ApiException>()
+                .having(
+                  (error) => error.statusCode,
+                  'statusCode',
+                  failure.statusCode,
+                )
+                .having((error) => error.message, 'message', failure.body)
+                .having(
+                  (error) => error.responseBody,
+                  'responseBody',
+                  failure.body,
+                ),
+          ),
+        );
+      }
     });
   });
 }

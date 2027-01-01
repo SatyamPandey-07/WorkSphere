@@ -143,6 +143,12 @@ export function useMeshDataChannels(
   const attemptRef = useRef<number>(0);
   const handshakeInFlightRef = useRef<boolean>(false);
   const activeSocketRef = useRef<MeshSocketLike | null>(null);
+  const socketListenersRef = useRef<Array<{
+    socket: MeshSocketLike;
+    type: "open" | "message" | "close" | "error";
+    listener: (event?: unknown) => void;
+  }>>([]);
+  const terminalGenerationRef = useRef<number | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typingPeersMapRef = useRef<Map<string, TypingPeer>>(new Map());
@@ -179,6 +185,14 @@ export function useMeshDataChannels(
     const sock = activeSocketRef.current;
     activeSocketRef.current = null;
     handshakeInFlightRef.current = false;
+    for (const registration of socketListenersRef.current) {
+      try {
+        registration.socket.removeEventListener?.(registration.type, registration.listener);
+      } catch {
+        /* ignore teardown errors */
+      }
+    }
+    socketListenersRef.current = [];
     if (sock) {
       sock.onopen = null;
       sock.onmessage = null;
@@ -250,6 +264,7 @@ export function useMeshDataChannels(
 
     const handleOpen = () => {
       if (!mountedRef.current || generationRef.current !== nextGen) return;
+      terminalGenerationRef.current = null;
       handshakeInFlightRef.current = false;
       attemptRef.current = 0;
       lastTypingBroadcastAtRef.current = 0;
@@ -267,6 +282,8 @@ export function useMeshDataChannels(
 
     const handleCloseOrError = () => {
       if (!mountedRef.current || generationRef.current !== nextGen) return;
+      if (terminalGenerationRef.current === nextGen) return;
+      terminalGenerationRef.current = nextGen;
       handshakeInFlightRef.current = false;
       activeSocketRef.current = null;
       const currentAttempt = attemptRef.current;
@@ -290,10 +307,16 @@ export function useMeshDataChannels(
     };
 
     if (typeof socket.addEventListener === "function") {
-      socket.addEventListener("open", handleOpen);
-      socket.addEventListener("message", handleMessage);
-      socket.addEventListener("close", handleCloseOrError);
-      socket.addEventListener("error", handleCloseOrError);
+      const registrations = [
+        ["open", handleOpen],
+        ["message", handleMessage],
+        ["close", handleCloseOrError],
+        ["error", handleCloseOrError],
+      ] as const;
+      for (const [type, listener] of registrations) {
+        socket.addEventListener(type, listener);
+        socketListenersRef.current.push({ socket, type, listener });
+      }
     } else {
       socket.onopen = handleOpen;
       socket.onmessage = handleMessage;

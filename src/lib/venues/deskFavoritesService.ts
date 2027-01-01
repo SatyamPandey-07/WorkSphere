@@ -63,7 +63,7 @@ export class DeskFavoritesService {
       tags?: string[];
     },
   ): { isFavorited: boolean; favorite?: DeskFavorite } {
-    let list = deskFavoritesStore.get(userId) || [];
+    const list = deskFavoritesStore.get(userId) || [];
     const existingIndex = list.findIndex(
       (f) => f.venueId === data.venueId && f.deskId === data.deskId,
     );
@@ -107,7 +107,7 @@ export class DeskFavoritesService {
     alertMethods: AlertMethod[] = ["in_app", "push"],
     deskDetails?: Partial<DeskFavorite>,
   ): DeskFavorite {
-    let list = deskFavoritesStore.get(userId) || [];
+    const list = deskFavoritesStore.get(userId) || [];
     let favorite = list.find((f) => f.venueId === venueId && f.deskId === deskId);
 
     if (!favorite) {

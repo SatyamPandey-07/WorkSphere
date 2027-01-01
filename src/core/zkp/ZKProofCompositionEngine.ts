@@ -7,7 +7,7 @@
  * challenge derivation and non-interactive polynomial evaluation folding.
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash } from 'crypto';
 
 export const COMPOSITION_PRIME = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 

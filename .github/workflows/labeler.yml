@@ -41,16 +41,20 @@ jobs:
               for (const item of context.payload.workflow_run.pull_requests) {
                 try {
                   const res = await github.rest.pulls.get({ owner, repo, pull_number: item.number });
-                  if (res.data?.state === 'open') prs.push(res.data);
+                  if (res.data) prs.push(res.data);
                 } catch {}
               }
             } else {
-              prs = await github.paginate(github.rest.pulls.list, {
+              // Sweep recent PRs (both open and recently merged/closed) so fast-merged PRs never miss labels
+              const res = await github.rest.pulls.list({
                 owner,
                 repo,
-                state: 'open',
-                per_page: 50,
+                state: 'all',
+                sort: 'updated',
+                direction: 'desc',
+                per_page: 25,
               });
+              prs = res.data || [];
             }
 
             for (const pr of prs) {
@@ -64,6 +68,9 @@ jobs:
               }
               if (!existing.has('wocs')) {
                 toAdd.push('wocs');
+              }
+              if (!existing.has('swoc27')) {
+                toAdd.push('SWoC27');
               }
 
               // Area labels from changed files
@@ -104,6 +111,28 @@ jobs:
                   (names.length > 0 && names.every(n => n.endsWith('.md'))) ||
                   /^docs(\([^)]*\))?:/i.test(pr.title || '');
                 toAdd.push(isDocsOnly ? 'level 1' : 'level 1');
+              }
+
+              // Mirror level 1/2/3 to SWoC Season 7: exactly ONE of Easy / Medium / Hard (never Beginner/Intermediate/Advanced)
+              const allLabelsLower = new Set([...existing, ...toAdd.map(l => l.toLowerCase())]);
+              const targetDiff = allLabelsLower.has('level 3')
+                ? 'Hard'
+                : allLabelsLower.has('level 2')
+                  ? 'Medium'
+                  : 'Easy';
+              const targetDiffLower = targetDiff.toLowerCase();
+              const forbiddenOrExtra = ['beginner', 'intermediate', 'advanced', 'easy', 'medium', 'hard'].filter(
+                l => l !== targetDiffLower && existing.has(l)
+              );
+              for (const bad of forbiddenOrExtra) {
+                const origName = (pr.labels || []).find(l => (typeof l === 'string' ? l : l.name).toLowerCase() === bad);
+                const labelName = typeof origName === 'string' ? origName : origName?.name || bad;
+                try {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number: pr.number, name: labelName });
+                } catch {}
+              }
+              if (!existing.has(targetDiffLower)) {
+                toAdd.push(targetDiff);
               }
 
               if (toAdd.length > 0) {

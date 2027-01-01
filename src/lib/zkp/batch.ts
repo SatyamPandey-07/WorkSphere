@@ -103,20 +103,32 @@ export function computeClusterMerkleHash(venueIds: string[]): string {
   const hashes = sorted.map((id) =>
     poseidonHash([BigInt(id.replace(/\D/g, "") || "1")]),
   );
-  return hashes
-    .reduce((acc, h) => poseidonHash([BigInt(acc), BigInt(h)]).toString(), "0");
+  return hashes.reduce(
+    (acc, h) => poseidonHash([BigInt(acc), BigInt(h)]).toString(),
+    "0",
+  );
 }
 
 export async function verifyMultiVenueBatchProofs(
   request: MultiVenueBatchVerifyRequest,
 ): Promise<MultiVenueBatchVerifyResponse> {
-  const results: { index: number; venueId: string; valid: boolean; error?: string }[] = [];
+  const results: {
+    index: number;
+    venueId: string;
+    valid: boolean;
+    error?: string;
+  }[] = [];
   let verifiedCount = 0;
 
   for (let index = 0; index < request.venueProofs.length; index++) {
     const item = request.venueProofs[index];
     try {
-      if (!item || !item.proof || !item.publicSignals || !Array.isArray(item.publicSignals)) {
+      if (
+        !item ||
+        !item.proof ||
+        !item.publicSignals ||
+        !Array.isArray(item.publicSignals)
+      ) {
         results.push({
           index,
           venueId: item?.venueId || `venue-${index}`,
@@ -182,7 +194,12 @@ export async function verifyBatchProofs(
     const itemId = item?.id || `proof-${index}`;
 
     try {
-      if (!item || !item.proof || !item.publicSignals || !Array.isArray(item.publicSignals)) {
+      if (
+        !item ||
+        !item.proof ||
+        !item.publicSignals ||
+        !Array.isArray(item.publicSignals)
+      ) {
         results.push({
           index,
           id: itemId,
@@ -192,7 +209,10 @@ export async function verifyBatchProofs(
         continue;
       }
 
-      const isValid = await verifyMembershipProof(item.proof, item.publicSignals);
+      const isValid = await verifyMembershipProof(
+        item.proof,
+        item.publicSignals,
+      );
       if (isValid) {
         verifiedCount++;
         results.push({
@@ -270,7 +290,11 @@ export async function verifyBatchStudentDiscountProofs(
     const itemId = item.id || item.studentId || `item-${index + 1}`;
 
     try {
-      if (!item.proof || !item.publicSignals || !Array.isArray(item.publicSignals)) {
+      if (
+        !item.proof ||
+        !item.publicSignals ||
+        !Array.isArray(item.publicSignals)
+      ) {
         results.push({
           index,
           id: itemId,
@@ -284,9 +308,17 @@ export async function verifyBatchStudentDiscountProofs(
       }
 
       // Extract root, epoch, nullifierHash
-      let root = item.root ? String(item.root) : String(item.publicSignals[0]);
-      let epoch = item.epoch ? Number(item.epoch) : request.epoch ? Number(request.epoch) : 2026;
-      let nullifierHash: string | null = item.nullifierHash ? String(item.nullifierHash) : null;
+      const root = item.root
+        ? String(item.root)
+        : String(item.publicSignals[0]);
+      let epoch = item.epoch
+        ? Number(item.epoch)
+        : request.epoch
+          ? Number(request.epoch)
+          : 2026;
+      let nullifierHash: string | null = item.nullifierHash
+        ? String(item.nullifierHash)
+        : null;
 
       if (!nullifierHash && item.publicSignals.length >= 3) {
         const sig1 = String(item.publicSignals[1]);
@@ -301,12 +333,19 @@ export async function verifyBatchStudentDiscountProofs(
           nullifierHash = sig2;
         }
       } else if (!nullifierHash && item.publicSignals.length === 2) {
-        if (!isNaN(Number(item.publicSignals[1])) && Number(item.publicSignals[1]) < 100000) {
+        if (
+          !isNaN(Number(item.publicSignals[1])) &&
+          Number(item.publicSignals[1]) < 100000
+        ) {
           epoch = Number(item.publicSignals[1]);
         } else {
           nullifierHash = String(item.publicSignals[1]);
         }
-      } else if (!nullifierHash && item.publicSignals.length === 1 && !item.root) {
+      } else if (
+        !nullifierHash &&
+        item.publicSignals.length === 1 &&
+        !item.root
+      ) {
         nullifierHash = String(item.publicSignals[0]);
       }
 
@@ -338,7 +377,8 @@ export async function verifyBatchStudentDiscountProofs(
             valid: false,
             discountEligible: false,
             nullifierHash,
-            error: "Duplicate nullifier detected within the same verification batch",
+            error:
+              "Duplicate nullifier detected within the same verification batch",
           });
           continue;
         }
@@ -370,9 +410,15 @@ export async function verifyBatchStudentDiscountProofs(
 
       // Choose verification key
       let keyPath = fallbackVKeyPath;
-      if (item.publicSignals.length === 3 && fs.existsSync(studentPassVKeyPath)) {
+      if (
+        item.publicSignals.length === 3 &&
+        fs.existsSync(studentPassVKeyPath)
+      ) {
         keyPath = studentPassVKeyPath;
-      } else if (item.publicSignals.length === 2 && fs.existsSync(studentMembershipVKeyPath)) {
+      } else if (
+        item.publicSignals.length === 2 &&
+        fs.existsSync(studentMembershipVKeyPath)
+      ) {
         keyPath = studentMembershipVKeyPath;
       } else if (fs.existsSync(studentMembershipVKeyPath)) {
         keyPath = studentMembershipVKeyPath;
@@ -398,7 +444,11 @@ export async function verifyBatchStudentDiscountProofs(
 
       try {
         if (signal?.aborted) break;
-        isValid = await snarkjs.groth16.verify(vKey, item.publicSignals, item.proof);
+        isValid = await snarkjs.groth16.verify(
+          vKey,
+          item.publicSignals,
+          item.proof,
+        );
         if (signal?.aborted) break;
       } catch (err: any) {
         if (signal?.aborted) break;
@@ -631,13 +681,18 @@ export class BatchStudentZkpWorkerPool {
     return {
       id,
       busy: false,
-      execute: async (input: BatchStudentProofItem, options?: BatchProofOptions) => {
+      execute: async (
+        input: BatchStudentProofItem,
+        options?: BatchProofOptions,
+      ) => {
         const start = Date.now();
         if (worker) {
           return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => {
               cleanup();
-              reject(new Error(`ZKP worker #${id} witness calculation timed out`));
+              reject(
+                new Error(`ZKP worker #${id} witness calculation timed out`),
+              );
             }, options?.timeoutMs || 45000);
 
             const onMessage = (e: MessageEvent) => {
@@ -865,5 +920,3 @@ export async function generateBatchStudentProofs(
 }
 
 export { BatchStudentZkpWorkerPool as BatchZkpWorkerPool };
-
-

@@ -1,6 +1,5 @@
 import {
   VerifiableLeaderboard,
-  ParticipantScore,
 } from '../../core/gamification/VerifiableLeaderboard';
 
 describe('VerifiableLeaderboard', () => {

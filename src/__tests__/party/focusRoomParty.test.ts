@@ -1,9 +1,4 @@
-import FocusRoomParty, {
-  MAX_ROOM_PARTICIPANTS,
-  MAX_CURSOR_BROADCAST_RATE_HZ,
-  MIN_BROADCAST_INTERVAL_MS,
-  CursorMessage,
-} from "@/party/focusRoomParty";
+import FocusRoomParty from "@/party/focusRoomParty";
 
 interface MockConnection {
   id: string;
@@ -67,7 +62,7 @@ describe("FocusRoomParty Distributed Cursor Presence & Participant Cap (#7570)",
   });
 
   it("enforces maximum 25 participants and rejects 26th connection with room_full", async () => {
-    const { room, broadcasts } = createMockRoom();
+    const { room } = createMockRoom();
     const server = new FocusRoomParty(room as any);
 
     // Connect 25 participants

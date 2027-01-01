@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   StreamingSpatializerWasm,
   distance3D,
-  DEFAULT_ACOUSTIC_CONFIG,
 } from '../../core/wasm/StreamingSpatializerWasm';
 
 describe('StreamingSpatializerWasm (3D Audio Spatializer)', () => {

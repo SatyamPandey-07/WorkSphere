@@ -5,7 +5,6 @@ import {
   archiveExpiredTelemetryPartitions,
   checkPartitionHealth,
 } from "@/lib/partitionMaintenance";
-import { runTelemetryPartitionMaintenance } from "@/lib/db/partitionManager";
 import { runPartmanPartitionMaintenance } from "@/lib/db/partitionMaintenance";
 import { isAuthorizedCronRequest } from "@/lib/cronAuth";
 import { prisma } from "@/lib/prisma";

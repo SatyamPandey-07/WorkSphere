@@ -25,21 +25,23 @@ class VenueDiscoveryRepository {
 
   Future<List<VenueSummary>> fetchVenues({
     String? category,
+    String? query,
     int page = 1,
     int limit = 20,
     VenueViewport? viewport,
   }) async {
-    final query = <String, String>{
+    final queryParams = <String, String>{
       'page': '$page',
       'limit': '$limit',
       if (category != null && category.trim().isNotEmpty)
         'category': category.trim(),
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (viewport != null) ...viewport.toQueryParameters(),
     };
 
     final uri = baseUri.replace(
       path: '/api/venues',
-      queryParameters: query,
+      queryParameters: queryParams,
     );
 
     final response = await _client.get(

@@ -21,11 +21,10 @@ export interface ReportMetadata {
 }
 
 // Mock PDF generation and signing
-async function generateSignedPdf(userId: string, type: string): Promise<{ url: string; signature: string }> {
+async function generateSignedPdf(_userId: string, _type: string): Promise<{ url: string; signature: string }> {
     // In reality, this would use pdf-lib to construct a multi-page document
     // containing the user's travel history, day counts, and legal disclaimers.
 
-    const mockPdfBuffer = Buffer.from(`%PDF-1.4\nMock PDF Content for ${userId} - ${type}\n%%EOF`);
     const reportId = randomUUID();
 
     // Mock cryptographic signature (e.g., using a private key to sign the PDF hash)

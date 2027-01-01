@@ -1,3 +1,4 @@
+import { exportAnalyticsToCSV } from "@/lib/export/domain/analyticsExporter";
 import { PDFDocument } from "pdf-lib";
 import {
   generateAnalyticsCSV,
@@ -75,17 +76,17 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
       expect(csvText).toContain("Total Bookings,85");
 
       expect(csvText).toContain("=== VENUE POPULARITY LEADERBOARD ===");
-      expect(csvText).toContain('"The Hive Coworking"');
+      expect(csvText).toContain("The Hive Coworking");
       expect(csvText).toContain("4.8");
 
       expect(csvText).toContain("=== DAILY BOOKINGS & RATING TRENDS ===");
       expect(csvText).toContain("2026-07-25,15,4.8");
 
       expect(csvText).toContain("=== REQUESTED AMENITIES ===");
-      expect(csvText).toContain('"high_speed_wifi",40');
+      expect(csvText).toContain("high_speed_wifi,40");
 
       expect(csvText).toContain("=== TOP SEARCH TERMS ===");
-      expect(csvText).toContain('"quiet cafe",25');
+      expect(csvText).toContain("quiet cafe,25");
     });
 
     it("generates downloadable CSV Blob without throwing", () => {
@@ -97,7 +98,6 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
     });
 
     it("gracefully falls back to today's date for filename when generatedAt is an invalid or non-ISO date", () => {
-      const today = new Date().toISOString().slice(0, 10);
       const invalidDateData = {
         ...mockAnalyticsData,
         generatedAt: "invalid-date-string",
@@ -105,6 +105,26 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
 
       const blob = downloadAnalyticsCSV(invalidDateData);
       expect(blob).toBeInstanceOf(Blob);
+    });
+
+    it("neutralizes spreadsheet formula triggers in exported text cells", () => {
+      const csvText = generateAnalyticsCSV({
+        ...mockAnalyticsData,
+        range: "=NOW()",
+        venueLeaderboard: [{
+          ...mockAnalyticsData.venueLeaderboard[0],
+          name: "=HYPERLINK(\"https://example.com\")",
+          category: "+cmd",
+        }],
+        amenities: [{ amenity: "@cmd", count: 1 }],
+        searchTerms: [{ term: "-cmd", count: 1 }],
+      });
+
+      expect(csvText).toContain("Time Window,'=NOW()");
+      expect(csvText).toContain("\"'=HYPERLINK");
+      expect(csvText).toContain("'+cmd");
+      expect(csvText).toContain("'@cmd,1");
+      expect(csvText).toContain("'-cmd,1");
     });
   });
 
@@ -162,7 +182,6 @@ describe("Client-side Admin Analytics CSV & PDF Export (#1530)", () => {
 
   describe("Defensive formatting and null-safety (#6774)", () => {
     it("handles invalid Date instances in exportAnalyticsToCSV without throwing", () => {
-      const { exportAnalyticsToCSV } = require("@/lib/export/domain/analyticsExporter");
       const csv = exportAnalyticsToCSV([
         {
           timestamp: new Date("invalid"),

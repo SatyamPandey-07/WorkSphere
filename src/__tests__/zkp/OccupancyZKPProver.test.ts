@@ -9,8 +9,6 @@ import {
   ZKFieldMath,
   FiatShamirTranscript,
   SECP256K1_ORDER,
-  GENERATOR_G,
-  GENERATOR_H,
   type RoomCapacityThreshold,
 } from '../../core/zkp/OccupancyZKPProver';
 
@@ -87,7 +85,7 @@ describe('OccupancyZKPProver & Zero-Knowledge Facility Compliance Engine', () =>
 
       // C(a) * C(b) mod order
       const combinedCommitment = ZKFieldMath.mul(com1.commitment, com2.commitment);
-      
+
       // C(a + b, r1 + r2)
       const comSum = prover.commit(15, ZKFieldMath.add(r1, r2));
       expect(combinedCommitment).toBe(comSum.commitment);

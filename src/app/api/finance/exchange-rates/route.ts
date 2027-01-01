@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getExchangeRates } from '@/lib/currency/currencyConverter';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   const startTime = performance.now();
   try {
     const rates = await getExchangeRates();

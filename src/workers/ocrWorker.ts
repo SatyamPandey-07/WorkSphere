@@ -148,10 +148,10 @@ self.onmessage = async (event: MessageEvent) => {
             // Initialize WASM (mocked for scaffold)
             const response = await fetch(wasmUrl);
             const buffer = await response.arrayBuffer();
-            const module = await WebAssembly.compile(buffer);
+            const wasmModule = await WebAssembly.compile(buffer);
 
             const importObject = { env: { memory: new WebAssembly.Memory({ initial: 256 }) } };
-            const instance = await WebAssembly.instantiate(module, importObject);
+            const instance = await WebAssembly.instantiate(wasmModule, importObject);
             const memory = importObject.env.memory as WebAssembly.Memory;
 
             // Copy image data to WASM

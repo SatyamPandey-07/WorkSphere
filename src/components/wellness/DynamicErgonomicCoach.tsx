@@ -32,6 +32,12 @@ import { calculateSitStandRatio } from "@/lib/wellness/deskPostureAnalytics";
 import { SitStandRatioAnalytics } from "./SitStandRatioAnalytics";
 import { FocusTrap } from "@/components/ui/FocusTrap";
 
+const FOCUS_INTERVAL_PRESETS = [
+  { id: "pomodoro", label: "Pomodoro", minutes: 25 },
+  { id: "deep-work", label: "Deep Work", minutes: 50 },
+  { id: "ultradian", label: "Ultradian", minutes: 90 },
+] as const;
+
 export default function DynamicErgonomicCoach() {
   const [session, setSession] = useState<ErgonomicSessionState>({
     sessionId: "live-session",
@@ -1312,6 +1318,37 @@ export default function DynamicErgonomicCoach() {
                 >
                   {formatTime(stretchBreakSecondsLeft)}
                 </div>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Quick focus interval presets"
+                className="flex flex-wrap items-center gap-2"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Quick presets
+                </span>
+                {FOCUS_INTERVAL_PRESETS.map((preset) => {
+                  const isActive = focusDurationMinutes === preset.minutes;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => selectFocusDuration(preset.minutes)}
+                      disabled={stretchBreakActive}
+                      aria-pressed={isActive}
+                      title={`Set focus interval to ${preset.minutes} minutes (${preset.label})`}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
+                        isActive
+                          ? "border-violet-400/60 bg-violet-600/40 text-violet-100 shadow-sm shadow-violet-950/40"
+                          : "border-slate-700 bg-slate-800/80 text-slate-300 hover:border-violet-500/40 hover:text-white"
+                      }`}
+                    >
+                      <span className="font-mono">{preset.minutes}m</span>
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">

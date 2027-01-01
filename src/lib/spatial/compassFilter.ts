@@ -18,9 +18,12 @@ export interface CompassKalmanFilterOptions {
  * Calculates the shortest angular difference from angle `a` to angle `b` in degrees.
  * Returns a value in the range [-180, 180].
  */
-export function shortestAngularDifference(fromAngle: number, toAngle: number): number {
+export function shortestAngularDifference(
+  fromAngle: number,
+  toAngle: number,
+): number {
   if (!Number.isFinite(fromAngle) || !Number.isFinite(toAngle)) return 0;
-  const diff = ((toAngle - fromAngle + 180) % 360 + 360) % 360 - 180;
+  const diff = ((((toAngle - fromAngle + 180) % 360) + 360) % 360) - 180;
   return diff;
 }
 
@@ -67,7 +70,7 @@ export const headingToRadians = degreesToRadians;
  */
 export function radiansToDegrees(rad: number | null | undefined): number {
   if (rad === null || rad === undefined || !Number.isFinite(rad)) return 0;
-  let deg = (rad * 180) / Math.PI;
+  const deg = (rad * 180) / Math.PI;
   return normalizeDegrees(deg);
 }
 
@@ -106,8 +109,14 @@ export class CompassKalmanFilter {
     confidence?: number | null,
     fallbackHeading = 0,
   ): number | null {
-    if (measurement === null || measurement === undefined || !Number.isFinite(measurement)) {
-      return this.state !== null ? this.state : normalizeDegrees(fallbackHeading);
+    if (
+      measurement === null ||
+      measurement === undefined ||
+      !Number.isFinite(measurement)
+    ) {
+      return this.state !== null
+        ? this.state
+        : normalizeDegrees(fallbackHeading);
     }
 
     const normMeasurement = normalizeDegrees(measurement);
@@ -128,7 +137,11 @@ export class CompassKalmanFilter {
 
     // Dynamically scale sensor covariance matrix (R) inversely with reported sensor accuracy
     let effectiveR = this.r;
-    if (confidence !== undefined && confidence !== null && Number.isFinite(confidence)) {
+    if (
+      confidence !== undefined &&
+      confidence !== null &&
+      Number.isFinite(confidence)
+    ) {
       const clampedConfidence = Math.max(0.001, Math.min(1.0, confidence));
       effectiveR = this.r / clampedConfidence;
     }
@@ -183,8 +196,14 @@ export function smoothCircularHeading(
   alpha = 0.15,
   fallbackHeading = 0,
 ): number {
-  const hasNew = newHeading !== null && newHeading !== undefined && Number.isFinite(newHeading);
-  const hasPrev = prevHeading !== null && prevHeading !== undefined && Number.isFinite(prevHeading);
+  const hasNew =
+    newHeading !== null &&
+    newHeading !== undefined &&
+    Number.isFinite(newHeading);
+  const hasPrev =
+    prevHeading !== null &&
+    prevHeading !== undefined &&
+    Number.isFinite(prevHeading);
 
   if (!hasNew && !hasPrev) {
     return normalizeDegrees(fallbackHeading);
@@ -199,6 +218,8 @@ export function smoothCircularHeading(
   const normPrev = normalizeDegrees(prevHeading);
   const normNew = normalizeDegrees(newHeading);
   const delta = shortestAngularDifference(normPrev, normNew);
-  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0.15;
+  const safeAlpha = Number.isFinite(alpha)
+    ? Math.max(0, Math.min(1, alpha))
+    : 0.15;
   return normalizeDegrees(normPrev + safeAlpha * delta);
 }

@@ -12,10 +12,16 @@ import { analyzeVenueImage } from "@/lib/agents/VisionAgent";
 import { rateLimit, getRateLimitInfo } from "@/lib/rateLimit";
 import { ensureUserExists } from "@/lib/auth";
 import { emitWebhookEvent } from "@/lib/webhooks/deliver";
-import { sanitizeSearchQuery, splitSearchList } from "@/lib/searchSanitizer";
+import {
+  normalizeSearchQuery,
+  sanitizeSearchQuery,
+  splitSearchList,
+} from "@/lib/searchSanitizer";
+import { trackEvent } from "@/lib/analytics";
 import { getFuzzyThreshold, isFuzzyMatch } from "@/lib/search/fuzzySearch";
 import {
   indexVenueSearchEmbedding,
+  scheduleTrendingVenueSearchPrefetch,
   searchVenuesWithRrf,
   labelFuzzySuggestions,
 } from "@/lib/search/hybridVenueSearch";
@@ -53,6 +59,47 @@ function suggestVenueQuery(
   }
 
   return suggestion;
+}
+
+function makeSearchResponse(
+  req: NextRequest,
+  userId: string | null,
+  query: string,
+  body: unknown,
+): NextResponse {
+  const searchParams = req.nextUrl.searchParams;
+  const hasLocationFilter = [
+    "lat",
+    "lng",
+    "radius",
+    "minLat",
+    "maxLat",
+    "minLng",
+    "maxLng",
+  ].some((key) => searchParams.has(key));
+  const isPublicSearch =
+    Boolean(normalizeSearchQuery(query)) &&
+    !userId &&
+    !req.headers.has("authorization") &&
+    !hasLocationFilter &&
+    !req.headers.has("cookie");
+
+  const response = NextResponse.json(body);
+  response.headers.set(
+    "Cache-Control",
+    isPublicSearch
+      ? "public, s-maxage=300"
+      : "private, no-store, max-age=0, must-revalidate",
+  );
+  return response;
+}
+
+function recordVenueSearch(query: string): void {
+  const normalizedQuery = normalizeSearchQuery(query).slice(0, 256);
+  if (!normalizedQuery) return;
+
+  trackEvent("search_performed", { query: normalizedQuery });
+  scheduleTrendingVenueSearchPrefetch();
 }
 
 function isEnabledSearchParam(

@@ -1,6 +1,5 @@
 import {
   AwarenessProtocol,
-  PeerPresenceState,
 } from "@/core/crdt/AwarenessProtocol";
 import * as Y from "yjs";
 

@@ -1,5 +1,45 @@
+enum BookingDateRangeError { endNotAfterStart, exceedsMaximumDuration }
+
+class BookingDateRangeException implements Exception {
+  const BookingDateRangeException(this.reason);
+
+  final BookingDateRangeError reason;
+
+  @override
+  String toString() => switch (reason) {
+        BookingDateRangeError.endNotAfterStart =>
+          'Booking end must be after the start.',
+        BookingDateRangeError.exceedsMaximumDuration =>
+          'Booking exceeds the maximum allowed duration.',
+      };
+}
+
 class BookingDateNormalization {
   const BookingDateNormalization._();
+
+  /// Validates elapsed time between instants, including local DST changes.
+  /// The default limit is 24 hours and can be supplied by the caller.
+  static Duration validateRange({
+    required DateTime start,
+    required DateTime end,
+    Duration maximumDuration = const Duration(hours: 24),
+  }) {
+    if (maximumDuration <= Duration.zero) {
+      throw ArgumentError.value(maximumDuration, 'maximumDuration');
+    }
+    final duration = end.toUtc().difference(start.toUtc());
+    if (duration <= Duration.zero) {
+      throw const BookingDateRangeException(
+        BookingDateRangeError.endNotAfterStart,
+      );
+    }
+    if (duration > maximumDuration) {
+      throw const BookingDateRangeException(
+        BookingDateRangeError.exceedsMaximumDuration,
+      );
+    }
+    return duration;
+  }
 
   /// Stores a selected calendar day as UTC noon, independent of local midnight.
   static DateTime normalize(DateTime selectedDate) {

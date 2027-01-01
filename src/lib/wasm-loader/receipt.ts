@@ -17,12 +17,12 @@ export async function initReceiptWasm(): Promise<void> {
         // Mocking the instance for this implementation
         wasmInstance = {
             exports: {
-                calculate_otsu_threshold: (ptr: number, w: number, h: number) => 128,
-                binarize_image: (ptr: number, w: number, h: number, t: number) => { },
-                find_text_lines: (ptr: number, w: number, h: number) => 5,
+                calculate_otsu_threshold: (_ptr: number, _w: number, _h: number) => 128,
+                binarize_image: (_ptr: number, _w: number, _h: number, _t: number) => { },
+                find_text_lines: (_ptr: number, _w: number, _h: number) => 5,
                 get_component_y: (i: number) => i * 20,
-                get_component_h: (i: number) => 15,
-                classify_totals: (h: number) => { },
+                get_component_h: (_i: number) => 15,
+                classify_totals: (_h: number) => { },
                 memory: new WebAssembly.Memory({ initial: 256 })
             }
         };

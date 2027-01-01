@@ -13,6 +13,21 @@ jest.mock("@/components/ui/Toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
+it("renders photo details and forwards clicks with flat venue props", () => {
+  const onClick = jest.fn();
+  render(
+    <VenueCard
+      id="photo"
+      name="Cafe"
+      attribution={{ photographer: "Alex" }}
+      onClick={onClick}
+    />,
+  );
+  expect(screen.getByText("Alex")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("heading", { name: "Cafe" }));
+  expect(onClick).toHaveBeenCalledTimes(1);
+});
+
 describe("VenueCard travel time estimates & chips", () => {
   const bhandupStation = { lat: 19.1695, lng: 72.9369 };
   const sampleVenue = {

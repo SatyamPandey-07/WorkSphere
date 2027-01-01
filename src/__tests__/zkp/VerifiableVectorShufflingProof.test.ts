@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   VerifiableVectorShufflingProof,
   ShuffleFieldMath,
-  SHUFFLE_PRIME,
 } from '../../core/zkp/VerifiableVectorShufflingProof';
 
 describe('VerifiableVectorShufflingProof', () => {

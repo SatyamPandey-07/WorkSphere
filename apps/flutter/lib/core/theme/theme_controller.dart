@@ -1,159 +1,136 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const String themePreferenceKey = 'worksphere.theme';
+/// Supported application themes.
+enum AppThemeMode {
+  light,
+  dark,
+  highContrast,
+  system,
+}
 
-enum WorkSphereTheme {
-  light('light'),
-  dark('dark'),
-  highContrast('high-contrast');
+typedef WorkSphereTheme = AppThemeMode;
+typedef WorkSphereThemeController = ThemeController;
 
-  const WorkSphereTheme(this.storageValue);
-
-  final String storageValue;
-
-  static WorkSphereTheme fromStorage(String? value) {
-    return WorkSphereTheme.values.firstWhere(
-      (theme) => theme.storageValue == value,
-      orElse: () => WorkSphereTheme.light,
-    );
+ThemeData themeDataFor(AppThemeMode mode) {
+  switch (mode) {
+    case AppThemeMode.dark:
+      return ThemeData.dark(useMaterial3: true);
+    case AppThemeMode.highContrast:
+      return ThemeData.from(
+        colorScheme: const ColorScheme.highContrastDark(),
+        useMaterial3: true,
+      );
+    case AppThemeMode.light:
+    case AppThemeMode.system:
+      return ThemeData.light(useMaterial3: true);
   }
 }
 
-abstract interface class ThemePreferenceStore {
-  Future<String?> read();
-
-  Future<void> write(String value);
+/// Injectable key-value storage interface so ThemeController can use
+/// SharedPreferences in production and an in-memory fake in unit tests.
+abstract class ThemeStorage {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
 }
 
-class SecureThemePreferenceStore implements ThemePreferenceStore {
-  SecureThemePreferenceStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
-
-  final FlutterSecureStorage _storage;
+/// Default in-memory fallback storage used if no platform store is injected.
+class InMemoryThemeStorage implements ThemeStorage {
+  final Map<String, String> _data = <String, String>{};
 
   @override
-  Future<String?> read() => _storage.read(key: themePreferenceKey);
+  Future<String?> read(String key) async => _data[key];
 
   @override
-  Future<void> write(String value) =>
-      _storage.write(key: themePreferenceKey, value: value);
+  Future<void> write(String key, String value) async {
+    _data[key] = value;
+  }
 }
 
-class WorkSphereThemeController extends ChangeNotifier {
-  WorkSphereThemeController({ThemePreferenceStore? preferenceStore})
-      : _preferenceStore = preferenceStore ?? SecureThemePreferenceStore();
+/// Persists and restores the user's selected theme asynchronously without
+/// blocking UI updates.
+class ThemeController extends ChangeNotifier {
+  ThemeController({
+    ThemeStorage? storage,
+    AppThemeMode defaultTheme = AppThemeMode.system,
+    this.storageKey = 'app_theme_mode',
+  })  : _storage = storage ?? InMemoryThemeStorage(),
+        _themeMode = defaultTheme;
 
-  final ThemePreferenceStore _preferenceStore;
-  WorkSphereTheme _theme = WorkSphereTheme.light;
-  Future<void> _pendingWrite = Future<void>.value();
-  int _restoreGeneration = 0;
+  final ThemeStorage _storage;
+  final String storageKey;
 
-  WorkSphereTheme get theme => _theme;
+  AppThemeMode _themeMode;
+  AppThemeMode get themeMode => _themeMode;
+  AppThemeMode get theme => _themeMode;
 
   ThemeMode get materialThemeMode {
-    switch (_theme) {
-      case WorkSphereTheme.light:
-      case WorkSphereTheme.highContrast:
+    switch (_themeMode) {
+      case AppThemeMode.light:
         return ThemeMode.light;
-      case WorkSphereTheme.dark:
+      case AppThemeMode.dark:
+      case AppThemeMode.highContrast:
         return ThemeMode.dark;
+      case AppThemeMode.system:
+        return ThemeMode.system;
     }
   }
 
-  Future<void> restore() async {
-    final generation = ++_restoreGeneration;
+  Future<AppThemeMode> restore() => loadTheme();
+  Future<void> select(AppThemeMode mode) => setTheme(mode);
+
+  bool _initialized = false;
+  bool get isInitialized => _initialized;
+
+  /// Loads the persisted theme from storage, safely falling back to
+  /// [fallback] (or the constructor's defaultTheme) on missing/invalid values
+  /// or storage read errors.
+  Future<AppThemeMode> loadTheme({AppThemeMode? fallback}) async {
+    final safeFallback = fallback ?? _themeMode;
     try {
-      final stored = await _preferenceStore.read();
-      if (generation != _restoreGeneration) return;
-      _setTheme(WorkSphereTheme.fromStorage(stored));
+      final raw = await _storage.read(storageKey);
+      _themeMode = _parseTheme(raw, safeFallback);
     } catch (_) {
-      // A missing or unavailable preference must never prevent app startup.
-      if (generation == _restoreGeneration) _setTheme(WorkSphereTheme.light);
+      _themeMode = safeFallback;
+    } finally {
+      _initialized = true;
+      notifyListeners();
+    }
+    return _themeMode;
+  }
+
+  /// Updates the active theme immediately for a responsive UI and persists
+  /// the selection asynchronously without blocking callers.
+  Future<void> setTheme(AppThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    notifyListeners();
+
+    unawaited(_persistSafely(mode));
+  }
+
+  Future<void> _persistSafely(AppThemeMode mode) async {
+    try {
+      await _storage.write(storageKey, mode.name);
+    } catch (_) {
+      // Swallow storage write errors so UI updates never throw or stall.
     }
   }
 
-  void select(WorkSphereTheme theme) {
-    if (_theme == theme) return;
-    _setTheme(theme);
-    _pendingWrite = _pendingWrite
-        .catchError((_) {})
-        .then((_) => _preferenceStore.write(theme.storageValue));
-  }
-
-  void _setTheme(WorkSphereTheme theme) {
-    if (_theme == theme) return;
-    _theme = theme;
-    notifyListeners();
-  }
-}
-
-ThemeData buildLightTheme() {
-  return ThemeData(
-    colorSchemeSeed: Colors.indigo,
-    brightness: Brightness.light,
-    useMaterial3: true,
-  );
-}
-
-ThemeData buildDarkTheme() {
-  return ThemeData(
-    colorSchemeSeed: Colors.indigo,
-    brightness: Brightness.dark,
-    useMaterial3: true,
-  );
-}
-
-ThemeData buildHighContrastTheme() {
-  const scheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: Colors.black,
-    onPrimary: Colors.white,
-    secondary: Colors.black,
-    onSecondary: Colors.white,
-    error: Color(0xffb00020),
-    onError: Colors.white,
-    surface: Colors.white,
-    onSurface: Colors.black,
-    outline: Colors.black,
-  );
-  return ThemeData(
-    colorScheme: scheme,
-    brightness: Brightness.light,
-    useMaterial3: true,
-    scaffoldBackgroundColor: Colors.white,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
-    ),
-    cardTheme: const CardThemeData(
-      color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: Colors.black, width: 2),
-      ),
-    ),
-    dividerTheme: const DividerThemeData(color: Colors.black, thickness: 2),
-    focusColor: Colors.black,
-    inputDecorationTheme: const InputDecorationTheme(
-      enabledBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.black, width: 2),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.black, width: 3),
-      ),
-    ),
-  );
-}
-
-ThemeData themeDataFor(WorkSphereTheme theme) {
-  switch (theme) {
-    case WorkSphereTheme.light:
-      return buildLightTheme();
-    case WorkSphereTheme.dark:
-      return buildDarkTheme();
-    case WorkSphereTheme.highContrast:
-      return buildHighContrastTheme();
+  static AppThemeMode _parseTheme(String? raw, AppThemeMode fallback) {
+    if (raw == null || raw.isEmpty) return fallback;
+    switch (raw.trim().toLowerCase()) {
+      case 'light':
+        return AppThemeMode.light;
+      case 'dark':
+        return AppThemeMode.dark;
+      case 'highcontrast':
+      case 'high_contrast':
+        return AppThemeMode.highContrast;
+      case 'system':
+        return AppThemeMode.system;
+      default:
+        return fallback;
+    }
   }
 }

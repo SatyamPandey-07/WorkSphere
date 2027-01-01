@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
-import 'package:worksphere_app/core/auth/session_manager.dart';
 
 class ApiResponse<T> {
   const ApiResponse({
@@ -266,7 +265,7 @@ class ApiClient {
     }
 
     final T data = decoder == null
-        ? (json as T?)
+        ? (json as T)
         : decoder(json);
 
     return ApiResponse<T>(
@@ -340,7 +339,10 @@ class ApiClient {
           return message.toString();
         }
       }
-    } catch (_) {}
+    } on FormatException {
+      // Proxy and gateway failures can return plain text or HTML instead of
+      // the JSON error envelope used by the API.
+    }
     return body;
   }
 

@@ -70,7 +70,7 @@ async function handleSensorUpdate(req: NextRequest) {
     }, { status: 200 });
 }
 
-async function handleStatusRequest(req: NextRequest) {
+async function handleStatusRequest(_req: NextRequest) {
     const statuses = orchestrator.getAllZoneStatuses();
     const activePurges = hvacProtocol.getActiveCommands();
 

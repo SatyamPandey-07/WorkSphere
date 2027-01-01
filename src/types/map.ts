@@ -48,6 +48,9 @@ export interface MapMarker {
   outletLocations?: string[];
   hasNoMusic?: boolean;
   hasQuietZone?: boolean;
+  hasAncHeadsetRental?: boolean;
+  lighting?: string;
+  powerTypes?: string[];
 
   isClaimed?: boolean;
   ownerId?: string | null;

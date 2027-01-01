@@ -19,7 +19,7 @@ async function sendUnlockSignalToHub(lockerId: string, rentalId: string): Promis
 }
 
 // Mock Token Verification
-async function verifyToken(token: string, lockerId: string): Promise<{ valid: boolean; rentalId?: string; userId?: string }> {
+async function verifyToken(token: string, _lockerId: string): Promise<{ valid: boolean; rentalId?: string; userId?: string }> {
     // In reality, call SmartLockProtocol.verifyToken
     if (token.startsWith('mock-token-')) {
         const parts = token.split('-');

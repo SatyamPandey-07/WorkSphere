@@ -1,9 +1,30 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
+
+Duration? _parseRetryAfter(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+
+  final trimmedValue = value.trim();
+  final seconds = int.tryParse(trimmedValue);
+  if (seconds != null) {
+    return seconds >= 0 ? Duration(seconds: seconds) : null;
+  }
+
+  try {
+    final retryAt = HttpDate.parse(trimmedValue).toUtc();
+    final delay = retryAt.difference(DateTime.now().toUtc());
+    return delay.isNegative ? Duration.zero : delay;
+  } on HttpException {
+    return null;
+  } on FormatException {
+    return null;
+  }
+}
 
 class SolanaEscrowService {
   SolanaEscrowService({
@@ -28,10 +49,24 @@ class SolanaEscrowService {
 
   Uri get _endpoint => baseUri.replace(path: '/api/pay/solana');
 
-  Uri _statusEndpoint({
-    required String reference,
-    String? signature,
+  /// Builds a Solana Explorer link for a transaction signature.
+  /// Devnet links include the cluster query parameter; mainnet-beta is default.
+  SolanaExplorerLink explorerLinkForSignature({
+    required String signature,
+    SolanaExplorerCluster cluster = SolanaExplorerCluster.mainnetBeta,
   }) {
+    final normalizedSignature = signature.trim();
+    if (!isValidBase58Signature(normalizedSignature)) {
+      throw ArgumentError.value(
+        signature,
+        'signature',
+        'Invalid Solana transaction signature.',
+      );
+    }
+    return SolanaExplorerLink(signature: normalizedSignature, cluster: cluster);
+  }
+
+  Uri _statusEndpoint({required String reference, String? signature}) {
     final normalizedSignature = signature?.trim();
     return baseUri.replace(
       path: '/api/payments/solana/status',
@@ -88,7 +123,9 @@ class SolanaEscrowService {
 
     final deposit = UnsignedEscrowDeposit.fromJson(data);
     if (deposit.serializedTransaction.isEmpty) {
-      throw const EscrowApiException('Missing serializedTransaction in response');
+      throw const EscrowApiException(
+        'Missing serializedTransaction in response',
+      );
     }
     return deposit;
   }
@@ -135,6 +172,51 @@ class SolanaEscrowService {
       signature: signature,
       confirmed: true,
       state: state,
+    );
+  }
+
+  /// Releases a confirmed escrow after a fresh biometric/device check.
+  /// Missing or unsuccessful authentication always blocks the request.
+  Future<EscrowReleaseResult> releaseEscrow({
+    required String bookingId,
+    String? recipientWallet,
+  }) async {
+    final guard = unlockGuard;
+    if (guard == null) {
+      throw const BiometricUnlockException(
+        'Biometric authentication is required to release escrow.',
+      );
+    }
+    await guard.requireUnlock();
+
+    final response = await _client.post(
+      _endpoint,
+      headers: await _headers(),
+      body: jsonEncode(<String, dynamic>{
+        'action': 'release',
+        'bookingId': bookingId,
+        if (recipientWallet != null && recipientWallet.trim().isNotEmpty)
+          'recipientWallet': recipientWallet.trim(),
+      }),
+    );
+
+    final decoded = _decodeJsonMap(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw EscrowApiException(
+        decoded['error']?.toString() ??
+            'Failed to release escrow (HTTP ${response.statusCode})',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final data = decoded['data'];
+    if (data is! Map<String, dynamic> || data['released'] != true) {
+      throw const EscrowApiException('Malformed escrow release response');
+    }
+    return EscrowReleaseResult(
+      bookingId: (data['bookingId'] ?? bookingId).toString(),
+      signature: (data['signature'] ?? '').toString(),
+      escrowVault: (data['escrowVault'] ?? '').toString(),
     );
   }
 
@@ -254,8 +336,10 @@ class SolanaEscrowService {
     Future<void> run() async {
       final stopwatch = Stopwatch()..start();
       var attempt = 0;
-      var lastSignature =
-          signature != null && signature.trim().isNotEmpty ? signature.trim() : null;
+      var rateLimitRetries = 0;
+      var lastSignature = signature != null && signature.trim().isNotEmpty
+          ? signature.trim()
+          : null;
 
       try {
         while (!cancelled && !controller.isClosed) {
@@ -308,14 +392,69 @@ class SolanaEscrowService {
           if (cancelled || controller.isClosed) break;
 
           final decoded = _decodeJsonMap(response.body);
-          final rawStatus =
-              (decoded['status'] ?? '').toString().trim().toUpperCase();
+          final rawStatus = (decoded['status'] ?? '')
+              .toString()
+              .trim()
+              .toUpperCase();
           final responseSignature = decoded['signature']?.toString().trim();
           if (responseSignature != null && responseSignature.isNotEmpty) {
             lastSignature = responseSignature;
           }
           final slot = (decoded['slot'] as num?)?.toInt();
           final message = (decoded['message'] ?? decoded['error'])?.toString();
+
+          final isRateLimited = response.statusCode == 429 ||
+              (response.statusCode == 503 && decoded['rateLimited'] == true);
+
+          if (isRateLimited) {
+            emitStatus(
+              EscrowTransactionStatus(
+                status: EscrowTransactionPollStatus.pending,
+                reference: trimmedReference,
+                signature: lastSignature,
+                slot: slot,
+                message: message ?? 'Solana RPC rate limit reached. Retrying.',
+                attempt: attempt,
+              ),
+            );
+
+            final elapsedAfter = stopwatch.elapsed;
+            if (elapsedAfter >= effectiveTimeout ||
+                attempt >= effectiveMaxAttempts) {
+              emitStatus(
+                EscrowTransactionStatus(
+                  status: EscrowTransactionPollStatus.expired,
+                  reference: trimmedReference,
+                  signature: lastSignature,
+                  slot: slot,
+                  message: elapsedAfter >= effectiveTimeout
+                      ? 'Transaction confirmation polling timed out.'
+                      : 'Transaction confirmation polling reached maximum attempts.',
+                  attempt: attempt,
+                ),
+              );
+              break;
+            }
+
+            final retryAfter = _parseRetryAfter(
+              response.headers['retry-after'],
+            );
+            final multiplier =
+                1 << (rateLimitRetries > 10 ? 10 : rateLimitRetries);
+            final backoff = effectiveInterval * multiplier;
+            rateLimitRetries += 1;
+
+            final remainingAfter = effectiveTimeout - elapsedAfter;
+            final requestedDelay = retryAfter ?? backoff;
+            final delay = requestedDelay < remainingAfter
+                ? requestedDelay
+                : remainingAfter;
+
+            await waitForNextPoll(delay);
+            continue;
+          }
+
+          rateLimitRetries = 0;
 
           if (response.statusCode == 503 ||
               rawStatus == 'PENDING' ||

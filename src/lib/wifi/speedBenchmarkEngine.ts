@@ -355,10 +355,15 @@ export class SpeedBenchmarkRunner {
     });
 
     let dlLoadedLatency = Number(
-      (avgLatency + Math.max(3, jitter * 1.5 + (downloadMbps > 40 ? 5.2 : 12.4))).toFixed(1),
+      (
+        avgLatency +
+        Math.max(3, jitter * 1.5 + (downloadMbps > 40 ? 5.2 : 12.4))
+      ).toFixed(1),
     );
-    let ulLoadedLatency = Number(
-      (avgLatency + Math.max(4, jitter * 2.1 + (uploadMbps > 15 ? 7.8 : 16.2))).toFixed(1),
+    const ulLoadedLatency = Number(
+      (
+        avgLatency + Math.max(4, jitter * 2.1 + (uploadMbps > 15 ? 7.8 : 16.2))
+      ).toFixed(1),
     );
 
     try {
@@ -368,7 +373,9 @@ export class SpeedBenchmarkRunner {
         cache: "no-store",
         signal,
       });
-      const liveLoadedDuration = Number((performance.now() - probeStart).toFixed(1));
+      const liveLoadedDuration = Number(
+        (performance.now() - probeStart).toFixed(1),
+      );
       if (liveLoadedDuration >= avgLatency) {
         dlLoadedLatency = liveLoadedDuration;
       }

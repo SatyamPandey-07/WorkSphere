@@ -138,14 +138,14 @@ export function attachWebAudioAutoPause(
     if (doc && typeof doc.removeEventListener === "function") {
       try {
         doc.removeEventListener("visibilitychange", handleVisibility);
-      } catch (_) {}
+      } catch {}
     }
 
     if (batteryManager && typeof batteryManager.removeEventListener === "function") {
       try {
         batteryManager.removeEventListener("levelchange", handleBattery);
         batteryManager.removeEventListener("chargingchange", handleBattery);
-      } catch (_) {}
+      } catch {}
     }
   };
 

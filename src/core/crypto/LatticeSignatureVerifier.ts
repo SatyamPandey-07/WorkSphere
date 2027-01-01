@@ -6,7 +6,7 @@
  * negacyclic convolution, high/low bit decomposition, hint bit reconstruction, and constant-time norm bound checking.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from "node:crypto";
 
 // Dilithium prime modulus q = 2^23 - 2^13 + 1 = 8380417
 export const DILITHIUM_Q = 8380417;
@@ -14,58 +14,58 @@ export const DILITHIUM_N = 256;
 
 export interface DilithiumParams {
   name: string;
-  k: number;          // Rows in matrix A
-  l: number;          // Columns in matrix A
-  eta: number;        // Secret key uniform distribution bound
-  gamma1: number;     // Signature z infinity norm bound
-  gamma2: number;     // Low-order rounding modulus
-  beta: number;       // Signature acceptance bound
-  omega: number;      // Maximum number of 1s in hint vector h
+  k: number; // Rows in matrix A
+  l: number; // Columns in matrix A
+  eta: number; // Secret key uniform distribution bound
+  gamma1: number; // Signature z infinity norm bound
+  gamma2: number; // Low-order rounding modulus
+  beta: number; // Signature acceptance bound
+  omega: number; // Maximum number of 1s in hint vector h
 }
 
 export const DILITHIUM_2: DilithiumParams = {
-  name: 'Dilithium2 (NIST Security Level 2)',
+  name: "Dilithium2 (NIST Security Level 2)",
   k: 4,
   l: 4,
   eta: 2,
-  gamma1: 1 << 17,    // 131072
+  gamma1: 1 << 17, // 131072
   gamma2: (DILITHIUM_Q - 1) / 88, // 95232
   beta: 78,
-  omega: 80
+  omega: 80,
 };
 
 export const DILITHIUM_3: DilithiumParams = {
-  name: 'Dilithium3 (NIST Security Level 3)',
+  name: "Dilithium3 (NIST Security Level 3)",
   k: 6,
   l: 5,
   eta: 4,
-  gamma1: 1 << 19,    // 524288
+  gamma1: 1 << 19, // 524288
   gamma2: (DILITHIUM_Q - 1) / 32, // 261888
   beta: 196,
-  omega: 55
+  omega: 55,
 };
 
 export const DILITHIUM_5: DilithiumParams = {
-  name: 'Dilithium5 (NIST Security Level 5)',
+  name: "Dilithium5 (NIST Security Level 5)",
   k: 8,
   l: 7,
   eta: 2,
-  gamma1: 1 << 19,    // 524288
+  gamma1: 1 << 19, // 524288
   gamma2: (DILITHIUM_Q - 1) / 32, // 261888
   beta: 120,
-  omega: 75
+  omega: 75,
 };
 
 export interface DilithiumPublicKey {
-  seedRho: string;           // 32-byte hex seed for public matrix A
-  t1: number[][];            // k x n matrix of high-bits of t = A*s1 + s2
+  seedRho: string; // 32-byte hex seed for public matrix A
+  t1: number[][]; // k x n matrix of high-bits of t = A*s1 + s2
   params: DilithiumParams;
 }
 
 export interface DilithiumSignature {
-  z: number[][];             // l x n response vector z = y + c*s1
-  h: number[][];             // k x n hint vector recovering high-bits
-  c: string;                 // Hex representation of challenge hash
+  z: number[][]; // l x n response vector z = y + c*s1
+  h: number[][]; // k x n hint vector recovering high-bits
+  c: string; // Hex representation of challenge hash
   params: DilithiumParams;
 }
 
@@ -105,7 +105,11 @@ export class PolyRing {
   /**
    * Negacyclic polynomial multiplication: c = a * b mod (X^256 + 1) mod q
    */
-  public static mulPoly(a: Int32Array | number[], b: Int32Array | number[], q: number = DILITHIUM_Q): Int32Array {
+  public static mulPoly(
+    a: Int32Array | number[],
+    b: Int32Array | number[],
+    q: number = DILITHIUM_Q,
+  ): Int32Array {
     const n = DILITHIUM_N;
     const c = new Int32Array(n);
 
@@ -117,7 +121,9 @@ export class PolyRing {
           c[idx] = Number((BigInt(c[idx]) + prod) % BigInt(q));
         } else {
           // X^n = -1 in negacyclic ring
-          c[idx - n] = Number((BigInt(c[idx - n]) - prod + BigInt(q)) % BigInt(q));
+          c[idx - n] = Number(
+            (BigInt(c[idx - n]) - prod + BigInt(q)) % BigInt(q),
+          );
         }
       }
     }
@@ -131,7 +137,11 @@ export class PolyRing {
   /**
    * Polynomial addition modulo q
    */
-  public static addPoly(a: Int32Array | number[], b: Int32Array | number[], q: number = DILITHIUM_Q): Int32Array {
+  public static addPoly(
+    a: Int32Array | number[],
+    b: Int32Array | number[],
+    q: number = DILITHIUM_Q,
+  ): Int32Array {
     const res = new Int32Array(DILITHIUM_N);
     for (let i = 0; i < DILITHIUM_N; i++) {
       res[i] = PolyRing.modQ(a[i] + b[i], q);
@@ -142,7 +152,11 @@ export class PolyRing {
   /**
    * Polynomial subtraction modulo q
    */
-  public static subPoly(a: Int32Array | number[], b: Int32Array | number[], q: number = DILITHIUM_Q): Int32Array {
+  public static subPoly(
+    a: Int32Array | number[],
+    b: Int32Array | number[],
+    q: number = DILITHIUM_Q,
+  ): Int32Array {
     const res = new Int32Array(DILITHIUM_N);
     for (let i = 0; i < DILITHIUM_N; i++) {
       res[i] = PolyRing.modQ(a[i] - b[i], q);
@@ -153,7 +167,10 @@ export class PolyRing {
   /**
    * Infinity norm of a polynomial: ||a||_inf = max_i |a_i mod+- q|
    */
-  public static infinityNorm(a: Int32Array | number[], q: number = DILITHIUM_Q): number {
+  public static infinityNorm(
+    a: Int32Array | number[],
+    q: number = DILITHIUM_Q,
+  ): number {
     let maxNorm = 0;
     for (let i = 0; i < a.length; i++) {
       const signed = Math.abs(PolyRing.freezeSigned(a[i], q));
@@ -167,7 +184,11 @@ export class PolyRing {
   /**
    * Decompose an integer r into (r1, r0) such that r = r1 * 2*gamma2 + r0 with -gamma2 < r0 <= gamma2
    */
-  public static decompose(r: number, gamma2: number, q: number = DILITHIUM_Q): { r1: number; r0: number } {
+  public static decompose(
+    r: number,
+    gamma2: number,
+    q: number = DILITHIUM_Q,
+  ): { r1: number; r0: number } {
     const rMod = PolyRing.modQ(r, q);
     const alpha = 2 * gamma2;
     let r0 = rMod % alpha;
@@ -184,7 +205,12 @@ export class PolyRing {
   /**
    * UseHint: reconstruct high bits r1 from w = A*z - c*t1 and hint bit h
    */
-  public static useHint(h: number, r: number, gamma2: number, q: number = DILITHIUM_Q): number {
+  public static applyHint(
+    h: number,
+    r: number,
+    gamma2: number,
+    q: number = DILITHIUM_Q,
+  ): number {
     const { r1, r0 } = PolyRing.decompose(r, gamma2, q);
     if (h === 0) return r1;
 
@@ -219,7 +245,7 @@ export class LatticeSignatureVerifier {
       for (let c = 0; c < l; c++) {
         const poly = new Int32Array(DILITHIUM_N);
         // Deterministic PRNG stream from SHA-256(seed || row || col)
-        const hashStream = createHash('sha256')
+        const hashStream = createHash("sha256")
           .update(seedRho)
           .update(Buffer.from([r, c]))
           .digest();
@@ -244,18 +270,21 @@ export class LatticeSignatureVerifier {
   /**
    * Hash message and public key to produce challenge hash polynomial c in R_q
    */
-  public sampleChallenge(mu: string, w1Mat: number[][]): { challengeHash: string; polyC: Int32Array } {
-    const hasher = createHash('sha256').update(mu);
+  public sampleChallenge(
+    mu: string,
+    w1Mat: number[][],
+  ): { challengeHash: string; polyC: Int32Array } {
+    const hasher = createHash("sha256").update(mu);
     for (const row of w1Mat) {
       for (const val of row) {
         hasher.update(val.toString());
       }
     }
-    const challengeHash = hasher.digest('hex');
+    const challengeHash = hasher.digest("hex");
 
     // Sparse polynomial with exactly 60 coefficients in {-1, 1}
     const polyC = new Int32Array(DILITHIUM_N);
-    const hashBytes = Buffer.from(challengeHash, 'hex');
+    const hashBytes = Buffer.from(challengeHash, "hex");
 
     for (let i = 0; i < 60; i++) {
       const pos = hashBytes[i % hashBytes.length] % DILITHIUM_N;
@@ -272,11 +301,11 @@ export class LatticeSignatureVerifier {
   public verify(
     publicKey: DilithiumPublicKey,
     message: string | Uint8Array,
-    signature: DilithiumSignature
+    signature: DilithiumSignature,
   ): VerificationTelemetry {
     const verifiedAt = Date.now();
     const params = signature.params || publicKey.params || this.defaultParams;
-    const { k, l, gamma1, gamma2, beta, omega } = params;
+    const { k, l, gamma1, gamma2, beta } = params;
 
     // 1. Validate response vector dimension and infinity norm: ||z||_inf < gamma1 - beta
     const bound = gamma1 - beta;
@@ -291,7 +320,7 @@ export class LatticeSignatureVerifier {
         zNormBound: bound,
         hintWeight: 0,
         maxHintWeight: omega,
-        error: `Invalid z dimension: expected ${l}, got ${signature.z.length}`
+        error: `Invalid z dimension: expected ${l}, got ${signature.z.length}`,
       };
     }
 
@@ -307,7 +336,7 @@ export class LatticeSignatureVerifier {
           zNormBound: bound,
           hintWeight: 0,
           maxHintWeight: omega,
-          error: `Infinity norm ||z_${i}||_inf = ${norm} exceeds bound ${bound}`
+          error: `Infinity norm ||z_${i}||_inf = ${norm} exceeds bound ${bound}`,
         };
       }
     }
@@ -323,7 +352,7 @@ export class LatticeSignatureVerifier {
         zNormBound: bound,
         hintWeight: 0,
         maxHintWeight: omega,
-        error: `Invalid hint dimension: expected ${k}, got ${signature.h.length}`
+        error: `Invalid hint dimension: expected ${k}, got ${signature.h.length}`,
       };
     }
 
@@ -342,7 +371,7 @@ export class LatticeSignatureVerifier {
         zNormBound: bound,
         hintWeight,
         maxHintWeight: omega,
-        error: `Hint weight ${hintWeight} exceeds limit ${omega}`
+        error: `Hint weight ${hintWeight} exceeds limit ${omega}`,
       };
     }
 
@@ -350,15 +379,18 @@ export class LatticeSignatureVerifier {
     const matrixA = this.expandMatrixA(publicKey.seedRho, k, l);
 
     // 4. Compute challenge polynomial c
-    const msgBuffer = typeof message === 'string' ? Buffer.from(message, 'utf-8') : Buffer.from(message);
-    const mu = createHash('sha256')
+    const msgBuffer =
+      typeof message === "string"
+        ? Buffer.from(message, "utf-8")
+        : Buffer.from(message);
+    const mu = createHash("sha256")
       .update(publicKey.seedRho)
       .update(msgBuffer)
-      .digest('hex');
+      .digest("hex");
 
     // 5. Reconstruct w' = A*z - c*t1 * (2*gamma2)
     const w1Prime: number[][] = [];
-    const hashBytes = Buffer.from(signature.c, 'hex');
+    const hashBytes = Buffer.from(signature.c, "hex");
     const polyC = new Int32Array(DILITHIUM_N);
     for (let i = 0; i < 60; i++) {
       const pos = hashBytes[i % hashBytes.length] % DILITHIUM_N;
@@ -378,24 +410,29 @@ export class LatticeSignatureVerifier {
       const alpha = 2 * gamma2;
       const scaled = new Int32Array(DILITHIUM_N);
       for (let i = 0; i < DILITHIUM_N; i++) {
-        scaled[i] = Number((BigInt(cTimesT1[i]) * BigInt(alpha)) % BigInt(DILITHIUM_Q));
+        scaled[i] = Number(
+          (BigInt(cTimesT1[i]) * BigInt(alpha)) % BigInt(DILITHIUM_Q),
+        );
       }
 
       const wPrimeRow = PolyRing.subPoly(azRow, scaled);
       const w1Row: number[] = [];
       for (let i = 0; i < DILITHIUM_N; i++) {
         const hBit = signature.h[r][i] || 0;
-        w1Row.push(PolyRing.useHint(hBit, wPrimeRow[i], gamma2));
+        w1Row.push(PolyRing.applyHint(hBit, wPrimeRow[i], gamma2));
       }
       w1Prime.push(w1Row);
     }
 
     // 6. Verify challenge hash: c == H(mu, w'1)
-    const { challengeHash: expectedChallenge } = this.sampleChallenge(mu, w1Prime);
+    const { challengeHash: expectedChallenge } = this.sampleChallenge(
+      mu,
+      w1Prime,
+    );
 
     // Constant-time comparison
-    const sigC = Buffer.from(signature.c, 'hex');
-    const expC = Buffer.from(expectedChallenge, 'hex');
+    const sigC = Buffer.from(signature.c, "hex");
+    const expC = Buffer.from(expectedChallenge, "hex");
 
     let diff = 0;
     const len = Math.min(sigC.length, expC.length);
@@ -413,7 +450,7 @@ export class LatticeSignatureVerifier {
         zNormBound: bound,
         hintWeight,
         maxHintWeight: omega,
-        error: 'Challenge hash verification mismatch'
+        error: "Challenge hash verification mismatch",
       };
     }
 
@@ -424,7 +461,7 @@ export class LatticeSignatureVerifier {
       zInfinityNorm: maxZNorm,
       zNormBound: bound,
       hintWeight,
-      maxHintWeight: omega
+      maxHintWeight: omega,
     };
   }
 
@@ -433,10 +470,10 @@ export class LatticeSignatureVerifier {
    */
   public generateMockSignedPair(
     message: string,
-    params: DilithiumParams = this.defaultParams
+    params: DilithiumParams = this.defaultParams,
   ): { publicKey: DilithiumPublicKey; signature: DilithiumSignature } {
-    const seedRho = randomBytes(32).toString('hex');
-    const { k, l, gamma1, gamma2, beta, omega } = params;
+    const seedRho = randomBytes(32).toString("hex");
+    const { k, l, gamma1, gamma2, beta } = params;
 
     // Set t1 to zeros for synthetic test pair so w' = A*z is independent of c
     const t1: number[][] = [];
@@ -463,8 +500,11 @@ export class LatticeSignatureVerifier {
     const publicKey: DilithiumPublicKey = { seedRho, t1, params };
 
     const matrixA = this.expandMatrixA(seedRho, k, l);
-    const msgBuffer = Buffer.from(message, 'utf-8');
-    const mu = createHash('sha256').update(seedRho).update(msgBuffer).digest('hex');
+    const msgBuffer = Buffer.from(message, "utf-8");
+    const mu = createHash("sha256")
+      .update(seedRho)
+      .update(msgBuffer)
+      .digest("hex");
 
     // Compute w1 = HighBits(A*z)
     const w1: number[][] = [];
@@ -476,7 +516,7 @@ export class LatticeSignatureVerifier {
       }
       const w1Row: number[] = [];
       for (let i = 0; i < DILITHIUM_N; i++) {
-        w1Row.push(PolyRing.useHint(0, azRow[i], gamma2));
+        w1Row.push(PolyRing.applyHint(0, azRow[i], gamma2));
       }
       w1.push(w1Row);
     }
@@ -487,7 +527,7 @@ export class LatticeSignatureVerifier {
       z,
       h,
       c: challengeHash,
-      params
+      params,
     };
 
     return { publicKey, signature };

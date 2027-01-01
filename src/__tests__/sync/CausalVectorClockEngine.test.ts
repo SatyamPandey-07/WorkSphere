@@ -1,7 +1,5 @@
 import {
   CausalVectorClockEngine,
-  CausalOrder,
-  CausalMessage,
 } from '../../core/sync/CausalVectorClockEngine';
 
 describe('CausalVectorClockEngine', () => {

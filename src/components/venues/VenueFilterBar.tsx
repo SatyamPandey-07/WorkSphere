@@ -57,6 +57,7 @@ export interface VenueFilterBarProps {
   onSelectCategory?: (category: string) => void;
   syncWithUrl?: boolean;
   searchQuery?: string;
+  onSearch?: (query: string) => void;
   existingSearchParams?: string;
   resultCount?: number;
   announcementDebounceMs?: number;
@@ -116,6 +117,7 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   onSelectCategory,
   syncWithUrl = true,
   searchQuery,
+  onSearch,
   existingSearchParams = "",
   resultCount,
   announcementDebounceMs = 200,
@@ -125,6 +127,43 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   onRadiusChange,
   showRadiusFilter = true,
 }) => {
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (searchRef.current) searchRef.current.value = searchQuery ?? "";
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (!onSearch) return;
+    const focusSearch = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest(
+              'input, textarea, select, [role="textbox"], [contenteditable="true"]',
+            )))
+      )
+        return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [onSearch]);
+
+  const clearSearch = () => {
+    if (!searchRef.current) return;
+    searchRef.current.value = "";
+    searchRef.current.focus();
+    onSearch?.("");
+  };
+
   const controlledSelectedIds = selectedFilters ?? selectedIds;
   const { radius: preferenceRadius, setRadius } = useSearchPreferences({
     initialRadius: propRadius,
@@ -305,6 +344,60 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       data-testid="venue-filter-bar"
       className={`flex flex-wrap items-center gap-2 ${className}`.trim()}
     >
+      {onSearch && (
+        <form
+          role="search"
+          aria-label="Venue search"
+          className="flex w-full items-center gap-2 text-sm text-slate-100"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearch(searchRef.current?.value.trim() ?? "");
+          }}
+        >
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 focus-within:ring-2 focus-within:ring-sky-400">
+            <input
+              ref={searchRef}
+              type="text"
+              role="searchbox"
+              aria-label="Search venues"
+              aria-keyshortcuts="/"
+              placeholder="Search venues"
+              defaultValue={searchQuery}
+              className="min-w-0 flex-1 bg-transparent outline-none"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  clearSearch();
+                }
+              }}
+            />
+            <kbd
+              aria-hidden="true"
+              className="rounded border border-slate-600 px-1.5 text-xs text-slate-300"
+            >
+              /
+            </kbd>
+          </label>
+          <button type="submit" className="p-2">
+            Search
+          </button>
+          <button
+            type="button"
+            aria-label="Clear venue search"
+            aria-keyshortcuts="Escape"
+            onClick={clearSearch}
+            className="flex items-center gap-1.5 p-2"
+          >
+            Clear
+            <kbd
+              aria-hidden="true"
+              className="rounded border border-slate-600 px-1.5 text-xs text-slate-300"
+            >
+              Esc
+            </kbd>
+          </button>
+        </form>
+      )}
       <span
         role="status"
         aria-live="polite"

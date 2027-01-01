@@ -123,7 +123,7 @@ describe("useBatteryStatus", () => {
   });
 
   it("registers level, charging, and dischargingTime event listeners", async () => {
-    const { result } = renderHook(() => useBatteryStatus());
+    renderHook(() => useBatteryStatus());
     await act(async () => {});
     expect(mockBattery.addEventListener).toHaveBeenCalledWith("levelchange", expect.any(Function));
     expect(mockBattery.addEventListener).toHaveBeenCalledWith("chargingchange", expect.any(Function));

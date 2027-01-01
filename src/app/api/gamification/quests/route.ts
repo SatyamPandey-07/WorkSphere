@@ -10,7 +10,7 @@ import { QuestEngine } from '@/core/gamification/QuestEngine';
 // In-memory engine for scaffold (use DB in production)
 const questEngine = new QuestEngine();
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
     try {
         const { userId } = await auth();
         if (!userId) {

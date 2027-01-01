@@ -9,8 +9,8 @@ import {
   ShieldCheck,
   RefreshCw,
 } from "lucide-react";
-import type { PassportStamp } from "@/lib/zkp/nomadProof";
-import { computeNomadSignatureFingerprint } from "@/lib/zkp/nomadProof";
+import type { PassportStamp } from "@/lib/zkp/nomadProofShared";
+import { computeNomadSignatureFingerprint } from "@/lib/zkp/nomadProofShared";
 
 export type AttestationStatus = "verified" | "pending" | "invalid";
 

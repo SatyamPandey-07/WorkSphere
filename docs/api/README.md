@@ -19,6 +19,7 @@ WorkSphere enforces per-client / per-key rate limits using Redis token buckets (
 - [Rate Limiting Architecture and Route Guide](./rate-limiting.md) — middleware flow diagrams, per-route-group limits, user tiers, Redis outage fallback, 429 payload schema, and wrapper examples for new routes.
 - [Zero-downtime web and mobile API versioning](./API_VERSIONING_ZERO_DOWNTIME.md) — current unversioned API behavior, Flutter compatibility limits, proposed client-version/deprecation headers, and rollout guidance.
 - [Redis ping latency diagnostics](./REDIS_PING_LATENCY.md) — Redis ping latency measurement, timeout behavior, diagnostic response contracts, and healthy vs. degraded thresholds.
+- [Health endpoint](./HEALTH_ENDPOINT.md) — `GET /api/health` status codes, response schema, database and Redis check behavior, and a curl example.
 - [Venue flagging API](./VENUE_FLAGGING.md) — venue flag moderation endpoint, reason length constraints, validation errors, and persistence schema.
 - [Bookings](./bookings.md)
 - [Cafe orders](./cafe-orders.md)

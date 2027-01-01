@@ -62,16 +62,16 @@ async function checkForSpam(userId: string, timestamp: number): Promise<boolean>
     return recentSubmissions > 5;
 }
 
-async function getRecentSubmissions(userId: string, since: number): Promise<number> {
+async function getRecentSubmissions(_userId: string, _since: number): Promise<number> {
     return Math.floor(Math.random() * 3);
 }
 
-async function saveMenuCorrection(data: any): Promise<{ success: boolean; id?: string }> {
+async function saveMenuCorrection(_data: any): Promise<{ success: boolean; id?: string }> {
     await new Promise(resolve => setTimeout(resolve, 100));
     return { success: true, id: crypto.randomUUID() };
 }
 
-async function updateGlobalIngredientDatabase(text: string): Promise<void> {
+async function updateGlobalIngredientDatabase(_text: string): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 50));
 }
 
@@ -87,6 +87,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ corrections }, { status: 200 });
 }
 
-async function fetchVenueCorrections(venueId: string): Promise<any[]> {
+async function fetchVenueCorrections(_venueId: string): Promise<any[]> {
     return [];
 }

@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
             success: true,
             warning: isUnsafe,
         });
-    } catch (error) {
+    } catch {
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

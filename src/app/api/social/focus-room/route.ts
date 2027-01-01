@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, userName, taskText, roomId = "global-deep-work" } = body;
+    const { userId, userName, taskText } = body;
 
     const newIntention: PeerSprintIntention = {
       id: `int-${Date.now()}`,

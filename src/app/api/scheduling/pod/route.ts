@@ -68,14 +68,14 @@ export async function POST(req: NextRequest) {
     }
 }
 
-async function fetchTeamMembers(teamId: string): Promise<any[]> {
+async function fetchTeamMembers(_teamId: string): Promise<any[]> {
     return [];
 }
 
-async function fetchAvailablePods(venueId: string, date: Date): Promise<any[]> {
+async function fetchAvailablePods(_venueId: string, _date: Date): Promise<any[]> {
     return [{ id: 'pod-1', name: 'Focus Pod A' }];
 }
 
-async function executePodBooking(venueId: string, podId: string, start: number, end: number, teamId: string): Promise<{ id: string }> {
+async function executePodBooking(_venueId: string, _podId: string, _start: number, _end: number, _teamId: string): Promise<{ id: string }> {
     return { id: crypto.randomUUID() };
 }

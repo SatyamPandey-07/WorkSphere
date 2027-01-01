@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { LuggageLockerProtocol } from '@/core/iot/LuggageLockerProtocol';
-import { P2PLuggageEscrow, EscrowState } from '@/core/trust/P2PLuggageEscrow';
+import { P2PLuggageEscrow } from '@/core/trust/P2PLuggageEscrow';
 
 const storageRequestSchema = z.object({
     guestId: z.string().uuid(),

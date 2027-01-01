@@ -8,7 +8,7 @@ import { MIN_RT60_SECONDS } from '@/lib/audio/acousticRt60Calculator';
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
-        const { venueId, zoneId, rt60, coordinates } = body;
+        const { venueId, zoneId, rt60 } = body;
 
         if (!venueId || !zoneId || typeof rt60 !== 'number' || !Number.isFinite(rt60) || rt60 <= 0) {
             return NextResponse.json({ error: 'Invalid acoustic payload' }, { status: 400 });
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
             success: true,
             message: 'Acoustic data ingested successfully',
         });
-    } catch (error) {
+    } catch {
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

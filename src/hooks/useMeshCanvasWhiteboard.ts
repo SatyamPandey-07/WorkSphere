@@ -56,6 +56,10 @@ interface _PendingNoteLease {
 
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
+ feat/flutter-venue-map-my-location-11495
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
  docs/spatial-3d-ar-shaders-11479
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
@@ -64,6 +68,7 @@ export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
 
+ main
  main
  main
 export function useMeshCanvasWhiteboard(

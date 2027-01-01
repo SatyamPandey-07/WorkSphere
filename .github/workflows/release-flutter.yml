@@ -1,4 +1,4 @@
-name: Release Flutter Companion App
+﻿name: Release Flutter Companion App
 
 on:
   push:
@@ -23,6 +23,34 @@ env:
   FLUTTER_CHANNEL: 'stable'
 
 jobs:
+  quality-gate-apps-flutter:
+    name: Pre-Build Quality Gate — apps/flutter (Analyze & Test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/flutter
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Analyze code
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
   quality-gate:
     name: Pre-Build Quality Gate (Analyze & Test)
     runs-on: ubuntu-latest
@@ -124,24 +152,24 @@ jobs:
       - name: Create GitHub Release with release binaries
         uses: softprops/action-gh-release@v3
         with:
-          name: "🏢 WorkSphere ${{ github.ref_name }} — Flutter Production Release (WoC 2027)"
+          name: "ðŸ¢ WorkSphere ${{ github.ref_name }} â€” Flutter Production Release (WoC 2027)"
           draft: false
           make_latest: true
           generate_release_notes: true
           body: |
-            ## 🏢 WorkSphere — Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine 🚀
+            ## ðŸ¢ WorkSphere â€” Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine ðŸš€
 
-            **Elite Coders Winter of Code 2027 — Flutter Multi-Platform Release**
+            **Elite Coders Winter of Code 2027 â€” Flutter Multi-Platform Release**
 
-            ### 📱 Download Android APK
+            ### ðŸ“± Download Android APK
 
             Tap an `.apk` asset below to install directly on your Android device (`.aab` bundle is also attached for Play Store distribution).
 
-            ### ⚡ Core Platform Highlights
+            ### âš¡ Core Platform Highlights
 
-            - **🤖 Multi-Agent AI Workspace Finder:** Sub-second conversational discovery across cafes, coworking spaces, and quiet libraries.
-            - **🗺️ Live Map & Eco-Routing:** Real-time walking isochrones, bicycle parking/bike-share overlays, and OpenStreetMap fallback.
-            - **📶 Wi-Fi & Acoustic Telemetry:** Interactive RSSI signal-strength heat indicator, jitter metrics, and ambient noise scoring.
-            - **🎫 NomadDeskPass & Offline Sync:** Cryptographic QR desk passcards with replay-nonce protection and offline booking drafts.
-            - **⚡ Real-Time Seat Availability & Solana Escrow:** Replayable SSE seat-hold updates and Solana escrow transaction status polling.
+            - **ðŸ¤– Multi-Agent AI Workspace Finder:** Sub-second conversational discovery across cafes, coworking spaces, and quiet libraries.
+            - **ðŸ—ºï¸ Live Map & Eco-Routing:** Real-time walking isochrones, bicycle parking/bike-share overlays, and OpenStreetMap fallback.
+            - **ðŸ“¶ Wi-Fi & Acoustic Telemetry:** Interactive RSSI signal-strength heat indicator, jitter metrics, and ambient noise scoring.
+            - **ðŸŽ« NomadDeskPass & Offline Sync:** Cryptographic QR desk passcards with replay-nonce protection and offline booking drafts.
+            - **âš¡ Real-Time Seat Availability & Solana Escrow:** Replayable SSE seat-hold updates and Solana escrow transaction status polling.
           files: dist/android/**/*

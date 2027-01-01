@@ -25,7 +25,12 @@ enum VenueAmenity {
   ///
   /// Matches venues with `hasPowerOutlets == true` or the `power-outlets`
   /// amenity label.
-  powerOutlets('power-outlets', 'Power Outlets');
+  powerOutlets('power-outlets', 'Power Outlets'),
+
+  /// Venues currently open (`open-now`).
+  ///
+  /// Matches venues where `isOpen == true`.
+  openNow('open-now', 'Open Now');
 
   const VenueAmenity(this.queryValue, this.label);
 
@@ -95,6 +100,7 @@ class SecureStorageAmenityFilterPreferencesStore
 /// - [VenueAmenity.quietZone] (`quiet-zone`)
 /// - [VenueAmenity.gigabitWifi] (`gigabit-wifi`)
 /// - [VenueAmenity.powerOutlets] (`power-outlets`)
+/// - [VenueAmenity.openNow] (`open-now`)
 ///
 /// Calling [clear] resets all active selections to an empty set, cancels any
 /// in-flight filter queries, notifies listeners, and clears saved preferences
@@ -452,6 +458,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
       case VenueAmenity.powerOutlets:
         return venue.hasPowerOutlets ??
             venue.hasAmenityLabel('power-outlets');
+      case VenueAmenity.openNow:
+        return venue.isOpen == true;
     }
   }
 }

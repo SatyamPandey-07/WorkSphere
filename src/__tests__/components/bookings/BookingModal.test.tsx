@@ -49,3 +49,38 @@ describe("BookingModal dismissal guards during in-flight submission", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("BookingModal seat availability live announcements", () => {
+  it("announces seat hold and release updates via an aria-live polite region", () => {
+    const { rerender } = render(
+      <BookingModal
+        isOpen
+        onClose={jest.fn()}
+        seatLabel="Desk A-12"
+        seatAvailabilityStatus="held"
+      />,
+    );
+
+    const liveRegion = screen.getByTestId(
+      "booking-seat-availability-live-region",
+    );
+    expect(liveRegion).toHaveAttribute("role", "status");
+    expect(liveRegion).toHaveAttribute("aria-live", "polite");
+    expect(liveRegion).toHaveAttribute("aria-atomic", "true");
+    expect(liveRegion).toHaveClass("sr-only");
+    expect(liveRegion).toHaveTextContent("Seat Desk A-12 is on hold.");
+
+    rerender(
+      <BookingModal
+        isOpen
+        onClose={jest.fn()}
+        seatLabel="Desk A-12"
+        seatAvailabilityStatus="released"
+      />,
+    );
+
+    expect(
+      screen.getByTestId("booking-seat-availability-live-region"),
+    ).toHaveTextContent("Seat Desk A-12 has been released and is available.");
+  });
+});

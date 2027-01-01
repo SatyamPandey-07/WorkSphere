@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+﻿/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -53,6 +53,8 @@ interface _PendingNoteLease {
   resolve: (granted: boolean) => void;
   timeout: ReturnType<typeof setTimeout>;
 }
+
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
 export function useMeshCanvasWhiteboard(
   canvasId: string | null,

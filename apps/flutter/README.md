@@ -12,6 +12,49 @@ flutter analyze
 flutter test
 ```
 
+## Local IDE Setup
+
+### Required SDK
+
+`pubspec.yaml` requires **Flutter 3.50.0 or newer** and **Dart 3.14.0 or newer** (both below 4.0.0). Dart ships with Flutter, so you only need to install Flutter. Check your version:
+
+```bash
+flutter --version
+```
+
+With an older SDK, `flutter pub get` fails with `version solving failed` and a message such as `worksphere_app requires SDK version >=3.14.0 <4.0.0`. Run `flutter upgrade`, or point your IDE at a newer SDK.
+
+### First-time setup
+
+From the repository root:
+
+```bash
+cd apps/flutter
+flutter pub get
+flutter analyze
+```
+
+`flutter pub get` downloads the packages and writes `.dart_tool/package_config.json`, which the Dart analysis server uses to resolve `package:` imports. That file is generated on your machine and is not committed.
+
+### Fixing `uri_does_not_exist`
+
+If the editor (`dartAnalysisLSP`) marks imports such as `package:flutter/material.dart` with `Target of URI doesn't exist`, `.dart_tool/package_config.json` is usually missing or out of date.
+
+1. Run `flutter pub get` in `apps/flutter`.
+2. Check that `apps/flutter/.dart_tool/package_config.json` now exists.
+3. Make the IDE re-read it:
+   - **VS Code** (with the Flutter extension): open the `apps/flutter` folder, then run **Dart: Restart Analysis Server** from the Command Palette. If the extension picked up the wrong SDK, run **Dart: Change SDK** or set `dart.flutterSdkPath` in your settings.
+   - **Android Studio** (with the Flutter plugin): open the `apps/flutter` folder as the project, check that the Flutter SDK path in the settings points to a supported version, then restart the IDE.
+
+If errors remain, reset the generated files and fetch the packages again:
+
+```bash
+flutter clean
+flutter pub get
+```
+
+An error that survives these steps and names a relative path (`../..`) or a package missing from `pubspec.yaml` is a wrong import in that file, not a problem with your setup. As of January 2027, `main` has five such errors: one in `lib/core/api/sse_client_test.dart` and four in `test/features/bookings/presentation/`. `flutter analyze` on `main` also reports other errors that are unrelated to IDE setup.
+
 See the [offline booking sync guide](../../docs/FLUTTER_OFFLINE_BOOKING_SYNC.md#background-scheduling-on-android-and-ios) for Android and iOS scheduling constraints and local sync checks.
 
 Pass `--dart-define=WORKSPHERE_API_BASE_URL=<url>` when targeting a custom backend environment (defaults to `https://worksphere.app`).

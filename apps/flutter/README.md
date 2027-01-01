@@ -53,7 +53,7 @@ flutter clean
 flutter pub get
 ```
 
-An error that survives these steps and names a relative path (`../..`) or a package missing from `pubspec.yaml` is a wrong import in that file, not a problem with your setup. As of January 2027, `main` has five such errors: one in `lib/core/api/sse_client_test.dart` and four in `test/features/bookings/presentation/`. `flutter analyze` on `main` also reports other errors that are unrelated to IDE setup.
+An error that survives these steps and names a relative path (`../..`) or a package missing from `pubspec.yaml` is a wrong import in that file, not a problem with your setup. As of January 2027, `main` has three such errors: one in `lib/core/api/sse_client_test.dart` and two in `test/features/bookings/presentation/pending_draft_badge_test.dart`. `flutter analyze` on `main` also reports other errors that are unrelated to IDE setup.
 
 See the [offline booking sync guide](../../docs/FLUTTER_OFFLINE_BOOKING_SYNC.md#background-scheduling-on-android-and-ios) for Android and iOS scheduling constraints and local sync checks.
 
@@ -76,7 +76,7 @@ apps/flutter/lib/
     ├── bookings/                 # Offline-first reservation queue (data/, domain/, presentation/)
     │   ├── data/                 # SqliteBookingDraftStore (sqflite), BookingSyncWorker, BookingSyncRuntime, BookingConnectivity, BookingReservationApi
     │   ├── domain/               # BookingDraft models, status enums, and date normalization
-    │   └── presentation/         # BookingReservationScreen
+    │   └── presentation/         # BookingReservationScreen, SeatHoldCountdownBadge
     ├── itinerary/                # Multi-stop day planner, stored on device (data/, domain/, presentation/)
     ├── venue_discovery/          # Venue catalog, amenity filtering, and MapLibre map view (data/, domain/, presentation/)
     ├── solana_escrow/            # Solana escrow inspection, signature copy, and payout progress UI (data/, domain/, presentation/)

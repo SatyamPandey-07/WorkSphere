@@ -15,6 +15,21 @@ import { db } from "@/lib/db";
 const ALLOWED_WAN_STATUSES = ["CONNECTED", "DISCONNECTED", "DEGRADED"] as const;
 type WanStatus = (typeof ALLOWED_WAN_STATUSES)[number];
 
+/** Fields of a MeshSession row that this route reads. */
+interface MeshSessionRecord {
+  id: string;
+  userId: string;
+  createdAt: Date;
+  contributionMb: number;
+}
+
+/** Fields of a User row that this route reads for peer display names. */
+interface MeshUserRecord {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -53,7 +68,7 @@ export async function GET(req: NextRequest) {
     }
 
     const now = new Date();
-    const activeSessions = await db.meshSession.findMany({
+    const activeSessions: MeshSessionRecord[] = await db.meshSession.findMany({
       where: {
         venueId: venue.id,
         expiresAt: { gt: now },
@@ -62,7 +77,7 @@ export async function GET(req: NextRequest) {
     });
 
     const userIds = Array.from(new Set(activeSessions.map((s) => s.userId)));
-    const users =
+    const users: MeshUserRecord[] =
       userIds.length > 0
         ? await db.user.findMany({
             where: { id: { in: userIds } },

@@ -241,6 +241,58 @@ void main() {
       expect(find.text('Closed'), findsOneWidget);
     });
 
+    testWidgets('shows eco-routing and carbon-saved badges when metadata exists',
+        (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response(
+              jsonEncode({
+                'venues': [
+                  {
+                    'id': 'eco-venue',
+                    'name': 'Eco Venue',
+                    'avgWifiSpeed': 120,
+                    'avgNoiseLevel': 44,
+                    'isOpen': true,
+                    'ecoRoute': {
+                      'mode': 'walking',
+                      'durationMinutes': 8,
+                      'co2SavedKg': 0.35,
+                    },
+                  },
+                  {
+                    'id': 'plain-venue',
+                    'name': 'Plain Venue',
+                    'avgWifiSpeed': 80,
+                    'avgNoiseLevel': 55,
+                    'isOpen': true,
+                  },
+                ],
+              }),
+              200,
+            )),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('venue_eco_route_eco-venue')), findsOneWidget);
+      expect(find.text('Walk 8 min'), findsOneWidget);
+      expect(
+        find.byKey(const Key('venue_carbon_saved_eco-venue')),
+        findsOneWidget,
+      );
+      expect(find.text('350 g CO2 saved'), findsOneWidget);
+
+      expect(find.byKey(const Key('venue_eco_route_plain-venue')), findsNothing);
+      expect(
+        find.byKey(const Key('venue_carbon_saved_plain-venue')),
+        findsNothing,
+      );
+    });
+
     testWidgets('shows error state and retries on button tap', (tester) async {
       var attempt = 0;
       final client = MockClient((_) async {

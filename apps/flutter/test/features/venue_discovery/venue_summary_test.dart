@@ -62,9 +62,49 @@ void main() {
       expect(venue.longitude, isNull);
       expect(venue.hasQuietZone, isNull);
       expect(venue.amenities, isEmpty);
+      expect(venue.ecoRouteMode, isNull);
+      expect(venue.ecoRouteDurationMinutes, isNull);
+      expect(venue.ecoCarbonSavedKg, isNull);
+      expect(venue.ecoRouteLabel, isNull);
+      expect(venue.carbonSavedLabel, isNull);
+      expect(venue.hasEcoRouteInfo, isFalse);
       expect(venue.noiseLabel, 'Noise N/A');
       expect(venue.wifiLabel, 'WiFi N/A');
       expect(venue.openStatusLabel, 'Hours N/A');
+    });
+
+    test('parses eco-routing and carbon savings metadata when available', () {
+      final venue = VenueSummary.fromJson({
+        'id': 'eco-1',
+        'name': 'Green Hub',
+        'ecoRoute': {
+          'mode': 'walking',
+          'durationSeconds': 540,
+          'co2SavedKg': 0.42,
+        },
+      });
+
+      expect(venue.ecoRouteMode, 'walking');
+      expect(venue.ecoRouteDurationMinutes, 9);
+      expect(venue.ecoCarbonSavedKg, 0.42);
+      expect(venue.ecoRouteLabel, 'Walk 9 min');
+      expect(venue.carbonSavedLabel, '420 g CO2 saved');
+      expect(venue.hasEcoRouteInfo, isTrue);
+    });
+
+    test('ignores invalid eco-routing metadata values', () {
+      final venue = VenueSummary.fromJson({
+        'id': 'eco-2',
+        'name': 'No Eco Data',
+        'ecoRouteMode': '',
+        'ecoRouteDurationMinutes': 0,
+        'co2SavedKg': -1,
+      });
+
+      expect(venue.ecoRouteMode, isNull);
+      expect(venue.ecoRouteDurationMinutes, isNull);
+      expect(venue.ecoCarbonSavedKg, isNull);
+      expect(venue.hasEcoRouteInfo, isFalse);
     });
 
     test('accepts coordinate boundaries and rejects out of range values', () {

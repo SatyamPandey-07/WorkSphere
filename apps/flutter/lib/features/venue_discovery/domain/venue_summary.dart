@@ -14,6 +14,9 @@ class VenueSummary {
     this.hasQuietZone,
     this.hasGigabitWifi,
     this.hasPowerOutlets,
+    this.ecoRouteMode,
+    this.ecoRouteDurationMinutes,
+    this.ecoCarbonSavedKg,
     this.amenities = const [],
   });
 
@@ -30,6 +33,12 @@ class VenueSummary {
   final bool? hasQuietZone;
   final bool? hasGigabitWifi;
   final bool? hasPowerOutlets;
+  /// Eco-route mode from routing metadata (e.g. walking, cycling).
+  final String? ecoRouteMode;
+  /// Estimated eco-route duration in minutes.
+  final int? ecoRouteDurationMinutes;
+  /// Estimated CO2 saved vs driving, in kg.
+  final double? ecoCarbonSavedKg;
   final List<String> amenities;
 
   bool hasAmenityLabel(String amenity) {
@@ -88,6 +97,34 @@ class VenueSummary {
       return null;
     }
 
+    final ecoRoute = json['ecoRoute'];
+    final ecoRouteMap =
+        ecoRoute is Map<String, dynamic> ? ecoRoute : const <String, dynamic>{};
+    final ecoMode = (json['ecoRouteMode'] ??
+            json['ecoCommuteMode'] ??
+            ecoRouteMap['mode'] ??
+            ecoRouteMap['transportMode'] ??
+            ecoRouteMap['type'])
+        ?.toString();
+    final ecoDurationMinutes = () {
+      final direct = toDouble(
+        json['ecoRouteDurationMinutes'] ?? ecoRouteMap['durationMinutes'],
+      );
+      if (direct != null) return direct.round();
+      final seconds = toDouble(
+        json['ecoRouteDurationSeconds'] ?? ecoRouteMap['durationSeconds'],
+      );
+      return seconds == null ? null : (seconds / 60).round();
+    }();
+    final ecoCarbonSavedKg = toDouble(
+      json['co2SavedKg'] ??
+          json['carbonSavedKg'] ??
+          json['ecoCarbonSavedKg'] ??
+          ecoRouteMap['co2SavedKg'] ??
+          ecoRouteMap['carbonSavedKg'] ??
+          ecoRouteMap['savingsKg'],
+    );
+
     return VenueSummary(
       id: (json['id'] ?? '').toString(),
       name: (json['name'] ?? 'Unnamed Venue').toString(),
@@ -116,6 +153,14 @@ class VenueSummary {
           toBool(json['hasGigabitWifi'] ?? json['gigabitWifi']),
       hasPowerOutlets:
           toBool(json['hasPowerOutlets'] ?? json['powerOutlets']),
+      ecoRouteMode: ecoMode?.trim().isEmpty == true ? null : ecoMode?.trim(),
+      ecoRouteDurationMinutes:
+          ecoDurationMinutes != null && ecoDurationMinutes > 0
+              ? ecoDurationMinutes
+              : null,
+      ecoCarbonSavedKg: ecoCarbonSavedKg != null && ecoCarbonSavedKg >= 0
+          ? ecoCarbonSavedKg
+          : null,
       amenities: List<String>.unmodifiable(amenities),
     );
   }
@@ -139,5 +184,44 @@ class VenueSummary {
   String get openStatusLabel {
     if (isOpen == null) return 'Hours N/A';
     return isOpen! ? 'Open' : 'Closed';
+  }
+
+  bool get hasEcoRouteInfo =>
+      ecoRouteMode?.trim().isNotEmpty == true ||
+      (ecoCarbonSavedKg != null && ecoCarbonSavedKg! > 0);
+
+  String? get ecoRouteLabel {
+    final mode = ecoRouteMode?.trim();
+    if (mode == null || mode.isEmpty) return null;
+    final normalized = mode.toLowerCase().replaceAll('_', '-');
+    final label = switch (normalized) {
+      'walking' || 'walk' => 'Walk',
+      'cycling' || 'cycle' || 'bike' || 'bicycle' => 'Cycle',
+      'micro-mobility' || 'micromobility' || 'scooter' || 'e-bike' => 'Eco ride',
+      'transit' => 'Transit',
+      'driving' || 'car' => 'Drive',
+      _ => mode
+          .replaceAll('-', ' ')
+          .replaceAll('_', ' ')
+          .split(' ')
+          .where((part) => part.isNotEmpty)
+          .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+          .join(' '),
+    };
+    final minutes = ecoRouteDurationMinutes;
+    return minutes == null ? label : '$label $minutes min';
+  }
+
+  String? get carbonSavedLabel {
+    final kg = ecoCarbonSavedKg;
+    if (kg == null || kg <= 0) return null;
+    final grams = kg * 1000;
+    if (grams < 1000) {
+      final roundedGrams =
+          grams >= 100 ? grams.round().toString() : grams.toStringAsFixed(0);
+      return '$roundedGrams g CO2 saved';
+    }
+    final precision = kg >= 10 ? 0 : 1;
+    return '${kg.toStringAsFixed(precision)} kg CO2 saved';
   }
 }

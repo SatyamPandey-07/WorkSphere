@@ -67,6 +67,7 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
   }
 
   Future<void> _copySignature(String signature) async {
+    HapticFeedback.lightImpact();
     await Clipboard.setData(ClipboardData(text: signature));
     if (!mounted) return;
     ScaffoldMessenger.of(context)

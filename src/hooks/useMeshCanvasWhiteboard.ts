@@ -56,10 +56,15 @@ interface _PendingNoteLease {
 
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
+ docs/spatial-3d-ar-shaders-11479
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
  fix/whiteboard-tsc-errors-11517
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
 
+ main
  main
 export function useMeshCanvasWhiteboard(
   canvasId: string | null,

@@ -3,6 +3,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+const _minimumPositiveDuration = Duration(microseconds: 1);
+
+Duration _positiveDuration(Duration duration) =>
+    duration > Duration.zero ? duration : _minimumPositiveDuration;
+
 /// A parsed Server-Sent Event frame emitted by [SseClient.events].
 class SseEvent {
   /// Creates an [SseEvent] with its [event] type, joined [data] payload, and optional [id].
@@ -44,11 +49,15 @@ class SseClient {
     http.Client? client,
     Duration inactivityTimeout = const Duration(seconds: 45),
     Duration? heartbeatTimeout,
-    this.initialReconnectDelay = const Duration(seconds: 1),
-    this.maxReconnectDelay = const Duration(seconds: 30),
+    Duration initialReconnectDelay = const Duration(seconds: 1),
+    Duration maxReconnectDelay = const Duration(seconds: 30),
   }) : assert(httpClient == null || client == null),
        _httpClient = httpClient ?? client ?? http.Client(),
-       inactivityTimeout = heartbeatTimeout ?? inactivityTimeout;
+       inactivityTimeout = _positiveDuration(
+         heartbeatTimeout ?? inactivityTimeout,
+       ),
+       initialReconnectDelay = _positiveDuration(initialReconnectDelay),
+       maxReconnectDelay = _positiveDuration(maxReconnectDelay);
 
   final Uri uri;
   final Duration initialReconnectDelay;

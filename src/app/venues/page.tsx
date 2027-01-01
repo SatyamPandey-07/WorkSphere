@@ -97,10 +97,12 @@ export default function VenuesDiscoveryPage() {
         onSelectCategory={(category) => updateFilters({ category })}
         selectedFilters={selectedFilters}
         onToggleFilter={(filterId, active) => {
-          const nextFilters = active
-            ? [...selectedFilters, filterId]
-            : selectedFilters.filter((filter) => filter !== filterId);
-          updateFilters({ amenities: Array.from(new Set(nextFilters)) });
+          updateFilters((prev) => {
+            const nextFilters = active
+              ? [...prev.amenities, filterId]
+              : prev.amenities.filter((filter) => filter !== filterId);
+            return { amenities: Array.from(new Set(nextFilters)) };
+          });
         }}
         resultCount={filteredVenues.length}
         announcementDebounceMs={250}

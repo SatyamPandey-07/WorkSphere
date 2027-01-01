@@ -400,4 +400,51 @@ describe("VenueFilterBar", () => {
     const monitorButtons = screen.getAllByText(/External Monitor/i);
     expect(monitorButtons).toHaveLength(1);
   });
+
+  it("preserves existing or unsynced search query when toggling filter chips before searchQuery prop catches up (#9961)", () => {
+    const onQueryParamsChange = jest.fn();
+    render(
+      <VenueFilterBar
+        searchQuery=""
+        existingSearchParams="q=Third+Wave"
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("venue-filter-chip-dogFriendly"));
+
+    const paramsAfterChip = new URLSearchParams(
+      onQueryParamsChange.mock.lastCall?.[0],
+    );
+    expect(paramsAfterChip.get("q")).toBe("Third Wave");
+    expect(paramsAfterChip.get("amenities")).toBe("dogFriendly");
+    expect(paramsAfterChip.get("dogFriendly")).toBe("true");
+  });
+
+  it("preserves typed search input before debounce finishes and composes rapid chip toggles (#9961)", () => {
+    const onQueryParamsChange = jest.fn();
+    render(
+      <VenueFilterBar
+        searchQuery=""
+        onSearch={jest.fn()}
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search venues",
+    }) as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: "Third Wave" } });
+
+    fireEvent.click(screen.getByTestId("venue-filter-chip-dogFriendly"));
+    fireEvent.click(screen.getByTestId("venue-category-chip-cafe"));
+
+    const params = new URLSearchParams(onQueryParamsChange.mock.lastCall?.[0]);
+    expect(params.get("q")).toBe("Third Wave");
+    expect(params.get("category")).toBe("cafe");
+    expect(params.get("amenities")).toBe("dogFriendly");
+    expect(params.get("dogFriendly")).toBe("true");
+  });
 });

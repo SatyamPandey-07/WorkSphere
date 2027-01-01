@@ -4,22 +4,14 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   X,
   Radio,
-  Activity,
   Signal,
-  MapPin,
   RefreshCw,
   Search,
-  Sliders,
-  ShieldCheck,
-  Zap,
   Info,
-  ChevronRight,
-  Compass,
 } from "lucide-react";
 import { BeaconSignalBars } from "./BeaconSignalBars";
 import {
   rssiToSignalBars,
-  getSignalTier,
   getSignalQualityLabel,
   getSignalBarColors,
   calculateRssiDistance,
@@ -67,7 +59,7 @@ export function VenueBeaconDiagnosticDrawer({
   isOpen,
   onClose,
   venueName = "Current Venue",
-  venueId,
+  venueId: _venueId,
   beacons = [],
   onPingBeacons,
   className = "",
@@ -306,7 +298,6 @@ export function VenueBeaconDiagnosticDrawer({
               filteredBeacons.map((beacon) => {
                 const rssi = beacon.rssi ?? -100;
                 const bars = rssiToSignalBars(rssi);
-                const tier = getSignalTier(rssi);
                 const qualityLabel = getSignalQualityLabel(rssi);
                 const colors = getSignalBarColors(bars);
                 const distance = calculateRssiDistance(

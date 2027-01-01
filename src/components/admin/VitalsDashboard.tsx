@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
-import { Download, AlertCircle, FileSpreadsheet, FileCode, CheckCircle2 } from "lucide-react";
+import { AlertCircle, FileSpreadsheet, FileCode, CheckCircle2 } from "lucide-react";
 import { WebVitalsWidget } from "./WebVitalsWidget";
 import { RouteLatencyHeatmap } from "./RouteLatencyHeatmap";
 

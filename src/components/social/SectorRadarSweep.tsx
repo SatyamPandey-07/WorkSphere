@@ -8,7 +8,7 @@ import React, {
   useMemo,
   memo,
 } from "react";
-import { Users, ZoomIn, ZoomOut, Navigation, Eye, List, Radio } from "lucide-react";
+import { List, Radio } from "lucide-react";
 
 export type RadarRangeMeters = 100 | 500 | 1000 | 5000;
 
@@ -51,7 +51,7 @@ export const SectorRadarSweep: React.FC<SectorRadarSweepProps> = memo(({
   const [currentRange, setCurrentRange] = useState<RadarRangeMeters>(initialRange);
   const [selectedColleague, setSelectedColleague] = useState<RadarColleague | null>(null);
   const [viewMode, setViewMode] = useState<"radar" | "list">("radar");
-  const [hoveredColleague, setHoveredColleague] = useState<RadarColleague | null>(null);
+  const [hoveredColleague] = useState<RadarColleague | null>(null);
 
   // Phosphor persistence tracking: Map<colleagueId, { lastHitTimestamp: number, intensity: number }>
   const blipStateRef = useRef<Map<string, { lastHit: number; intensity: number }>>(new Map());

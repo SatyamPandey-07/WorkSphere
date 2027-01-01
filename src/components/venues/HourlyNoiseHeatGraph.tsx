@@ -1,21 +1,14 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Volume2,
-  Calendar,
-  Activity,
   Sparkles,
-  Info,
-  ChevronRight,
-  TrendingDown,
-  TrendingUp,
 } from "lucide-react";
 import {
   ResponsiveContainer,
   ComposedChart,
   Area,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -126,7 +119,7 @@ export function generateSyntheticNoiseCurve(profile: DayProfileType): HourlyNois
 
 export function HourlyNoiseHeatGraph({
   venueId,
-  venueName,
+  venueName: _venueName,
   initialProfile = "weekday",
   liveReadingDb,
   weekdayData,
@@ -135,9 +128,9 @@ export function HourlyNoiseHeatGraph({
   "data-testid": dataTestId = "hourly-noise-heat-graph",
 }: HourlyNoiseHeatGraphProps) {
   const [profile, setProfile] = useState<DayProfileType>(initialProfile);
-  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
-  const [fetchedWeekday, setFetchedWeekday] = useState<HourlyNoiseDataPoint[] | null>(null);
-  const [fetchedWeekend, setFetchedWeekend] = useState<HourlyNoiseDataPoint[] | null>(null);
+  const [, setHoveredHour] = useState<number | null>(null);
+  const [fetchedWeekday] = useState<HourlyNoiseDataPoint[] | null>(null);
+  const [fetchedWeekend] = useState<HourlyNoiseDataPoint[] | null>(null);
   const [liveSensorDb, setLiveSensorDb] = useState<number>(liveReadingDb ?? 52.4);
 
   // Fallback to synthetic curves if no props provided and fetch in progress

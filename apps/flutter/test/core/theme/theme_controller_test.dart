@@ -32,7 +32,11 @@ void main() {
     test('falls back safely to system when no theme is persisted', () async {
       final storage = FakeThemeStorage();
       final controller = ThemeController(storage: storage);
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
  feat/flutter-pending-draft-badge
+ main
 
       final loaded = await controller.loadTheme();
 
@@ -82,6 +86,9 @@ void main() {
       expect(storage.writes, ['highContrast']);
     });
 
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
     test('swallows storage write errors without crashing', () async {
       final storage = FakeThemeStorage(throwOnWrite: true);
       final controller = ThemeController(storage: storage);
@@ -91,6 +98,7 @@ void main() {
 
       expect(controller.themeMode, AppThemeMode.dark);
     });
+ main
 
 
       final loaded = await controller.loadTheme();
@@ -155,6 +163,7 @@ void main() {
     });
 
  feat/flutter-theme-persistence
+ main
     test('swallows storage write errors without crashing', () async {
       final storage = FakeThemeStorage(throwOnWrite: true);
       final controller = ThemeController(storage: storage);

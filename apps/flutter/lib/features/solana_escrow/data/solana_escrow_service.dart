@@ -1,4 +1,9 @@
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
  feat/flutter-pending-draft-badge
+ main
 
  fix/flutter-router-deep-link-hardening
 
@@ -38,7 +43,11 @@ abstract class SolanaEscrowService {
 
   /// Refunds an eligible escrow back to the nomad's wallet.
   Future<EscrowRecord> refundEscrow({required String escrowId, String? reason});
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
  feat/flutter-pending-draft-badge
+ main
 
  fix/flutter-router-deep-link-hardening
 
@@ -46,6 +55,7 @@ abstract class SolanaEscrowService {
 
  docs/flutter-venue-map-viewport-11306
 
+ main
 
 import 'dart:async';
 import 'dart:convert';
@@ -641,6 +651,8 @@ class SolanaEscrowService {
       return const {};
     }
   }
+ main
+ feat/flutter-booking-offline-notice-11217
  main
  main
  main

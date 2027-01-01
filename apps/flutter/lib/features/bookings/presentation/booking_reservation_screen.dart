@@ -22,6 +22,11 @@ class BookingReservationScreen extends StatefulWidget {
 class _BookingReservationScreenState extends State<BookingReservationScreen> {
   late bool _isOnline;
   StreamSubscription<bool>? _subscription;
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
+ feat/flutter-booking-offline-notice-11217
+
  feat/flutter-pending-draft-badge
 
   @override
@@ -32,6 +37,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       if (!mounted) return;
       setState(() => _isOnline = online);
     });
+ main
 
  fix/flutter-router-deep-link-hardening
 
@@ -46,6 +52,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
 
 
  fix/cors-vary-origin-11029
+ main
   @override
   void initState() {
     super.initState();
@@ -112,6 +119,9 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
       }
     }
  main
+ feat/flutter-booking-offline-notice-11217
+
+ main
  main
  main
   }
@@ -168,15 +178,21 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
               onPressed: _handleSubmit,
               child: Text(buttonLabel),
             ),
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
  feat/flutter-pending-draft-badge
           ],
         ),
+ main
 
  fix/flutter-router-deep-link-hardening
           ],
         ),
 
  fix/cors-vary-origin-11029
+ main
           ],
         ),
 
@@ -240,6 +256,9 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
                 draft.status == BookingDraftStatus.conflict
             ? draft.lastError ?? 'Please review this reservation request.'
             : 'Request ${draft.idempotencyKey.substring(0, draft.idempotencyKey.length < 12 ? draft.idempotencyKey.length : 12)}',
+ main
+ feat/flutter-booking-offline-notice-11217
+
  main
  main
  main

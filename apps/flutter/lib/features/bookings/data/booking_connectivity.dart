@@ -1,4 +1,11 @@
 ﻿import 'dart:async';
+ feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
+ feat/flutter-booking-offline-notice-11217
+
+ fixflutter-router-deep-link-hardening
+
  feat/flutter-pending-draft-badge
 
 /// Contract for observing network connectivity during booking reservation flows.
@@ -40,6 +47,7 @@ class StaticBookingConnectivity extends BookingConnectivity {
   }
 
  fix/flutter-router-deep-link-hardening
+ main
 
 /// Contract for observing network connectivity during booking reservation flows.
 abstract class BookingConnectivity {
@@ -81,6 +89,7 @@ class StaticBookingConnectivity extends BookingConnectivity {
 
 
  fix/cors-vary-origin-11029
+ main
 /// Contract for observing network connectivity during booking reservation flows.
 abstract class BookingConnectivity {
   /// Current connectivity snapshot (`true` when online, `false` when offline).
@@ -132,6 +141,9 @@ bool hasBookingNetwork(List<ConnectivityResult> results) {
         result != ConnectivityResult.none &&
         result != ConnectivityResult.bluetooth,
   );
+ main
+ feat/flutter-booking-offline-notice-11217
+
  main
  main
  main

@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 
 // Mock canvas-confetti
 jest.mock("canvas-confetti", () => ({
@@ -181,7 +181,9 @@ describe("NomadPassportGallery Component & playPoapMintChime", () => {
 
         fireEvent.keyDown(window, { key: "Escape" });
 
-        expect(screen.queryByTestId("stamp-preview-modal")).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("stamp-preview-modal"),
+        ).not.toBeInTheDocument();
       });
 
       it("closes modal on backdrop click and close button click", () => {
@@ -193,14 +195,128 @@ describe("NomadPassportGallery Component & playPoapMintChime", () => {
         const closeBtn = screen.getByRole("button", { name: /close modal/i });
         fireEvent.click(closeBtn);
 
-        expect(screen.queryByTestId("stamp-preview-modal")).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("stamp-preview-modal"),
+        ).not.toBeInTheDocument();
 
         // Reopen and test backdrop click
         fireEvent.click(previewBtns[0]);
         const backdrop = screen.getByTestId("stamp-preview-modal");
         fireEvent.click(backdrop);
 
-        expect(screen.queryByTestId("stamp-preview-modal")).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId("stamp-preview-modal"),
+        ).not.toBeInTheDocument();
+      });
+    });
+
+    describe("Verification Hash Copy-to-Clipboard (Issue #11510)", () => {
+      const testStamp = {
+        stampId: "STAMP-TEST-COPY-2026",
+        badgeType: "COUNTRY_PORTUGAL" as const,
+        tierTitle: "Portugal Nomad Residency",
+        countryName: "Portugal",
+        countryCode: "PT",
+        venueName: "Lisbon Test Hub",
+        visitDate: "2026-10-10",
+        epoch: 2026,
+        issuedAt: "2026-10-10T12:00:00.000Z",
+        nullifierHash:
+          "0x9f8e7d6c5b4a3210fedcba9876543210abcdef0123456789abcdef0123456789",
+        verificationSignature: "sig-test-value",
+        svgMarkup: "",
+      };
+
+      const originalClipboard = navigator.clipboard;
+
+      afterEach(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          value: originalClipboard,
+          configurable: true,
+        });
+        jest.useRealTimers();
+      });
+
+      it("renders a copy button beside the verification hash", () => {
+        render(<NomadPassportGallery initialStamps={[testStamp]} />);
+
+        const hashEl = screen.getByTestId("passport-verification-hash");
+        const copyBtn = screen.getByTestId("copy-passport-hash-btn");
+
+        expect(hashEl).toBeInTheDocument();
+        expect(hashEl).toHaveAttribute("title", testStamp.nullifierHash);
+        expect(copyBtn).toBeInTheDocument();
+        expect(copyBtn).toHaveAttribute("type", "button");
+        expect(copyBtn).toHaveAttribute("aria-label", "Copy verification hash");
+        expect(copyBtn).toHaveTextContent("Copy");
+      });
+
+      it("copies the exact full hash, shows 'Copied!', and resets after 2 seconds", async () => {
+        jest.useFakeTimers();
+        const writeText = jest.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText },
+          configurable: true,
+        });
+
+        render(<NomadPassportGallery initialStamps={[testStamp]} />);
+
+        const copyBtn = screen.getByTestId("copy-passport-hash-btn");
+        await act(async () => {
+          fireEvent.click(copyBtn);
+        });
+
+        expect(writeText).toHaveBeenCalledTimes(1);
+        expect(writeText).toHaveBeenCalledWith(testStamp.nullifierHash);
+        expect(copyBtn).toHaveTextContent("Copied!");
+        expect(copyBtn).toHaveAttribute(
+          "aria-label",
+          "Verification hash copied to clipboard",
+        );
+        expect(
+          screen.getByText("Verification hash copied to clipboard."),
+        ).toBeInTheDocument();
+
+        act(() => {
+          jest.advanceTimersByTime(2000);
+        });
+
+        expect(copyBtn).toHaveTextContent("Copy");
+        expect(copyBtn).not.toHaveTextContent("Copied!");
+        expect(copyBtn).toHaveAttribute("aria-label", "Copy verification hash");
+      });
+
+      it("handles clipboard API rejection gracefully without showing success", async () => {
+        const consoleErrorSpy = jest
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        const writeText = jest
+          .fn()
+          .mockRejectedValue(new Error("Permission denied"));
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText },
+          configurable: true,
+        });
+
+        render(<NomadPassportGallery initialStamps={[testStamp]} />);
+
+        const copyBtn = screen.getByTestId("copy-passport-hash-btn");
+        await act(async () => {
+          fireEvent.click(copyBtn);
+        });
+
+        expect(writeText).toHaveBeenCalledWith(testStamp.nullifierHash);
+        expect(copyBtn).not.toHaveTextContent("Copied!");
+        expect(copyBtn).toHaveTextContent("Copy failed");
+        expect(
+          screen.getByTestId("copy-passport-hash-error"),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          /Unable to copy the verification hash/i,
+        );
+        expect(consoleErrorSpy).toHaveBeenCalled();
+
+        consoleErrorSpy.mockRestore();
       });
     });
   });

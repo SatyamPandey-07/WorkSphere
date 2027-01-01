@@ -6,7 +6,61 @@ import 'package:worksphere_app/features/bookings/data/booking_draft_store.dart';
 import 'package:worksphere_app/features/bookings/data/booking_reservation_api.dart';
 import 'package:worksphere_app/features/bookings/domain/booking_draft.dart';
 
+/// Sends queued reservation drafts to the API when the device is online.
+///
+/// Reservations created offline are saved as drafts in a [BookingDraftStore].
+/// The worker claims drafts one at a time (oldest eligible first) under a
+/// lease, posts each with its idempotency key, and records the outcome:
+///
+/// | Result of the API call | What happens to the draft |
+/// | --- | --- |
+/// | Success | Marked `completed`. |
+/// | [BookingSyncDeferredException] | Released back to `pending` with its attempt count unchanged, and the current run stops. Used when the request cannot continue without a foreground session. |
+/// | HTTP 409 | Marked `conflict`, with the server details kept. The run continues with the next draft. |
+/// | Transient error (network error, or HTTP 408, 425, 429, 5xx) with attempts left | Rescheduled as `pending` after a backoff delay, see [retryDelayFor]. |
+/// | Permanent error, or [maxAttempts] used up | Marked `failed`. These drafts are listed in [deadLetterDrafts]. |
+///
+/// ## When it runs
+///
+/// The worker starts offline. It runs a sync when:
+///
+/// * connectivity changes from offline to online (after [connectivityDebounce]),
+/// * a draft is enqueued with [enqueueReservation] while online,
+/// * a saved retry time comes due, or
+/// * [syncNow] is called.
+///
+/// Only one sync runs at a time; overlapping calls share the running one.
+///
+/// This class is the in-app worker. The periodic background task that wakes
+/// the app is registered separately, see `BookingBackgroundTaskScheduler` and
+/// `WorkmanagerBookingScheduler` in `booking_sync_runtime.dart`.
+///
+/// ## Testing locally
+///
+/// Use an in-memory or temporary [BookingDraftStore], a fake
+/// [BookingReservationApi], and a controllable `Stream<bool>` for
+/// [connectivityChanges], and pass short delays to the constructor. See
+/// `test/features/bookings/booking_sync_worker_test.dart` for examples, and
+/// call [dispose] at the end of each test.
 class BookingSyncWorker extends ChangeNotifier {
+  /// Creates a worker and starts listening to [connectivityChanges].
+  ///
+  /// * [store] holds the queued drafts.
+  /// * [api] sends a draft to the server.
+  /// * [connectivityChanges] emits `true` when the device is online and
+  ///   `false` when it is not.
+  /// * [maxAttempts] is the number of tries before a draft is marked `failed`.
+  /// * [leaseDuration] is how long a claimed draft stays reserved for this
+  ///   worker before another worker may claim it.
+  /// * [retryBaseDelay] and [maxRetryDelay] set the retry backoff.
+  /// * [connectivityDebounce] is the pause after coming online before syncing.
+  /// * [workerId] identifies this worker in leases. A random id is used when
+  ///   it is omitted.
+  /// * [random] supplies the retry jitter and can be fixed in tests.
+  ///
+  /// Throws an [ArgumentError] if [maxAttempts] is below 1, a retry delay is
+  /// negative or a positive value under 1 ms, or [maxRetryDelay] is smaller
+  /// than [retryBaseDelay].
   BookingSyncWorker({
     required BookingDraftStore store,
     required BookingReservationApi api,
@@ -114,6 +168,7 @@ class BookingSyncWorker extends ChangeNotifier {
   int _connectivityGeneration = 0;
   String? _connectivityError;
 
+  /// A read-only copy of the drafts as of the last [refreshDrafts].
   List<BookingDraft> get drafts => List.unmodifiable(_drafts);
 
   /// Drafts that will not be retried again: they hit a permanent API error or
@@ -121,10 +176,23 @@ class BookingSyncWorker extends ChangeNotifier {
   List<BookingDraft> get deadLetterDrafts => List.unmodifiable(
     _drafts.where((draft) => draft.status == BookingDraftStatus.failed),
   );
+
+  /// Whether the last connectivity event said the device is online.
+  ///
+  /// `false` until the stream first reports online.
   bool get isOnline => _isOnline;
+
+  /// Whether a sync run is in progress.
   bool get isSyncing => _isSyncing;
+
+  /// A short message when connectivity or retry scheduling failed, or `null`.
+  ///
+  /// Cleared on the next connectivity event.
   String? get connectivityError => _connectivityError;
 
+  /// Saves [payload] as a new draft and, when online, starts a sync.
+  ///
+  /// Returns the stored draft. Throws a [StateError] after [dispose].
   Future<BookingDraft> enqueueReservation(Map<String, dynamic> payload) async {
     if (_disposed) {
       throw StateError('Cannot enqueue a reservation after disposal.');
@@ -137,6 +205,7 @@ class BookingSyncWorker extends ChangeNotifier {
     return draft;
   }
 
+  /// Reloads [drafts] from the store and notifies listeners.
   Future<void> refreshDrafts() async {
     if (_disposed) {
       return;
@@ -145,6 +214,13 @@ class BookingSyncWorker extends ChangeNotifier {
     _notifyIfAlive();
   }
 
+  /// Sends queued drafts now.
+  ///
+  /// Does nothing when the worker believes the device is offline, unless
+  /// [assumeOnline] is `true`, which marks the worker online first. Background
+  /// tasks use this because they have no connectivity stream to wait on. If a
+  /// sync is already running, returns that run's future instead of starting a
+  /// second one.
   Future<void> syncNow({bool assumeOnline = false}) {
     if (assumeOnline) {
       _isOnline = true;
@@ -363,6 +439,10 @@ class BookingSyncWorker extends ChangeNotifier {
     ).join();
   }
 
+  /// Stops timers and the connectivity subscription.
+  ///
+  /// A sync that is already running stops at its next check, and later
+  /// [enqueueReservation] calls throw.
   @override
   void dispose() {
     _disposed = true;

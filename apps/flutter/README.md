@@ -77,6 +77,7 @@ apps/flutter/lib/
     │   ├── data/                 # SqliteBookingDraftStore (sqflite), BookingSyncWorker, BookingSyncRuntime, BookingConnectivity, BookingReservationApi
     │   ├── domain/               # BookingDraft models, status enums, and date normalization
     │   └── presentation/         # BookingReservationScreen
+    ├── itinerary/                # Multi-stop day planner, stored on device (data/, domain/, presentation/)
     ├── venue_discovery/          # Venue catalog, amenity filtering, and MapLibre map view (data/, domain/, presentation/)
     ├── solana_escrow/            # Solana escrow inspection, signature copy, and payout progress UI (data/, domain/, presentation/)
     └── settings/                 # App preferences and session/theme settings screens (presentation/)

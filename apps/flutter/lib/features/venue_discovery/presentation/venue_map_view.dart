@@ -96,7 +96,8 @@ class _VenueMapViewState extends State<VenueMapView> {
     if (mounted) {
       final selected = _venueMapController.selectedVenues;
       if (selected.isNotEmpty &&
-          !selected.every((venue) => _venueMapController.venues.any((v) => v.id == venue.id))) {
+          !selected.every((venue) =>
+              _venueMapController.venues.any((v) => v.id == venue.id))) {
         _venueMapController.clearSelection();
         return;
       }
@@ -108,8 +109,10 @@ class _VenueMapViewState extends State<VenueMapView> {
   void _onAmenityFiltersChanged() {
     if (mounted) {
       final selected = _venueMapController.selectedVenues;
-      final visible = widget.amenityFilterController.filterVenues(_venueMapController.venues);
-      if (selected.isNotEmpty && !selected.every((venue) => visible.any((v) => v.id == venue.id))) {
+      final visible = widget.amenityFilterController
+          .filterVenues(_venueMapController.venues);
+      if (selected.isNotEmpty &&
+          !selected.every((venue) => visible.any((v) => v.id == venue.id))) {
         _venueMapController.clearSelection();
       }
       setState(() {});
@@ -319,8 +322,10 @@ class _VenueMapViewState extends State<VenueMapView> {
       return const SizedBox.shrink();
     }
 
-    final selectedIds = _venueMapController.selectedVenues.map((v) => v.id).toSet();
-    final isSelected = cluster.venues.any((venue) => selectedIds.contains(venue.id));
+    final selectedIds =
+        _venueMapController.selectedVenues.map((v) => v.id).toSet();
+    final isSelected =
+        cluster.venues.any((venue) => selectedIds.contains(venue.id));
 
     return Positioned(
       left: position.dx - 22,

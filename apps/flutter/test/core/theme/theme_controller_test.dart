@@ -32,6 +32,66 @@ void main() {
     test('falls back safely to system when no theme is persisted', () async {
       final storage = FakeThemeStorage();
       final controller = ThemeController(storage: storage);
+ feat/flutter-pending-draft-badge
+
+      final loaded = await controller.loadTheme();
+
+      expect(loaded, AppThemeMode.system);
+      expect(controller.themeMode, AppThemeMode.system);
+      expect(controller.isInitialized, isTrue);
+    });
+
+    test('restores persisted dark and highContrast themes on initialization', () async {
+      final darkController = ThemeController(storage: FakeThemeStorage(initialValue: 'dark'));
+      await darkController.loadTheme();
+      expect(darkController.themeMode, AppThemeMode.dark);
+
+      final hcController = ThemeController(storage: FakeThemeStorage(initialValue: 'highContrast'));
+      await hcController.loadTheme();
+      expect(hcController.themeMode, AppThemeMode.highContrast);
+    });
+
+    test('falls back safely on invalid value or storage read error', () async {
+      final invalidController = ThemeController(
+        storage: FakeThemeStorage(initialValue: 'neon_mode'),
+        defaultTheme: AppThemeMode.light,
+      );
+      await invalidController.loadTheme();
+      expect(invalidController.themeMode, AppThemeMode.light);
+
+      final errorController = ThemeController(
+        storage: FakeThemeStorage(throwOnRead: true),
+        defaultTheme: AppThemeMode.system,
+      );
+      await errorController.loadTheme();
+      expect(errorController.themeMode, AppThemeMode.system);
+    });
+
+    test('updates UI immediately and persists asynchronously without blocking', () async {
+      final storage = FakeThemeStorage();
+      final controller = ThemeController(storage: storage);
+
+      var notified = 0;
+      controller.addListener(() => notified++);
+
+      await controller.setTheme(AppThemeMode.highContrast);
+      expect(controller.themeMode, AppThemeMode.highContrast);
+      expect(notified, 1);
+
+      await Future<void>.delayed(Duration.zero);
+      expect(storage.writes, ['highContrast']);
+    });
+
+    test('swallows storage write errors without crashing', () async {
+      final storage = FakeThemeStorage(throwOnWrite: true);
+      final controller = ThemeController(storage: storage);
+
+      await controller.setTheme(AppThemeMode.dark);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.themeMode, AppThemeMode.dark);
+    });
+
 
       final loaded = await controller.loadTheme();
 
@@ -167,6 +227,7 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+ main
  main
  main
  main

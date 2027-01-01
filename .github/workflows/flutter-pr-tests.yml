@@ -1,0 +1,36 @@
+name: Flutter Venue Loading Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/flutter/**'
+      - '.github/workflows/flutter-pr-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  venue-loading-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/flutter
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed test/features/venue_discovery/venue_discovery_loading_test.dart
+
+      - name: Run venue loading widget tests
+        run: flutter test test/features/venue_discovery/venue_discovery_loading_test.dart

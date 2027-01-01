@@ -37,6 +37,20 @@ class BookingSyncWorker extends ChangeNotifier {
         'must not be negative',
       );
     }
+    // Retry times are stored in whole milliseconds, so a positive delay below
+    // 1 ms would silently become an immediate retry.
+    for (final (value, name) in [
+      (retryBaseDelay, 'retryBaseDelay'),
+      (maxRetryDelay, 'maxRetryDelay'),
+    ]) {
+      if (value > Duration.zero && value < const Duration(milliseconds: 1)) {
+        throw ArgumentError.value(
+          value,
+          name,
+          'must be zero or at least 1 millisecond',
+        );
+      }
+    }
     if (maxRetryDelay < retryBaseDelay) {
       throw ArgumentError.value(
         maxRetryDelay,

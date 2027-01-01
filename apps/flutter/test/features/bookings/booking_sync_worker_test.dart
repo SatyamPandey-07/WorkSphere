@@ -468,6 +468,25 @@ void main() {
         ),
         throwsArgumentError,
       );
+      // Retry times are stored in whole milliseconds.
+      expect(
+        () => build(base: const Duration(microseconds: 500)),
+        throwsArgumentError,
+      );
+      expect(
+        () => build(
+          base: Duration.zero,
+          cap: const Duration(microseconds: 500),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        build(
+          base: const Duration(milliseconds: 1),
+          cap: const Duration(milliseconds: 1),
+        ).retryDelayFor(1),
+        const Duration(milliseconds: 1),
+      );
     });
   });
 

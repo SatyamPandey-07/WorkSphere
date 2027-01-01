@@ -6,9 +6,10 @@
  * target equation, verified in constant time over BN254.
  */
 
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes } from "crypto";
 
-export const SUBVECTOR_PRIME = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
+export const SUBVECTOR_PRIME =
+  21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 
 /**
  * Field arithmetic helper over BN254.
@@ -29,10 +30,15 @@ export class SubvectorFieldMath {
     return res >= 0n ? res : res + p;
   }
 
-  public static exp(base: bigint, exponent: bigint, p: bigint = SUBVECTOR_PRIME): bigint {
+  public static exp(
+    base: bigint,
+    exponent: bigint,
+    p: bigint = SUBVECTOR_PRIME,
+  ): bigint {
     let res = 1n;
     let b = ((base % p) + p) % p;
-    let e = exponent < 0n ? (exponent % (p - 1n)) + (p - 1n) : exponent % (p - 1n);
+    let e =
+      exponent < 0n ? (exponent % (p - 1n)) + (p - 1n) : exponent % (p - 1n);
     while (e > 0n) {
       if (e & 1n) res = (res * b) % p;
       b = (b * b) % p;
@@ -43,18 +49,21 @@ export class SubvectorFieldMath {
 
   public static inv(val: bigint, p: bigint = SUBVECTOR_PRIME): bigint {
     const v = ((val % p) + p) % p;
-    if (v === 0n) throw new Error('SubvectorFieldMath: Division by zero');
+    if (v === 0n) throw new Error("SubvectorFieldMath: Division by zero");
     return this.exp(v, p - 2n, p);
   }
 
-  public static hashToScalar(data: string, p: bigint = SUBVECTOR_PRIME): bigint {
-    const h = createHash('sha256').update(data).digest('hex');
-    return BigInt('0x' + h) % p;
+  public static hashToScalar(
+    data: string,
+    p: bigint = SUBVECTOR_PRIME,
+  ): bigint {
+    const h = createHash("sha256").update(data).digest("hex");
+    return BigInt("0x" + h) % p;
   }
 
   public static randomScalar(p: bigint = SUBVECTOR_PRIME): bigint {
     const b = randomBytes(32);
-    let val = BigInt('0x' + b.toString('hex')) % p;
+    const val = BigInt("0x" + b.toString("hex")) % p;
     return val === 0n ? 1n : val;
   }
 }
@@ -118,9 +127,12 @@ export class SubvectorAggregationProver {
   public setup(dimension: number): SubvectorCommitmentKey {
     const generators: bigint[] = new Array(dimension);
     for (let i = 0; i < dimension; i++) {
-      generators[i] = SubvectorFieldMath.hashToScalar(`subvector_gen_G_${i}`, this.prime);
+      generators[i] = SubvectorFieldMath.hashToScalar(
+        `subvector_gen_G_${i}`,
+        this.prime,
+      );
     }
-    const h = SubvectorFieldMath.hashToScalar('subvector_gen_H', this.prime);
+    const h = SubvectorFieldMath.hashToScalar("subvector_gen_H", this.prime);
     return {
       generators,
       h,
@@ -133,12 +145,18 @@ export class SubvectorAggregationProver {
    */
   public commitVector(vector: bigint[], blinding: bigint = 0n): bigint {
     if (vector.length > this.key.dimension) {
-      throw new Error(`Vector length ${vector.length} exceeds key dimension ${this.key.dimension}`);
+      throw new Error(
+        `Vector length ${vector.length} exceeds key dimension ${this.key.dimension}`,
+      );
     }
 
     let commitment = SubvectorFieldMath.mul(blinding, this.key.h, this.prime);
     for (let i = 0; i < vector.length; i++) {
-      const term = SubvectorFieldMath.mul(vector[i], this.key.generators[i], this.prime);
+      const term = SubvectorFieldMath.mul(
+        vector[i],
+        this.key.generators[i],
+        this.prime,
+      );
       commitment = SubvectorFieldMath.add(commitment, term, this.prime);
     }
     return commitment;
@@ -147,9 +165,13 @@ export class SubvectorAggregationProver {
   /**
    * Commits to subvector elements placed at their respective indices.
    */
-  public commitSubvector(subvector: bigint[], indices: number[], blinding: bigint = 0n): bigint {
+  public commitSubvector(
+    subvector: bigint[],
+    indices: number[],
+    blinding: bigint = 0n,
+  ): bigint {
     if (subvector.length !== indices.length) {
-      throw new Error('Subvector length must equal indices length');
+      throw new Error("Subvector length must equal indices length");
     }
 
     let commitment = SubvectorFieldMath.mul(blinding, this.key.h, this.prime);
@@ -158,7 +180,11 @@ export class SubvectorAggregationProver {
       if (idx < 0 || idx >= this.key.dimension) {
         throw new Error(`Index ${idx} out of range [0, ${this.key.dimension})`);
       }
-      const term = SubvectorFieldMath.mul(subvector[k], this.key.generators[idx], this.prime);
+      const term = SubvectorFieldMath.mul(
+        subvector[k],
+        this.key.generators[idx],
+        this.prime,
+      );
       commitment = SubvectorFieldMath.add(commitment, term, this.prime);
     }
     return commitment;
@@ -172,13 +198,13 @@ export class SubvectorAggregationProver {
     vector: bigint[],
     indices: number[],
     weights: bigint[],
-    blinding: bigint = 0n
+    blinding: bigint = 0n,
   ): SubvectorAggregationProof {
     if (vector.length > this.key.dimension) {
-      throw new Error('Vector exceeds dimension');
+      throw new Error("Vector exceeds dimension");
     }
     if (indices.length !== weights.length) {
-      throw new Error('Indices and weights lengths must match');
+      throw new Error("Indices and weights lengths must match");
     }
 
     const subvector = indices.map((idx) => vector[idx]);
@@ -189,12 +215,16 @@ export class SubvectorAggregationProver {
       aggregateClaim = SubvectorFieldMath.add(
         aggregateClaim,
         SubvectorFieldMath.mul(weights[k], subvector[k], this.prime),
-        this.prime
+        this.prime,
       );
     }
 
     // Subvector commitment (same blinding as vector for the common elements)
-    const subvectorCommitment = this.commitSubvector(subvector, indices, blinding);
+    const subvectorCommitment = this.commitSubvector(
+      subvector,
+      indices,
+      blinding,
+    );
     const vectorCommitment = this.commitVector(vector, blinding);
 
     // Fiat-Shamir challenge point
@@ -202,9 +232,9 @@ export class SubvectorAggregationProver {
       vectorCommitment.toString(16),
       subvectorCommitment.toString(16),
       aggregateClaim.toString(16),
-      indices.join(','),
-      weights.join(','),
-    ].join('|');
+      indices.join(","),
+      weights.join(","),
+    ].join("|");
     const challenge = SubvectorFieldMath.hashToScalar(transcript, this.prime);
 
     // Evaluation point derived from challenge
@@ -212,11 +242,23 @@ export class SubvectorAggregationProver {
 
     // Quotient polynomial proof: difference commitment (C_vec - C_sub)
     // C_diff = sum_{j not in indices} v_j * G_j
-    const quotientProof = SubvectorFieldMath.sub(vectorCommitment, subvectorCommitment, this.prime);
+    const quotientProof = SubvectorFieldMath.sub(
+      vectorCommitment,
+      subvectorCommitment,
+      this.prime,
+    );
 
     // Inner product proof evaluation
-    const evaluationClaim = SubvectorFieldMath.mul(aggregateClaim, challenge, this.prime);
-    const aggregateInnerProductProof = SubvectorFieldMath.add(aggregateClaim, challenge, this.prime);
+    const evaluationClaim = SubvectorFieldMath.mul(
+      aggregateClaim,
+      challenge,
+      this.prime,
+    );
+    const aggregateInnerProductProof = SubvectorFieldMath.add(
+      aggregateClaim,
+      challenge,
+      this.prime,
+    );
 
     return {
       subvectorCommitment,
@@ -233,12 +275,21 @@ export class SubvectorAggregationProver {
    */
   public verifySubvectorAggregation(
     statement: SubvectorAggregationStatement,
-    proof: SubvectorAggregationProof
+    proof: SubvectorAggregationProof,
   ): SubvectorVerificationResult {
-    const { vectorCommitment, indices, claimedValues, weights, aggregateClaim } = statement;
+    const {
+      vectorCommitment,
+      indices,
+      claimedValues,
+      weights,
+      aggregateClaim,
+    } = statement;
 
-    if (indices.length !== claimedValues.length || indices.length !== weights.length) {
-      return { isValid: false, reason: 'Dimension mismatch in statement' };
+    if (
+      indices.length !== claimedValues.length ||
+      indices.length !== weights.length
+    ) {
+      return { isValid: false, reason: "Dimension mismatch in statement" };
     }
 
     // 1. Verify that claimed aggregate inner product matches claimed values
@@ -247,46 +298,75 @@ export class SubvectorAggregationProver {
       computedAggregate = SubvectorFieldMath.add(
         computedAggregate,
         SubvectorFieldMath.mul(weights[k], claimedValues[k], this.prime),
-        this.prime
+        this.prime,
       );
     }
 
-    if (computedAggregate !== ((aggregateClaim % this.prime) + this.prime) % this.prime) {
-      return { isValid: false, reason: 'Claimed inner product does not match weights and values' };
+    if (
+      computedAggregate !==
+      ((aggregateClaim % this.prime) + this.prime) % this.prime
+    ) {
+      return {
+        isValid: false,
+        reason: "Claimed inner product does not match weights and values",
+      };
     }
 
     // 2. Reconstruct subvector commitment from claimed values
-    const expectedSubvectorCommitment = this.commitSubvector(claimedValues, indices, 0n);
+    const expectedSubvectorCommitment = this.commitSubvector(
+      claimedValues,
+      indices,
+      0n,
+    );
+    if (expectedSubvectorCommitment !== proof.subvectorCommitment) {
+      return {
+        isValid: false,
+        reason: "Subvector commitment does not match claimed values",
+      };
+    }
 
     // 3. Verify Fiat-Shamir challenge derivation
     const transcript = [
       vectorCommitment.toString(16),
       proof.subvectorCommitment.toString(16),
       aggregateClaim.toString(16),
-      indices.join(','),
-      weights.join(','),
-    ].join('|');
-    const expectedChallenge = SubvectorFieldMath.hashToScalar(transcript, this.prime);
+      indices.join(","),
+      weights.join(","),
+    ].join("|");
+    const expectedChallenge = SubvectorFieldMath.hashToScalar(
+      transcript,
+      this.prime,
+    );
 
     if (proof.fiatShamirChallenge !== expectedChallenge) {
-      return { isValid: false, reason: 'Fiat-Shamir challenge mismatch' };
+      return { isValid: false, reason: "Fiat-Shamir challenge mismatch" };
     }
 
     // 4. Verify quotient relation: C_vec == C_sub + QuotientProof
     const reconstructedVectorComm = SubvectorFieldMath.add(
       proof.subvectorCommitment,
       proof.quotientProof,
-      this.prime
+      this.prime,
     );
 
     if (reconstructedVectorComm !== vectorCommitment) {
-      return { isValid: false, reason: 'Vector decomposition relation violated' };
+      return {
+        isValid: false,
+        reason: "Vector decomposition relation violated",
+      };
     }
 
     // 5. Verify inner product evaluation claim: claim * challenge == evaluationClaim
-    const expectedEvalClaim = SubvectorFieldMath.mul(aggregateClaim, proof.fiatShamirChallenge, this.prime);
+    const expectedEvalClaim = SubvectorFieldMath.mul(
+      aggregateClaim,
+      proof.fiatShamirChallenge,
+      this.prime,
+    );
     if (proof.evaluationClaim !== expectedEvalClaim) {
-      return { isValid: false, reason: 'Evaluation claim algebraic check failed' };
+      return {
+        isValid: false,
+        reason: "Evaluation claim algebraic check failed",
+      };
     }
 
     return {

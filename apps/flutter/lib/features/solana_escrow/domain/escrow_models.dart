@@ -86,6 +86,18 @@ class EscrowSettlementResult {
   final String state;
 }
 
+class EscrowReleaseResult {
+  const EscrowReleaseResult({
+    required this.bookingId,
+    required this.signature,
+    required this.escrowVault,
+  });
+
+  final String bookingId;
+  final String signature;
+  final String escrowVault;
+}
+
 enum EscrowTransactionPollStatus {
   pending,
   confirmed,

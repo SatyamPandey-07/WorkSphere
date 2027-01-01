@@ -5,14 +5,12 @@
  * and multi-page expense summary PDF generation.
  */
 
-import { CsvBuilder, escapeCSVField } from "../csvBuilder";
+import { CsvBuilder } from "../csvBuilder";
 import {
   PdfDocumentBuilder,
-  drawSafeText,
   safeText,
-  sanitizeMathSymbols,
 } from "../pdfBuilder";
-import { rgb, breakTextIntoLines } from "pdf-lib";
+import { rgb } from "pdf-lib";
 
 export interface ExportableBooking {
   id: string;

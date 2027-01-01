@@ -13,6 +13,11 @@ import {
   CrdtDeltaSyncSession,
   OfflineCanvasProvider,
 } from "@/lib/crdt/canvasProvider";
+import {
+  InMemorySnapshotStorage,
+  SnapshotManager,
+  computeSnapshotChecksum,
+} from "@/lib/crdt/snapshotManager";
 
 function buildDrawingVectorUpdate(strokeCount: number): Uint8Array {
   const doc = new Y.Doc();
@@ -40,6 +45,140 @@ function buildDrawingVectorUpdate(strokeCount: number): Uint8Array {
 }
 
 describe("CRDT state-vector delta compression (#9440)", () => {
+  it("merges a small binary state-vector diff into the prior checkpoint", async () => {
+    const doc = new Y.Doc();
+    const nodes = doc.getMap<number>("nodes");
+    for (let i = 0; i < 100; i++) nodes.set(`node-${i}`, i);
+
+    const storage = new InMemorySnapshotStorage();
+    const manager = new SnapshotManager({
+      doc,
+      roomId: "incremental-snapshot-diff",
+      storage,
+      intervalMs: 0,
+      compressSnapshots: false,
+    });
+    const checkpoint = await manager.compact();
+    const saveSnapshot = jest.spyOn(storage, "saveSnapshot");
+
+    nodes.set("node-100", 100);
+    const diff = Y.encodeStateAsUpdate(doc, checkpoint.stateVector);
+    const fullUpdate = Y.encodeStateAsUpdate(doc);
+    expect(diff.byteLength).toBeLessThan(fullUpdate.byteLength);
+
+    const nextCheckpoint = await manager.compact();
+    expect(nextCheckpoint.update).toEqual(
+      Y.mergeUpdates([checkpoint.update, diff]),
+    );
+    expect(saveSnapshot).not.toHaveBeenCalled();
+    expect(await storage.listDeltas("incremental-snapshot-diff")).toHaveLength(
+      1,
+    );
+
+    const restored = new Y.Doc();
+    const restoredManager = new SnapshotManager({
+      doc: restored,
+      roomId: "incremental-snapshot-diff",
+      storage,
+      intervalMs: 0,
+    });
+    await restoredManager.recover();
+    expect(restored.getMap("nodes").size).toBe(101);
+    expect(restored.getMap("nodes").get("node-100")).toBe(100);
+
+    await restoredManager.destroy();
+    await manager.destroy();
+    doc.destroy();
+  });
+
+  it("rebuilds a full snapshot when the stored checkpoint state vector differs", async () => {
+    const doc = new Y.Doc();
+    doc.getMap("nodes").set("local", "checkpoint");
+    const storage = new InMemorySnapshotStorage();
+    const manager = new SnapshotManager({
+      doc,
+      roomId: "snapshot-version-mismatch",
+      storage,
+      intervalMs: 0,
+      compressSnapshots: false,
+    });
+    await manager.compact();
+
+    const incompatibleDoc = new Y.Doc();
+    incompatibleDoc.getMap("nodes").set("stale", "incompatible checkpoint");
+    const incompatibleUpdate = Y.encodeStateAsUpdate(incompatibleDoc);
+    await storage.saveSnapshot({
+      roomId: "snapshot-version-mismatch",
+      update: incompatibleUpdate,
+      stateVector: Y.encodeStateVector(incompatibleDoc),
+      checksum: computeSnapshotChecksum(incompatibleUpdate),
+      opsAtSnapshot: 1,
+      createdAt: Date.now(),
+    });
+
+    doc.getMap("nodes").set("local-latest", "current document");
+    const expectedFullUpdate = Y.encodeStateAsUpdate(doc);
+    const rebuilt = await manager.compact();
+
+    expect(rebuilt.update).toEqual(expectedFullUpdate);
+    expect(await storage.listDeltas("snapshot-version-mismatch")).toHaveLength(
+      0,
+    );
+    const restored = new Y.Doc();
+    Y.applyUpdate(restored, rebuilt.update);
+    expect(restored.getMap("nodes").get("local-latest")).toBe(
+      "current document",
+    );
+    expect(restored.getMap("nodes").has("stale")).toBe(false);
+
+    restored.destroy();
+    incompatibleDoc.destroy();
+    await manager.destroy();
+    doc.destroy();
+  });
+
+  it("rebuilds an unchanged live document when its stored checkpoint was replaced", async () => {
+    const doc = new Y.Doc();
+    doc.getMap("nodes").set("local", "checkpoint");
+    const storage = new InMemorySnapshotStorage();
+    const manager = new SnapshotManager({
+      doc,
+      roomId: "replaced-snapshot-checkpoint",
+      storage,
+      intervalMs: 0,
+      compressSnapshots: false,
+    });
+    await manager.compact();
+
+    const replacementDoc = new Y.Doc();
+    replacementDoc.getMap("nodes").set("replacement", "stale");
+    const replacementUpdate = Y.encodeStateAsUpdate(replacementDoc);
+    await storage.saveSnapshot({
+      roomId: "replaced-snapshot-checkpoint",
+      update: replacementUpdate,
+      stateVector: Y.encodeStateVector(replacementDoc),
+      checksum: computeSnapshotChecksum(replacementUpdate),
+      opsAtSnapshot: 1,
+      createdAt: Date.now(),
+    });
+
+    const rebuilt = await manager.compact();
+    expect(rebuilt.update).toEqual(Y.encodeStateAsUpdate(doc));
+    expect(await storage.listDeltas("replaced-snapshot-checkpoint")).toHaveLength(
+      0,
+    );
+
+    const restored = new Y.Doc();
+    Y.applyUpdate(restored, rebuilt.update);
+    expect(restored.getMap("nodes").get("local")).toBe("checkpoint");
+    expect(restored.getMap("nodes").has("replacement")).toBe(false);
+
+    restored.destroy();
+    replacementDoc.destroy();
+    await manager.destroy();
+    doc.destroy();
+  });
+
   it("bypasses stream compression for payloads <= 512 bytes", async () => {
     const smallPayload = new Uint8Array(MIN_COMPRESSIBLE_BYTES);
     for (let i = 0; i < smallPayload.length; i++) {

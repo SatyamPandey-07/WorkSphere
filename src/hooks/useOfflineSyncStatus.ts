@@ -89,7 +89,6 @@ export function useOfflineSyncStatus(): OfflineSyncStatus {
 
     let disposed = false;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
-    let countRefreshTimer: ReturnType<typeof setInterval> | undefined;
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
 
     const stopSyncWatch = () => {
@@ -156,7 +155,7 @@ export function useOfflineSyncStatus(): OfflineSyncStatus {
 
     void refreshPendingCount();
     // Keep the badge accurate when writes are queued while the device remains offline.
-    countRefreshTimer = setInterval(() => {
+    const countRefreshTimer = setInterval(() => {
       void refreshPendingCount();
     }, PENDING_COUNT_REFRESH_INTERVAL_MS);
 

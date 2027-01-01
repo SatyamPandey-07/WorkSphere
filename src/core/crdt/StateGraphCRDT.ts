@@ -272,7 +272,7 @@ export class StateGraphCRDT {
   public mergeState(remote: StateGraphCRDT): void {
     // Merge all vertices
     for (const [id, rVertex] of remote.vertices.entries()) {
-      let lVertex = this.vertices.get(id);
+      const lVertex = this.vertices.get(id);
       if (!lVertex) {
         this.vertices.set(id, {
           id,
@@ -290,7 +290,7 @@ export class StateGraphCRDT {
 
     // Merge all edges
     for (const [edgeId, rEdge] of remote.edges.entries()) {
-      let lEdge = this.edges.get(edgeId);
+      const lEdge = this.edges.get(edgeId);
       if (!lEdge) {
         this.edges.set(edgeId, {
           edgeId,

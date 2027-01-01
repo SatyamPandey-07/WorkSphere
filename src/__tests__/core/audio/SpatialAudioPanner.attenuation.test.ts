@@ -1,12 +1,10 @@
 import {
   SpatialAudioPanner,
-  DEFAULT_SPATIAL_PANNER_DISTANCE_CONFIG,
 } from "@/core/audio/SpatialAudioPanner";
 
 describe("Spatial Audio Proximity Attenuation (#7570)", () => {
   let mockAudioContext: any;
   let mockDestination: any;
-  let mockMasterGain: any;
   let mockListener: any;
   let createdPannerNodes: any[];
   let createdGainNodes: any[];
@@ -15,15 +13,6 @@ describe("Spatial Audio Proximity Attenuation (#7570)", () => {
     createdPannerNodes = [];
     createdGainNodes = [];
     mockDestination = {};
-    mockMasterGain = {
-      gain: {
-        value: 1.0,
-        setValueAtTime: jest.fn(),
-      },
-      connect: jest.fn(),
-      disconnect: jest.fn(),
-    };
-
     mockListener = {
       positionX: { value: 0 },
       positionY: { value: 0 },

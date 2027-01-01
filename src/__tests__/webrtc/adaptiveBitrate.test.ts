@@ -7,10 +7,7 @@ describe('WebRTC Adaptive Bitrate (ABR) AIMD Controller', () => {
       getSenders: () => [],
     } as unknown as RTCPeerConnection;
 
-    let latestTelemetry: any = null;
-    const manager = new ScreenShareManager(mockPc, (t) => {
-      latestTelemetry = t;
-    });
+    const manager = new ScreenShareManager(mockPc);
 
     expect(manager).toBeDefined();
   });

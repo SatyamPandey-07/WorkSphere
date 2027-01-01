@@ -8,7 +8,6 @@ import React, {
   useRef,
 } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import { Share2, Copy, Check, Download, X, QrCode, MapPin } from "lucide-react";
 import { generateQRCodeSVG, downloadSVG } from "@/lib/qr/svgQr";
 import { useToast } from "@/components/ui/Toast";
@@ -26,27 +25,6 @@ export interface VenueShareProps {
   variant?: "hero" | "button" | "icon" | "outline";
 }
 
-function copyTextFallback(text: string): boolean {
-  if (typeof document === "undefined") return false;
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  textarea.style.pointerEvents = "none";
-  document.body.appendChild(textarea);
-  textarea.select();
-  let success = false;
-  try {
-    success = document.execCommand("copy");
-  } catch {
-    success = false;
-  } finally {
-    document.body.removeChild(textarea);
-  }
-  return success;
-}
-
 export function VenueShareModal({
   venue,
   className = "",
@@ -55,7 +33,7 @@ export function VenueShareModal({
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [isCopying, setIsCopying] = useState(false);
+  const [, setIsCopying] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [origin, setOrigin] = useState("");
   const copyInProgressRef = useRef(false);

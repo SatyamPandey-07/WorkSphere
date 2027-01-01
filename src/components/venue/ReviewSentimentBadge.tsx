@@ -5,7 +5,6 @@ import {
   SentimentLabel,
   SentimentSummary,
   SentimentReview,
-  ReviewSentimentCategory,
   classifyReviewSentiment,
   filterReviewsBySentiment,
 } from "@/lib/reviewSentiment";

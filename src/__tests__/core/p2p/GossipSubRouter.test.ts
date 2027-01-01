@@ -6,7 +6,7 @@ import {
 
 describe('GossipSubRouter priority queue, TTL expiry, and DataChannel backpressure', () => {
   it('preempts queued telemetry with EMERGENCY beacons during 90% channel saturation', () => {
-    let clock = 1_000;
+    const clock = 1_000;
     const router = new GossipSubRouter({
       maxQueueSize: 32,
       now: () => clock,

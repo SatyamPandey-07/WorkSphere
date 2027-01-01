@@ -2,7 +2,7 @@
  * Edge case tests for quiet hours window detection (Issue #2081).
  */
 
-import { QUIET_THRESHOLD_DB, PEAK_THRESHOLD_DB } from "@/lib/quietHoursPrediction";
+import { QUIET_THRESHOLD_DB } from "@/lib/quietHoursPrediction";
 
 // Replicate mergeQuietWindows
 function mergeQuietWindows(

@@ -3,7 +3,6 @@ import {
   useBleBatteryMonitor,
   parseBatteryLevel,
   BATTERY_SERVICE_UUID,
-  DEFAULT_LOW_BATTERY_THRESHOLD,
 } from "@/hooks/useBleBatteryMonitor";
 
 const mockToast = jest.fn();

@@ -10,13 +10,9 @@ import {
   getCachedVerification,
   cacheVerifiedProof,
   computeVerificationCacheKey,
-  computeProofHash,
-  computeVKeyFingerprint,
   purgeExpiredVerifications,
-  clearVerificationCache,
   getVerificationCacheDb,
   _resetVerificationCacheForTesting,
-  ZKP_VERIFIED_PROOFS_DB_NAME,
   ZKP_VERIFIED_PROOFS_STORE_NAME,
   type VerificationInput,
 } from "../../../lib/zkp/proofCache";
@@ -754,7 +750,6 @@ describe("SnarkJS Proof Verification Cache in IndexedDB (#9500)", () => {
 
       timings.sort((a, b) => a - b);
       const median = timings[Math.floor(timings.length / 2)];
-      const p95 = timings[Math.floor(timings.length * 0.95)];
 
       // Validate that median performance is under 5ms
       expect(median).toBeLessThan(5);

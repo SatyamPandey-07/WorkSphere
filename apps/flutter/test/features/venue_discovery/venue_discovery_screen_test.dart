@@ -121,6 +121,82 @@ void main() {
       expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
     });
 
+    testWidgets('filters venues reactively with open-now and power-outlets toggles',
+        (tester) async {
+      final changes = <List<String>>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response(
+              jsonEncode({
+                'venues': [
+                  {
+                    'id': 'open-powered',
+                    'name': 'Open Powered Cafe',
+                    'isOpen': true,
+                    'hasPowerOutlets': true,
+                  },
+                  {
+                    'id': 'open-no-power',
+                    'name': 'Open No Power Cafe',
+                    'isOpen': true,
+                    'hasPowerOutlets': false,
+                  },
+                  {
+                    'id': 'closed-powered',
+                    'name': 'Closed Powered Cafe',
+                    'isOpen': false,
+                    'hasPowerOutlets': true,
+                  },
+                ],
+              }),
+              200,
+            )),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VenueDiscoveryScreen(
+            repository: repository,
+            onAmenityFiltersChanged: changes.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Powered Cafe'), findsOneWidget);
+      expect(find.text('Open No Power Cafe'), findsOneWidget);
+      expect(find.text('Closed Powered Cafe'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_open-now')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Powered Cafe'), findsOneWidget);
+      expect(find.text('Open No Power Cafe'), findsOneWidget);
+      expect(find.text('Closed Powered Cafe'), findsNothing);
+      expect(find.text('1'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_power-outlets')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Powered Cafe'), findsOneWidget);
+      expect(find.text('Open No Power Cafe'), findsNothing);
+      expect(find.text('Closed Powered Cafe'), findsNothing);
+      expect(find.text('2'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_amenity_clear')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open Powered Cafe'), findsOneWidget);
+      expect(find.text('Open No Power Cafe'), findsOneWidget);
+      expect(find.text('Closed Powered Cafe'), findsOneWidget);
+      expect(find.byKey(const Key('venue_amenity_filter_count')), findsNothing);
+      expect(changes, [
+        ['open-now'],
+        ['power-outlets', 'open-now'],
+        <String>[],
+      ]);
+    });
+
     testWidgets('debounces venue search and clear reloads unfiltered results',
         (tester) async {
       final queries = <String?>[];

@@ -1,5 +1,6 @@
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/booking_connectivity.dart';
 
 /// Reservation screen that connects to [BookingConnectivity] and displays a
@@ -133,6 +134,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
   }
 
   void _handleSubmit() {
+    HapticFeedback.lightImpact();
     widget.onSubmit?.call(_isOnline);
   }
 

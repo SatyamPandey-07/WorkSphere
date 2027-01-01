@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Users,
   Sparkles,
   ArrowRightLeft,
   Code2,
@@ -17,11 +16,9 @@ import {
   Plus,
   RefreshCw,
   Send,
-  Award,
   Coffee,
   Search,
   X,
-  SlidersHorizontal,
   Filter,
 } from "lucide-react";
 import {
@@ -98,7 +95,7 @@ export default function NomadSkillBarterBoard({
   const [matchSuccessMsg, setMatchSuccessMsg] = useState<string | null>(null);
 
   // TimeBank Barter Hours
-  const [earnedMinutes, setEarnedMinutes] = useState(120);
+  const [earnedMinutes] = useState(120);
   const [spentMinutes, setSpentMinutes] = useState(45);
   const hourBalance = calculateBarterHourBalance(earnedMinutes, spentMinutes);
 

@@ -47,6 +47,45 @@ void main() {
       _venue('none'),
     ];
 
+    test('counts active filters as they are toggled and cleared', () {
+      final controller = VenueAmenityFilterController();
+      addTearDown(controller.dispose);
+      var notifications = 0;
+      controller.addListener(() => notifications += 1);
+
+      expect(controller.activeFilterCount, 0);
+      expect(controller.hasActiveFilters, isFalse);
+      expect(controller.activeFilterCountLabel, isEmpty);
+
+      controller.toggle(VenueAmenity.quietZone);
+      expect(controller.activeFilterCount, 1);
+      expect(controller.activeFilterCountLabel, '1 active amenity filter');
+
+      controller.toggle(VenueAmenity.gigabitWifi);
+      expect(controller.activeFilterCount, 2);
+      expect(controller.hasActiveFilters, isTrue);
+      expect(controller.activeFilterCountLabel, '2 active amenity filters');
+
+      controller.toggle(VenueAmenity.quietZone);
+      expect(controller.activeFilterCount, 1);
+
+      controller.clear();
+      expect(controller.activeFilterCount, 0);
+      expect(controller.hasActiveFilters, isFalse);
+      expect(notifications, 4);
+    });
+
+    test('counts filters restored from query parameters', () {
+      final controller = VenueAmenityFilterController(
+        queryParameters: const {
+          'amenities': ['quiet-zone,power-outlets', 'quiet_zone'],
+        },
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.activeFilterCount, 2);
+    });
+
     test('filters each individual amenity', () {
       final controller = VenueAmenityFilterController();
       addTearDown(controller.dispose);

@@ -3,6 +3,64 @@ import 'package:worksphere_app/features/bookings/domain/booking_date_normalizati
 
 void main() {
   group('BookingDateNormalization', () {
+    test('validates elapsed time across different UTC offsets', () {
+      final start = DateTime.parse('2026-06-18T09:00:00+05:30');
+      final end = DateTime.parse('2026-06-18T11:30:00+05:30');
+      expect(
+        BookingDateNormalization.validateRange(start: start, end: end),
+        const Duration(hours: 2, minutes: 30),
+      );
+      expect(
+        BookingDateNormalization.validateRange(
+          start: DateTime.parse('2026-11-01T01:30:00-04:00'),
+          end: DateTime.parse('2026-11-01T01:30:00-05:00'),
+        ),
+        const Duration(hours: 1),
+      );
+    });
+
+    test('rejects inverted and equal instants with a domain error', () {
+      final start = DateTime.parse('2026-06-18T10:00:00+02:00');
+      for (final end in [
+        DateTime.parse('2026-06-18T09:00:00+02:00'),
+        DateTime.parse('2026-06-18T08:00:00Z'),
+      ]) {
+        expect(
+          () => BookingDateNormalization.validateRange(start: start, end: end),
+          throwsA(isA<BookingDateRangeException>().having(
+            (error) => error.reason,
+            'reason',
+            BookingDateRangeError.endNotAfterStart,
+          )),
+        );
+      }
+    });
+
+    test('accepts the duration limit and rejects values above it', () {
+      final start = DateTime.utc(2026, 6, 18);
+      const limit = Duration(hours: 8);
+      expect(
+        BookingDateNormalization.validateRange(
+          start: start,
+          end: start.add(limit),
+          maximumDuration: limit,
+        ),
+        limit,
+      );
+      expect(
+        () => BookingDateNormalization.validateRange(
+          start: start,
+          end: start.add(limit + const Duration(microseconds: 1)),
+          maximumDuration: limit,
+        ),
+        throwsA(isA<BookingDateRangeException>().having(
+          (error) => error.reason,
+          'reason',
+          BookingDateRangeError.exceedsMaximumDuration,
+        )),
+      );
+    });
+
     const offsets = <String, Duration>{
       'UTC-12': Duration(hours: -12),
       'UTC-8': Duration(hours: -8),

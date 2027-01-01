@@ -1,9 +1,8 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import React, { useState } from "react";
 import {
   ChatPanel,
-  ChatPanelProps,
   sanitizeChatInput,
 } from "@/components/chat/ChatPanel";
 

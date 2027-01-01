@@ -78,7 +78,7 @@ describe('VerifiableHashTreeConsistencyProver', () => {
     const e3 = Array.from({ length: 9 }, (_, i) => ({ key: `c-${i}`, value: `v3-${i}` }));
 
     const cp1 = t.appendEntries(e1);
-    const cp2 = t.appendEntries(e2);
+    t.appendEntries(e2);
     const cp3 = t.appendEntries(e3);
 
     // Inclusion in cp1 (size 5) remains verifiable even after cp3 (size 21) is sealed

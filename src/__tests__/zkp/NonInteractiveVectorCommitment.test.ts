@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   NonInteractiveVectorCommitment,
   NIVCFieldMath,
-  NIVC_PRIME,
 } from '../../core/zkp/NonInteractiveVectorCommitment';
 
 describe('NonInteractiveVectorCommitment', () => {

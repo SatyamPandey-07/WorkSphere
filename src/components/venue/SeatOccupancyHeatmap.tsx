@@ -4,10 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   Loader2,
-  Clock,
   Sparkles,
   TrendingUp,
-  AlertCircle,
   Sliders,
 } from "lucide-react";
 

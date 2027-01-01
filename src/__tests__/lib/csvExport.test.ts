@@ -1,3 +1,5 @@
+import { CsvBuilder } from "@/lib/export/csvBuilder";
+import { generateBookingsCSV } from "@/lib/export/domain/bookingHistoryExporter";
 import {
   AnalyticsMetric,
   exportAnalyticsToCSV,
@@ -177,7 +179,6 @@ describe("csvExport utility", () => {
 
   describe("CsvBuilder and generateBookingsCSV nullish resilience", () => {
     it("CsvBuilder safely handles nullish rows and accessor errors", () => {
-      const { CsvBuilder } = require("@/lib/export/csvBuilder");
       const builder = new CsvBuilder<{ name: string; fail: string }>({ lineDelimiter: "\n" });
 
       builder.setColumns([
@@ -195,7 +196,6 @@ describe("csvExport utility", () => {
     });
 
     it("generateBookingsCSV handles nullish bookings and missing booking IDs safely", () => {
-      const { generateBookingsCSV } = require("@/lib/export/domain/bookingHistoryExporter");
       expect(() => generateBookingsCSV(null as any)).not.toThrow();
       expect(() => generateBookingsCSV(undefined as any)).not.toThrow();
 

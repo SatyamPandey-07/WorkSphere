@@ -8,7 +8,6 @@ declare const describe: (name: string, fn: () => void) => void;
 declare const it: (name: string, fn: () => void) => void;
 declare const expect: (actual: unknown) => any;
 declare const beforeEach: (fn: () => void) => void;
-declare const afterEach: (fn: () => void) => void;
 declare const jest: any;
 
 describe("DeskReservationButton Component", () => {

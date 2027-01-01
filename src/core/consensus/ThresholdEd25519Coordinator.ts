@@ -182,7 +182,7 @@ export class ThresholdEd25519Coordinator {
       .map((c) => `${c.participantId}:${c.hidingCommitment}:${c.bindingCommitment}`)
       .join(',');
 
-    let groupRHash = createHash('sha512');
+    const groupRHash = createHash('sha512');
     groupRHash.update(session.sessionId).update(session.messageHash);
 
     for (const c of commitmentList) {

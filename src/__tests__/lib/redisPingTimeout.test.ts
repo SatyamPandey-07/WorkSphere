@@ -1,6 +1,5 @@
 import {
   pingRedisDiagnostic,
-  DEFAULT_REDIS_PING_TIMEOUT_MS,
 } from "@/lib/redis";
 import { Redis } from "@upstash/redis";
 

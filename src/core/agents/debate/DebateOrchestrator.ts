@@ -481,7 +481,7 @@ export class DebateOrchestrator {
             SOCIAL_NETWORKER: [],
         };
 
-        let currentScores: Record<PersonaType, number> = {
+        const currentScores: Record<PersonaType, number> = {
             BUDGET_CONSCIOUS: 0,
             FOCUS_ADVOCATE: 0,
             SOCIAL_NETWORKER: 0,

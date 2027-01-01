@@ -80,7 +80,7 @@ describe("IndoorAirQualityCard Component", () => {
       render(<IndoorAirQualityCard co2Ppm={750} />);
       expect(screen.queryByTestId("co2-warning-banner")).not.toBeInTheDocument();
 
-      const { rerender } = render(<IndoorAirQualityCard co2Ppm={990} />);
+      render(<IndoorAirQualityCard co2Ppm={990} />);
       expect(screen.queryByTestId("co2-warning-banner")).not.toBeInTheDocument();
     });
 

@@ -1,6 +1,5 @@
 import {
   AmenityClassifier,
-  amenityClassifier,
   type ExtractedTextBlock,
 } from "@/core/ocr/AmenityClassifier";
 

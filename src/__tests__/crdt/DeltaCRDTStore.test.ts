@@ -6,9 +6,7 @@
 
 import {
   DeltaCRDTStore,
-  DotContext,
-  type Dot,
-  type DeltaGroup
+  DotContext
 } from '../../core/crdt/DeltaCRDTStore';
 
 describe('DeltaCRDTStore & Distributed State Synchronization Engine', () => {

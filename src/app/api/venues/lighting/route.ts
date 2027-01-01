@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { venueId, cct, lux, timestamp } = body;
+        const { venueId, cct, lux } = body;
 
         if (!venueId || typeof cct !== 'number' || typeof lux !== 'number') {
             return NextResponse.json({ error: 'Invalid lighting metrics payload.' }, { status: 400 });

@@ -4,9 +4,6 @@ import {
   estimateRssiDistance,
   computeEmaRssi,
   isBluetoothApiSupported,
-  DEFAULT_REFERENCE_RSSI,
-  DEFAULT_PATH_LOSS_EXPONENT,
-  DEFAULT_SMOOTHING_FACTOR,
 } from "@/hooks/useBleProximity";
 
 describe("useBleProximity Hook & RSSI Distance Estimation (#9611)", () => {

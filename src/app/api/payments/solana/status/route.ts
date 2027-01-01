@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (!reference) {
       return NextResponse.json(
         { error: "Missing required 'reference' query parameter" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -41,13 +41,16 @@ export async function GET(req: NextRequest) {
       if (process.env.NODE_ENV === "production") {
         return NextResponse.json(
           { error: "Payment simulation is disabled in production" },
-          { status: 400 }
+          { status: 400 },
         );
       }
       if (process.env.ENABLE_SOLANA_PAYMENT_SIMULATION !== "true") {
         return NextResponse.json(
-          { error: "Payment simulation is disabled. Set ENABLE_SOLANA_PAYMENT_SIMULATION=true to enable." },
-          { status: 400 }
+          {
+            error:
+              "Payment simulation is disabled. Set ENABLE_SOLANA_PAYMENT_SIMULATION=true to enable.",
+          },
+          { status: 400 },
         );
       }
     }
@@ -131,11 +134,20 @@ export async function GET(req: NextRequest) {
         referenceStore.set(reference, pendingData);
         return NextResponse.json(pendingData);
       } catch (error) {
-        const rpcExhausted = error instanceof SolanaRpcFailoverError;
+        const rpcError = error instanceof SolanaRpcFailoverError ? error : null;
+        const rpcExhausted = rpcError !== null;
+        const rateLimited =
+          rpcError?.attempts.some(({ error: attemptError }) =>
+            /(?:\b429\b|too many requests|rate.?limit|exceeded limit)/i.test(
+              attemptError,
+            ),
+          ) ?? false;
+
         return NextResponse.json(
           {
             reference,
             status: "PROCESSING",
+            rateLimited,
             message: rpcExhausted
               ? "Payment verification is temporarily unavailable. Please retry shortly."
               : "Unable to verify the payment right now. Please retry shortly.",
@@ -165,16 +177,24 @@ export async function GET(req: NextRequest) {
     if (
       currentStatus.status === "PENDING" &&
       currentStatus.createdAt &&
-      isSolanaPaymentExpired(currentStatus.createdAt, SOLANA_PAY_DEFAULT_TIMEOUT_MS, now)
+      isSolanaPaymentExpired(
+        currentStatus.createdAt,
+        SOLANA_PAY_DEFAULT_TIMEOUT_MS,
+        now,
+      )
     ) {
       currentStatus.status = "EXPIRED";
-      currentStatus.message = "Transaction expired. Please generate a new QR code.";
+      currentStatus.message =
+        "Transaction expired. Please generate a new QR code.";
       currentStatus.timestamp = new Date().toISOString();
       referenceStore.set(reference, currentStatus);
     }
 
     // In production, ensure no execution path can return a synthetic or in-memory CONFIRMED status
-    if (process.env.NODE_ENV === "production" && currentStatus.status === "CONFIRMED") {
+    if (
+      process.env.NODE_ENV === "production" &&
+      currentStatus.status === "CONFIRMED"
+    ) {
       return NextResponse.json({
         reference,
         status: "PENDING",
@@ -185,17 +205,18 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(currentStatus);
   } catch (err: any) {
-    const errorMessage = err?.message || "Failed to check Solana payment status";
-    if (errorMessage.toLowerCase().includes("simulation failed") || errorMessage.toLowerCase().includes("timeout")) {
+    const errorMessage =
+      err?.message || "Failed to check Solana payment status";
+    if (
+      errorMessage.toLowerCase().includes("simulation failed") ||
+      errorMessage.toLowerCase().includes("timeout")
+    ) {
       return NextResponse.json({
         status: "EXPIRED",
         message: "Transaction expired. Please generate a new QR code.",
       });
     }
-    return NextResponse.json(
-      { error: errorMessage },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 }
 
@@ -207,28 +228,28 @@ export async function POST(req: NextRequest) {
     if (!reference || typeof reference !== "string") {
       return NextResponse.json(
         { error: "Missing 'reference' field" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     if (action !== "confirm" && action !== "expire") {
-      return NextResponse.json(
-        { error: "Invalid action" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
 
     if (process.env.NODE_ENV === "production") {
       return NextResponse.json(
         { error: "Manual payment actions are forbidden in production" },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
     if (process.env.ENABLE_SOLANA_PAYMENT_SIMULATION !== "true") {
       return NextResponse.json(
-        { error: "Payment simulation is disabled. Set ENABLE_SOLANA_PAYMENT_SIMULATION=true to enable." },
-        { status: 403 }
+        {
+          error:
+            "Payment simulation is disabled. Set ENABLE_SOLANA_PAYMENT_SIMULATION=true to enable.",
+        },
+        { status: 403 },
       );
     }
 
@@ -251,20 +272,19 @@ export async function POST(req: NextRequest) {
         status: "EXPIRED",
         message: "Transaction expired. Please generate a new QR code.",
         timestamp: new Date().toISOString(),
-        createdAt: referenceStore.get(reference)?.createdAt ?? Date.now() - SOLANA_PAY_DEFAULT_TIMEOUT_MS - 1000,
+        createdAt:
+          referenceStore.get(reference)?.createdAt ??
+          Date.now() - SOLANA_PAY_DEFAULT_TIMEOUT_MS - 1000,
       };
       referenceStore.set(reference, updated);
       return NextResponse.json(updated);
     }
 
-    return NextResponse.json(
-      { error: "Invalid action" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Internal server error" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

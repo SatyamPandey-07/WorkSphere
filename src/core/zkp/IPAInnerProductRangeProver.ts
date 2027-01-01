@@ -58,7 +58,7 @@ export class IPARangeFieldMath {
 
   public static randomScalar(p: bigint = IPARANGE_PRIME): bigint {
     const b = randomBytes(32);
-    let val = BigInt('0x' + b.toString('hex')) % p;
+    const val = BigInt('0x' + b.toString('hex')) % p;
     return val === 0n ? 1n : val;
   }
 }
@@ -280,7 +280,7 @@ export class IPAInnerProductRangeProver {
   /**
    * Verifies an IPA proof against the committed relation in O(log n) rounds.
    */
-  public verify(commitment: bigint, proof: IPAProof, basis: IPABasis): { valid: boolean; reason?: string } {
+  public verify(commitment: bigint, proof: IPAProof, _basis: IPABasis): { valid: boolean; reason?: string } {
     const rounds = Math.log2(proof.dimension);
     if (proof.crossCommitments.length !== rounds) {
       return { valid: false, reason: 'Mismatched folding rounds' };

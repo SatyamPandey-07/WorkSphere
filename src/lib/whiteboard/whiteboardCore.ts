@@ -436,7 +436,7 @@ export function useStrokeBuffer({
   onApplyPoints: (id: string, points: number[]) => void;
   throttleIntervalMs?: number;
 }) {
-  const strokeBufferRef = useRef>(new Map());
+  const strokeBufferRef = useRef(new Map<string, number[]>());
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const lastDispatchTimeRef = useRef<number>(0);

@@ -1,5 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
-import { escapeCsvCell, sanitizeCsvCell } from "../sanitizeCsv";
+﻿import { escapeCsvCell, sanitizeCsvCell } from "../sanitizeCsv";
 
 describe("sanitizeCsvCell", () => {
   it("prefixes formula-injection payloads starting with =, +, -, or @", () => {

@@ -7,6 +7,27 @@ import {
   sanitizeCsvFilename,
   sanitizeCsvFilenameStem,
 } from "@/lib/export/csvFilename";
+import { escapeCSVField } from "@/lib/export/csvBuilder";
+
+/** Fields of a FolderVenue row that this route reads. */
+interface FolderVenueRecord {
+  venueId: string;
+}
+
+/** Fields of a Booking row (with venue and user) that this route reads. */
+interface BillingBookingRecord {
+  date: string;
+  duration: number | null;
+  customerEmail: string;
+  projectBillingCode: string | null;
+  confirmationId: string;
+  venue: { name: string };
+  user: {
+    firstName: string | null;
+    lastName: string | null;
+    email: string | null;
+  };
+}
 
 // GET /api/folders/[id]/export-billing - Export billing CSV
 export async function GET(
@@ -33,15 +54,17 @@ export async function GET(
     }
 
     // 1. Fetch all venues in the folder
-    const folderVenues = await prisma.folderVenue.findMany({
-      where: { folderId: id },
-      select: { venueId: true },
-    });
+    const folderVenues: FolderVenueRecord[] = await prisma.folderVenue.findMany(
+      {
+        where: { folderId: id },
+        select: { venueId: true },
+      },
+    );
 
     const venueIds = folderVenues.map((fv) => fv.venueId);
 
     // 2. Fetch all confirmed bookings for these venues
-    const bookings = await prisma.booking.findMany({
+    const bookings: BillingBookingRecord[] = await prisma.booking.findMany({
       where: {
         venueId: { in: venueIds },
         status: "CONFIRMED",

@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'venue_share_sheet.dart';
 
 class VenueDetailData {
   const VenueDetailData({
@@ -159,6 +160,19 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                 const SizedBox(height: 4),
                 Text(venue.address!),
               ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => showVenueShareSheet(
+                    context,
+                    venueId: venue.id,
+                    venueName: venue.name,
+                  ),
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share Venue'),
+                ),
+              ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

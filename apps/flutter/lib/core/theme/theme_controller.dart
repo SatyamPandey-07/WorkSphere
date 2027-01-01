@@ -1,5 +1,5 @@
 ﻿import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 /// Supported application themes.
 enum AppThemeMode {
@@ -7,6 +7,24 @@ enum AppThemeMode {
   dark,
   highContrast,
   system,
+}
+
+typedef WorkSphereTheme = AppThemeMode;
+typedef WorkSphereThemeController = ThemeController;
+
+ThemeData themeDataFor(AppThemeMode mode) {
+  switch (mode) {
+    case AppThemeMode.dark:
+      return ThemeData.dark(useMaterial3: true);
+    case AppThemeMode.highContrast:
+      return ThemeData.from(
+        colorScheme: const ColorScheme.highContrastDark(),
+        useMaterial3: true,
+      );
+    case AppThemeMode.light:
+    case AppThemeMode.system:
+      return ThemeData.light(useMaterial3: true);
+  }
 }
 
 /// Injectable key-value storage interface so ThemeController can use
@@ -44,6 +62,22 @@ class ThemeController extends ChangeNotifier {
 
   AppThemeMode _themeMode;
   AppThemeMode get themeMode => _themeMode;
+  AppThemeMode get theme => _themeMode;
+
+  ThemeMode get materialThemeMode {
+    switch (_themeMode) {
+      case AppThemeMode.light:
+        return ThemeMode.light;
+      case AppThemeMode.dark:
+      case AppThemeMode.highContrast:
+        return ThemeMode.dark;
+      case AppThemeMode.system:
+        return ThemeMode.system;
+    }
+  }
+
+  Future<AppThemeMode> restore() => loadTheme();
+  Future<void> select(AppThemeMode mode) => setTheme(mode);
 
   bool _initialized = false;
   bool get isInitialized => _initialized;

@@ -30,7 +30,7 @@ class VenueDiscoveryRepository {
     int limit = 20,
     VenueViewport? viewport,
   }) async {
-    final query = <String, String>{
+    final queryParams = <String, String>{
       'page': '$page',
       'limit': '$limit',
       if (category != null && category.trim().isNotEmpty)
@@ -41,7 +41,7 @@ class VenueDiscoveryRepository {
 
     final uri = baseUri.replace(
       path: '/api/venues',
-      queryParameters: query,
+      queryParameters: queryParams,
     );
 
     final response = await _client.get(

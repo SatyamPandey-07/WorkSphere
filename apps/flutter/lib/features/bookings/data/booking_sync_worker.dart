@@ -14,6 +14,7 @@ class BookingSyncWorker extends ChangeNotifier {
     this.maxAttempts = 5,
     this.leaseDuration = const Duration(minutes: 2),
     this.retryBaseDelay = const Duration(seconds: 1),
+    this.connectivityDebounce = const Duration(milliseconds: 250),
     this.maxRetryDelay = const Duration(minutes: 5),
     String? workerId,
     Random? random,

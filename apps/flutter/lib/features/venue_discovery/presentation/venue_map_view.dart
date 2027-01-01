@@ -124,7 +124,10 @@ class _VenueMapViewState extends State<VenueMapView> {
                 southwest: LatLng(bounds.south, bounds.west),
                 northeast: LatLng(bounds.north, bounds.east),
               ),
-              48,
+              left: 48,
+              top: 48,
+              right: 48,
+              bottom: 48,
             ),
           ),
         );
@@ -146,7 +149,7 @@ class _VenueMapViewState extends State<VenueMapView> {
 
     try {
       final bounds = await mapController.getVisibleRegion();
-      final camera = await mapController.getCameraPosition();
+      final camera = mapController.cameraPosition;
       if (!mounted || mapController != _mapController) {
         return;
       }
@@ -166,7 +169,7 @@ class _VenueMapViewState extends State<VenueMapView> {
         _visibleViewport = viewport;
         _mapError = null;
       });
-      _venueMapController.updateViewport(viewport, zoom: camera.zoom);
+      _venueMapController.updateViewport(viewport, zoom: camera?.zoom ?? 12.0);
     } catch (_) {
       if (mounted) {
         setState(() {

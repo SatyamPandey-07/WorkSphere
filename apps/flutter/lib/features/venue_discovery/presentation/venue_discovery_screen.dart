@@ -484,6 +484,18 @@ class _VenueCard extends StatelessWidget {
                     icon: Icons.graphic_eq,
                     label: venue.noiseLabel,
                   ),
+                  if (venue.ecoRouteLabel != null)
+                    _MetricBadge(
+                      key: Key('venue_eco_route_${venue.id}'),
+                      icon: Icons.directions_walk,
+                      label: venue.ecoRouteLabel!,
+                    ),
+                  if (venue.carbonSavedLabel != null)
+                    _MetricBadge(
+                      key: Key('venue_carbon_saved_${venue.id}'),
+                      icon: Icons.eco_outlined,
+                      label: venue.carbonSavedLabel!,
+                    ),
                 ],
               ),
             ],
@@ -526,6 +538,7 @@ class _StatusChip extends StatelessWidget {
 
 class _MetricBadge extends StatelessWidget {
   const _MetricBadge({
+    super.key,
     required this.icon,
     required this.label,
   });

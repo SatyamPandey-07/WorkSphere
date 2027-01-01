@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useId } from "react";
-import { Loader2, Volume2, ShieldAlert, Sparkles, Clock, AlertCircle } from "lucide-react";
+import { Loader2, Volume2, Sparkles, Clock, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { HourlyForecast, NoiseForecastResult } from "@/lib/noiseForecast";
 

@@ -1,3 +1,46 @@
+ fix/flutter-router-deep-link-hardening
+
+ fix/cors-vary-origin-11029
+ main
+﻿import 'package:flutter/foundation.dart';
+
+/// Represents a booking reservation draft queued while offline.
+class BookingDraft {
+  const BookingDraft({
+    required this.id,
+    required this.venueId,
+    required this.createdAt,
+ fix/flutter-router-deep-link-hardening
+  });
+
+  final String id;
+  final String venueId;
+  final DateTime createdAt;
+}
+
+/// Reactive store for offline booking drafts awaiting sync.
+///
+/// Exposes [pendingCount] and [pendingCountListenable] so navigation chrome
+/// and badges can update reactively whenever drafts are added or synced.
+class BookingDraftStore extends ChangeNotifier {
+  final List<BookingDraft> _pendingDrafts = <BookingDraft>[];
+  final ValueNotifier<int> _pendingCountNotifier = ValueNotifier<int>(0);
+
+  });
+
+  final String id;
+  final String venueId;
+  final DateTime createdAt;
+}
+
+/// Reactive store for offline booking drafts awaiting sync.
+///
+/// Exposes [pendingCount] and [pendingCountListenable] so navigation chrome
+/// and badges can update reactively whenever drafts are added or synced.
+class BookingDraftStore extends ChangeNotifier {
+  final List<BookingDraft> _pendingDrafts = <BookingDraft>[];
+  final ValueNotifier<int> _pendingCountNotifier = ValueNotifier<int>(0);
+
 import 'dart:convert';
 import 'dart:math';
 
@@ -105,10 +148,23 @@ abstract interface class BookingDraftStore {
 ///   so queued offline booking drafts are preserved across app upgrades without destructive table drops.
 class SqliteBookingDraftStore implements BookingDraftStore {
   SqliteBookingDraftStore._(this._database);
+ main
+ main
 
-  final sqflite.Database _database;
+  /// Unmodifiable snapshot of drafts currently awaiting sync.
+  List<BookingDraft> get pendingDrafts =>
+      List<BookingDraft>.unmodifiable(_pendingDrafts);
 
-  static const String _table = 'booking_drafts';
+  /// Current number of offline booking drafts awaiting sync.
+  int get pendingCount => _pendingDrafts.length;
+
+ fix/flutter-router-deep-link-hardening
+  /// Reactive listenable emitting the latest [pendingCount].
+  ValueListenable<int> get pendingCountListenable => _pendingCountNotifier;
+
+ fix/cors-vary-origin-11029
+  /// Reactive listenable emitting the latest [pendingCount].
+  ValueListenable<int> get pendingCountListenable => _pendingCountNotifier;
 
   /// Opens (and initializes/upgrades to v2 if needed) the SQLite draft database.
   static Future<SqliteBookingDraftStore> open({
@@ -155,167 +211,63 @@ class SqliteBookingDraftStore implements BookingDraftStore {
     );
     return SqliteBookingDraftStore._(database);
   }
+ main
+ main
 
-  @override
-  Future<BookingDraft> enqueue(
-    Map<String, dynamic> payload, {
-    String? idempotencyKey,
-  }) async {
-    final key = idempotencyKey ?? _newIdempotencyKey();
-    final now = DateTime.now();
-    final encodedPayload = jsonEncode(payload);
-    try {
-      await _database.insert(
-        _table,
-        <String, Object?>{
-          'idempotency_key': key,
-          'payload': encodedPayload,
-          'status': BookingDraftStatus.pending.name,
-          'created_at': now.millisecondsSinceEpoch,
-          'updated_at': now.millisecondsSinceEpoch,
-          'attempt_count': 0,
-          'next_attempt_at': now.millisecondsSinceEpoch,
-        },
-        conflictAlgorithm: sqflite.ConflictAlgorithm.abort,
-      );
-    } on sqflite.DatabaseException {
-      final existing = await _database.query(
-        _table,
-        where: 'idempotency_key = ?',
-        whereArgs: [key],
-        limit: 1,
-      );
-      if (existing.isEmpty) {
-        rethrow;
-      }
-      final draft = _fromRow(existing.single);
-      if (jsonEncode(draft.payload) != encodedPayload) {
-        throw StateError(
-          'An idempotency key cannot be reused for a different booking.',
-        );
-      }
-      return draft;
+  /// Queues a new offline booking draft and notifies listeners.
+  void addDraft(BookingDraft draft) {
+    _pendingDrafts.add(draft);
+    _syncCount();
+ fix/flutter-router-deep-link-hardening
+  }
+
+  /// Marks a draft as synced and removes it from the pending queue.
+  bool markSynced(String draftId) {
+    final before = _pendingDrafts.length;
+    _pendingDrafts.removeWhere((draft) => draft.id == draftId);
+    final removed = _pendingDrafts.length != before;
+    if (removed) {
+      _syncCount();
     }
+    return removed;
+  }
 
-    return BookingDraft(
-      idempotencyKey: key,
-      payload: Map<String, dynamic>.unmodifiable(payload),
-      status: BookingDraftStatus.pending,
-      createdAt: now,
-      updatedAt: now,
-      attemptCount: 0,
-      nextAttemptAt: now,
-    );
+  /// Clears all pending drafts after a bulk sync.
+  void clearAll() {
+    if (_pendingDrafts.isEmpty) return;
+    _pendingDrafts.clear();
+    _syncCount();
+
+  }
+
+  /// Marks a draft as synced and removes it from the pending queue.
+  bool markSynced(String draftId) {
+    final before = _pendingDrafts.length;
+    _pendingDrafts.removeWhere((draft) => draft.id == draftId);
+    final removed = _pendingDrafts.length != before;
+    if (removed) {
+      _syncCount();
+    }
+    return removed;
+  }
+
+  /// Clears all pending drafts after a bulk sync.
+  void clearAll() {
+    if (_pendingDrafts.isEmpty) return;
+    _pendingDrafts.clear();
+    _syncCount();
+  }
+
+ fix/cors-vary-origin-11029
+  void _syncCount() {
+    _pendingCountNotifier.value = _pendingDrafts.length;
+    notifyListeners();
   }
 
   @override
-  Future<List<BookingDraft>> listDrafts() async {
-    final rows = await _database.query(
-      _table,
-      orderBy: 'created_at ASC',
-    );
-    return rows.map(_fromRow).toList(growable: false);
-  }
-
-  @override
-  Future<DateTime?> nextWakeAt() async {
-    final rows = await _database.rawQuery(
-      'SELECT MIN(CASE '
-      'WHEN status = ? THEN next_attempt_at '
-      'WHEN status = ? THEN lease_expires_at END) AS wake_at '
-      'FROM $_table WHERE status IN (?, ?)',
-      [
-        BookingDraftStatus.pending.name,
-        BookingDraftStatus.syncing.name,
-        BookingDraftStatus.pending.name,
-        BookingDraftStatus.syncing.name,
-      ],
-    );
-    final wakeAt = rows.single['wake_at'] as int?;
-    return wakeAt == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(wakeAt);
-  }
-
-  @override
-  Future<BookingDraft?> claimNext({
-    required String workerId,
-    required DateTime now,
-    required Duration leaseDuration,
-  }) {
-    return _database.transaction((transaction) async {
-      final nowMs = now.millisecondsSinceEpoch;
-      final candidates = await transaction.query(
-        _table,
-        where: '''
-          (status = ? AND next_attempt_at <= ?)
-          OR (status = ? AND lease_expires_at <= ?)
-        ''',
-        whereArgs: [
-          BookingDraftStatus.pending.name,
-          nowMs,
-          BookingDraftStatus.syncing.name,
-          nowMs,
-        ],
-        orderBy: 'created_at ASC',
-        limit: 1,
-      );
-      if (candidates.isEmpty) {
-        return null;
-      }
-
-      final key = candidates.single['idempotency_key']! as String;
-      final updated = await transaction.update(
-        _table,
-        <String, Object?>{
-          'status': BookingDraftStatus.syncing.name,
-          'updated_at': nowMs,
-          'lease_owner': workerId,
-          'lease_expires_at':
-              now.add(leaseDuration).millisecondsSinceEpoch,
-        },
-        where: 'idempotency_key = ? AND ('
-            '(status = ? AND next_attempt_at <= ?) OR '
-            '(status = ? AND lease_expires_at <= ?))',
-        whereArgs: [
-          key,
-          BookingDraftStatus.pending.name,
-          nowMs,
-          BookingDraftStatus.syncing.name,
-          nowMs,
-        ],
-      );
-      if (updated != 1) {
-        return null;
-      }
-      final rows = await transaction.query(
-        _table,
-        where: 'idempotency_key = ? AND lease_owner = ?',
-        whereArgs: [key, workerId],
-        limit: 1,
-      );
-      return rows.isEmpty ? null : _fromRow(rows.single);
-    });
-  }
-
-  @override
-  Future<void> markCompleted({
-    required String idempotencyKey,
-    required String workerId,
-    required DateTime now,
-  }) async {
-    await _updateClaimed(
-      idempotencyKey: idempotencyKey,
-      workerId: workerId,
-      values: <String, Object?>{
-        'status': BookingDraftStatus.completed.name,
-        'updated_at': now.millisecondsSinceEpoch,
-        'last_error': null,
-        'lease_owner': null,
-        'lease_expires_at': null,
-      },
-      incrementAttemptCount: true,
-    );
+  void dispose() {
+    _pendingCountNotifier.dispose();
+    super.dispose();
   }
 
   @override
@@ -336,32 +288,21 @@ class SqliteBookingDraftStore implements BookingDraftStore {
         'lease_expires_at': null,
       },
     );
+ main
+  }
+
+  void _syncCount() {
+    _pendingCountNotifier.value = _pendingDrafts.length;
+    notifyListeners();
   }
 
   @override
-  Future<void> scheduleRetry({
-    required String idempotencyKey,
-    required String workerId,
-    required DateTime now,
-    required DateTime retryAt,
-    required String error,
-  }) async {
-    await _updateClaimed(
-      idempotencyKey: idempotencyKey,
-      workerId: workerId,
-      values: <String, Object?>{
-        'status': BookingDraftStatus.pending.name,
-        'updated_at': now.millisecondsSinceEpoch,
-        'next_attempt_at': retryAt.millisecondsSinceEpoch,
-        'last_error': error,
-        'lease_owner': null,
-        'lease_expires_at': null,
-      },
-      incrementAttemptCount: true,
-    );
+ fix/flutter-router-deep-link-hardening
+  void dispose() {
+    _pendingCountNotifier.dispose();
+    super.dispose();
   }
 
-  @override
   Future<void> markFailed({
     required String idempotencyKey,
     required String workerId,
@@ -466,4 +407,6 @@ class SqliteBookingDraftStore implements BookingDraftStore {
 
   /// Closes the underlying SQLite database handle.
   Future<void> close() => _database.close();
+ main
+ main
 }

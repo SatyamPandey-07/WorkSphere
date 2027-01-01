@@ -6,12 +6,7 @@ import {
   AlertTriangle,
   ShieldAlert,
   ShieldCheck,
-  Activity,
   Sliders,
-  RotateCcw,
-  Info,
-  Flame,
-  CheckCircle2,
 } from "lucide-react";
 
 export interface PhaseAmperageLoads {
@@ -156,10 +151,6 @@ export const PowerGridPhaseMeter: React.FC<PowerGridPhaseMeterProps> = ({
   const phaseBOverloaded = loads.phaseB >= hazardThreshold;
   const phaseCOverloaded = loads.phaseC >= hazardThreshold;
   const hasHazardOverload = phaseAOverloaded || phaseBOverloaded || phaseCOverloaded;
-
-  // Max loaded phase
-  const maxPhaseLoad = Math.max(loads.phaseA, loads.phaseB, loads.phaseC);
-  const maxUtilizationPct = Math.round((maxPhaseLoad / ratedBreakerCapacity) * 100);
 
   // Total Real Power Estimate (kW) = (V * (Ia + Ib + Ic) * PF) / 1000 (assumes PF ~0.95)
   const totalPowerKW = useMemo(() => {

@@ -16,6 +16,7 @@ import {
   DEFAULT_ACCENT,
   HIGH_CONTRAST_STORAGE_KEY,
   parseAccentColor,
+  type AccentColor,
 } from "@/lib/constants/theme";
 
 export type Theme = "light" | "dark" | "cyberpunk" | "system";

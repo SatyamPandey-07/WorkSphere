@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
         }
 
         const body = await request.json();
-        const { deviceId, action, payload } = body;
+        const { deviceId, action } = body;
 
         if (action === 'INIT_PAIRING') {
             const roomId = `clipboard-${userId}`;

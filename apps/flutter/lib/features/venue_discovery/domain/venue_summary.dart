@@ -1,5 +1,85 @@
 /// Lightweight venue model parsed from `GET /api/venues`.
+///
+/// `VenueDiscoveryRepository.fetchVenues` decodes the response body, reads the
+/// `venues` array, keeps only the entries that are JSON objects and passes each
+/// one to [VenueSummary.fromJson]. A body that is not a JSON object throws a
+/// `VenueDiscoveryException`; a missing or non-list `venues` value gives an
+/// empty list.
+///
+/// ## Nullable fields and defaults
+///
+/// Only [id] and [name] are required. Every other field is nullable and is
+/// `null` when the server omits it or sends a value that cannot be used (a
+/// wrong type, a non-finite number, an out-of-range coordinate). `fromJson`
+/// never throws on a bad field, so one malformed venue does not break the list.
+/// The exceptions are:
+///
+/// - [id] falls back to an empty string when `id` is missing.
+/// - [name] falls back to `Unnamed Venue` when `name` is missing.
+/// - [amenities] falls back to an empty, unmodifiable list.
+///
+/// ## JSON field mapping
+///
+/// `fromJson` accepts several key spellings for most fields. It tries them in
+/// the order listed here. For the WiFi, noise and coordinate fields it takes
+/// the first key whose value is usable; for the other fields it takes the first
+/// key that is present and then applies the rules in the Notes column.
+///
+/// | Field | JSON keys, in order | Notes |
+/// | --- | --- | --- |
+/// | [id] | `id` | `toString()` of the value |
+/// | [name] | `name` | `toString()` of the value |
+/// | [address] | `address` | `toString()` of the value |
+/// | [category] | `category` | `toString()` of the value |
+/// | [avgWifiSpeed] | `avgWifiSpeed`, `wifiSpeed` | number or numeric string |
+/// | [avgNoiseLevel] | `avgNoiseLevel`, `noiseLevel` | number or numeric string |
+/// | [isOpen] | `isOpen` | a real JSON boolean only; `"true"` gives `null` |
+/// | [avgRating] | `avgRating` | number or numeric string |
+/// | [latitude] | `latitude`, `lat`, `location.latitude`, `location.lat`, then index 1 of the coordinates list | must be within +/-90 |
+/// | [longitude] | `longitude`, `lng`, `lon`, `location.longitude`, `location.lng`, `location.lon`, then index 0 of the coordinates list | must be within +/-180 |
+/// | [hasQuietZone] | `hasQuietZone`, `quietZone` | see the boolean rules below |
+/// | [hasGigabitWifi] | `hasGigabitWifi`, `gigabitWifi` | see the boolean rules below |
+/// | [hasPowerOutlets] | `hasPowerOutlets`, `powerOutlets` | see the boolean rules below |
+/// | [ecoRouteMode] | `ecoRouteMode`, `ecoCommuteMode`, `ecoRoute.mode`, `ecoRoute.transportMode`, `ecoRoute.type` | trimmed; empty gives `null` |
+/// | [ecoRouteDurationMinutes] | `ecoRouteDurationMinutes`, `ecoRoute.durationMinutes`, then `ecoRouteDurationSeconds`, `ecoRoute.durationSeconds` divided by 60 | rounded; zero or less gives `null` |
+/// | [ecoCarbonSavedKg] | `co2SavedKg`, `carbonSavedKg`, `ecoCarbonSavedKg`, then the same three names inside `ecoRoute`, then `ecoRoute.savingsKg` | negative gives `null` |
+/// | [amenities] | `amenities` | a list, or an object (see below) |
+///
+/// Parsing rules shared by several fields:
+///
+/// - **Numbers:** a finite JSON number, or a string that `double.tryParse`
+///   accepts. `NaN`, `Infinity` and anything else give `null`.
+/// - **Coordinates:** the GeoJSON `coordinates` list is read as
+///   `[longitude, latitude]`. It is looked up on the top-level `coordinates`
+///   key first and then on `location.coordinates`. A flat key that is out of
+///   range is skipped, so a later spelling can still supply the value.
+/// - **Booleans:** a JSON boolean, a number (non-zero is `true`), or one of the
+///   strings `true`, `1`, `yes`, `false`, `0`, `no` (case-insensitive,
+///   trimmed). Anything else gives `null`.
+/// - **Amenities:** a list keeps every entry, converted with `toString()`. An
+///   object keeps the keys whose value is exactly `true`. Any other type gives
+///   an empty list.
+///
+/// ## Derived getters
+///
+/// [noiseLabel], [wifiLabel], [openStatusLabel], [hasEcoRouteInfo],
+/// [ecoRouteLabel] and [carbonSavedLabel] turn the raw fields into the strings
+/// the venue cards show. Each one has a fixed fallback for a `null` field,
+/// described on the getter.
+///
+/// ## Testing
+///
+/// The mapping is covered by
+/// `test/features/venue_discovery/venue_summary_test.dart`, which calls
+/// [VenueSummary.fromJson] directly with plain maps and needs no network:
+///
+/// ```sh
+/// flutter test test/features/venue_discovery/venue_summary_test.dart
+/// ```
 class VenueSummary {
+  /// Creates a venue. Only [id] and [name] are required; the optional fields
+  /// default to `null` and [amenities] to an empty list. Use
+  /// [VenueSummary.fromJson] to build one from an API response.
   const VenueSummary({
     required this.id,
     required this.name,
@@ -20,27 +100,60 @@ class VenueSummary {
     this.amenities = const [],
   });
 
+  /// Venue identifier from `id`. Empty when the server sent none.
   final String id;
+
+  /// Display name from `name`. `Unnamed Venue` when the server sent none.
   final String name;
+
+  /// Street address from `address`, or `null`.
   final String? address;
+
+  /// Venue category from `category` (for example `cafe`), or `null`.
   final String? category;
+
+  /// Average measured WiFi speed in Mbps, or `null` when unknown.
   final double? avgWifiSpeed;
+
+  /// Average measured noise level in dB, or `null` when unknown.
   final double? avgNoiseLevel;
+
+  /// Whether the venue is open now, or `null` when the server did not send a
+  /// JSON boolean.
   final bool? isOpen;
+
+  /// Average user rating, or `null` when there is none.
   final double? avgRating;
+
+  /// Latitude in degrees, within +/-90, or `null` when missing or invalid.
   final double? latitude;
+
+  /// Longitude in degrees, within +/-180, or `null` when missing or invalid.
   final double? longitude;
+
+  /// Whether the venue has a quiet zone, or `null` when unknown.
   final bool? hasQuietZone;
+
+  /// Whether the venue has gigabit WiFi, or `null` when unknown.
   final bool? hasGigabitWifi;
+
+  /// Whether the venue has power outlets, or `null` when unknown.
   final bool? hasPowerOutlets;
+
   /// Eco-route mode from routing metadata (e.g. walking, cycling).
   final String? ecoRouteMode;
   /// Estimated eco-route duration in minutes.
   final int? ecoRouteDurationMinutes;
   /// Estimated CO2 saved vs driving, in kg.
   final double? ecoCarbonSavedKg;
+
+  /// Amenity labels such as `quiet-zone` or `parking`. Never `null`, and the
+  /// list cannot be modified.
   final List<String> amenities;
 
+  /// Whether [amenities] contains [amenity], ignoring case and every character
+  /// that is not a letter or digit, so `Quiet Zone`, `quiet-zone` and
+  /// `quiet_zone` all match.
   bool hasAmenityLabel(String amenity) {
     String normalize(String value) =>
         value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
@@ -48,6 +161,11 @@ class VenueSummary {
     return amenities.any((value) => normalize(value) == normalize(amenity));
   }
 
+  /// Builds a venue from one entry of the `venues` array.
+  ///
+  /// It does not throw for bad field values: each field falls back to `null`
+  /// (or the defaults on [VenueSummary]). See the class documentation for the
+  /// key lookup order and the parsing rules.
   factory VenueSummary.fromJson(Map<String, dynamic> json) {
     double? toDouble(dynamic value) {
       if (value is num && value.isFinite) return value.toDouble();
@@ -166,6 +284,9 @@ class VenueSummary {
   }
 
   /// Maps decibel level to WorkSphere noise categories (<50, 50-69, >=70 dB).
+  ///
+  /// For example `42 dB · Quiet`. Returns `Noise N/A` when [avgNoiseLevel] is
+  /// `null`.
   String get noiseLabel {
     final db = avgNoiseLevel;
     if (db == null) return 'Noise N/A';
@@ -175,21 +296,32 @@ class VenueSummary {
     return '$rounded dB · Loud';
   }
 
+  /// WiFi speed rounded to whole Mbps, for example `121 Mbps`. Returns
+  /// `WiFi N/A` when [avgWifiSpeed] is `null`.
   String get wifiLabel {
     final speed = avgWifiSpeed;
     if (speed == null) return 'WiFi N/A';
     return '${speed.round()} Mbps';
   }
 
+  /// `Open` or `Closed`, or `Hours N/A` when [isOpen] is `null`.
   String get openStatusLabel {
     if (isOpen == null) return 'Hours N/A';
     return isOpen! ? 'Open' : 'Closed';
   }
 
+  /// Whether there is any eco-route data worth showing: a non-empty
+  /// [ecoRouteMode], or a [ecoCarbonSavedKg] above zero.
   bool get hasEcoRouteInfo =>
       ecoRouteMode?.trim().isNotEmpty == true ||
       (ecoCarbonSavedKg != null && ecoCarbonSavedKg! > 0);
 
+  /// Short eco-route label such as `Walk 9 min`, or `null` when there is no
+  /// [ecoRouteMode].
+  ///
+  /// Known modes are shown as `Walk`, `Cycle`, `Eco ride`, `Transit` or
+  /// `Drive`. Any other mode is title-cased with `-` and `_` turned into
+  /// spaces. The duration is added only when [ecoRouteDurationMinutes] is set.
   String? get ecoRouteLabel {
     final mode = ecoRouteMode?.trim();
     if (mode == null || mode.isEmpty) return null;
@@ -212,6 +344,11 @@ class VenueSummary {
     return minutes == null ? label : '$label $minutes min';
   }
 
+  /// CO2 saving label, or `null` when [ecoCarbonSavedKg] is missing or not
+  /// above zero.
+  ///
+  /// Below 1 kg it is shown in grams (`420 g CO2 saved`); from 1 kg it is shown
+  /// in kilograms with one decimal, or none from 10 kg (`2.5 kg CO2 saved`).
   String? get carbonSavedLabel {
     final kg = ecoCarbonSavedKg;
     if (kg == null || kg <= 0) return null;

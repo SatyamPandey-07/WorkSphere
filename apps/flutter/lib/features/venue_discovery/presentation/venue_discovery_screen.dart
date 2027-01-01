@@ -14,6 +14,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
     required this.repository,
     this.category,
     this.onVenueTap,
+    this.onReserveTap,
     this.queryParameters = const {},
     this.onAmenityFiltersChanged,
     this.amenityPreferencesStore,
@@ -22,6 +23,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
   final VenueDiscoveryRepository repository;
   final String? category;
   final void Function(VenueSummary venue)? onVenueTap;
+  final ValueChanged<VenueSummary>? onReserveTap;
   final Map<String, List<String>> queryParameters;
   final ValueChanged<List<String>>? onAmenityFiltersChanged;
   final AmenityFilterPreferencesStore? amenityPreferencesStore;
@@ -224,6 +226,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                     repository: widget.repository,
                     category: widget.category,
                     amenityFilterController: _amenityFilterController,
+                    onVenueTap: widget.onVenueTap,
+                    onReserveTap: widget.onReserveTap,
                   )
                 : _buildBody(context),
           ),

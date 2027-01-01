@@ -66,13 +66,16 @@ export default function VenuesDiscoveryPage() {
   const selectedCategory = filters.category;
   const selectedFilters = filters.amenities;
 
+  const query = filters.query.trim().toLowerCase();
   const filteredVenues = demoVenues.filter((venue) => {
     const categoryMatches =
       selectedCategory === "all" || venue.category === selectedCategory;
     const amenitiesMatch = selectedFilters.every((filter) =>
       venue.amenities.includes(filter),
     );
-    return categoryMatches && amenitiesMatch;
+    return (
+      categoryMatches && amenitiesMatch && venue.name.toLowerCase().includes(query)
+    );
   });
 
   const leftFeed = (
@@ -88,6 +91,8 @@ export default function VenuesDiscoveryPage() {
       </div>
 
       <VenueFilterBar
+        searchQuery={filters.query}
+        onSearch={(query) => updateFilters({ query })}
         selectedCategory={selectedCategory}
         onSelectCategory={(category) => updateFilters({ category })}
         selectedFilters={selectedFilters}

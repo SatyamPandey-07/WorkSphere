@@ -11,6 +11,45 @@ describe("VenueFilterBar", () => {
     jest.useRealTimers();
   });
 
+  it("advertises shortcuts, focuses search and clears the query", () => {
+    const onSearch = jest.fn();
+    render(<VenueFilterBar onSearch={onSearch} searchQuery="Downtown" />);
+    const input = screen.getByRole("searchbox", { name: "Search venues" });
+    const clear = screen.getByRole("button", { name: "Clear venue search" });
+    expect(input).toHaveAttribute("aria-keyshortcuts", "/");
+    expect(clear).toHaveAttribute("aria-keyshortcuts", "Escape");
+    expect(screen.getByText("/")).toBeVisible();
+    expect(screen.getByText("Esc")).toBeVisible();
+    fireEvent.keyDown(document, { key: "/" });
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveValue("");
+    expect(onSearch).toHaveBeenCalledWith("");
+    fireEvent.change(input, { target: { value: " Market Street " } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onSearch).toHaveBeenLastCalledWith("Market Street");
+    fireEvent.click(clear);
+    expect(onSearch).toHaveBeenLastCalledWith("");
+    expect(input).toHaveFocus();
+  });
+
+  it("leaves editing, modified shortcuts and composition alone", () => {
+    const { unmount } = render(
+      <>
+        <textarea />
+        <VenueFilterBar onSearch={jest.fn()} />
+      </>,
+    );
+    const editor = screen.getByRole("textbox");
+    editor.focus();
+    fireEvent.keyDown(editor, { key: "/" });
+    fireEvent.keyDown(document, { key: "/", ctrlKey: true });
+    fireEvent.keyDown(document, { key: "/", isComposing: true });
+    expect(editor).toHaveFocus();
+    unmount();
+    expect(fireEvent.keyDown(document, { key: "/" })).toBe(true);
+  });
+
   it("switches between all supported venue categories", () => {
     const onSelectCategory = jest.fn();
     const onQueryParamsChange = jest.fn();

@@ -56,6 +56,10 @@ interface _PendingNoteLease {
 
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
+ fix/reservations-tsc-errors-11516
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
  feat/flutter-venue-map-my-location-11495
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
@@ -68,6 +72,7 @@ export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
 
+ main
  main
  main
  main

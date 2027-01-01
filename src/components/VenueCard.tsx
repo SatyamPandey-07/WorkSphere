@@ -33,7 +33,7 @@ import {
   Monitor,
   ArrowUpDown,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -200,6 +200,99 @@ export function TacticalWaypointPill({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Formats a WiFi speed-test timestamp into a localized date/time string.
+ * Returns null when the timestamp is missing or invalid.
+ */
+export function formatWifiLastTested(
+  value?: string | Date | null,
+): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+interface WifiVerifiedTooltipBadgeProps {
+  label: string;
+  speedMbps?: number | null;
+  lastTestedAt?: string | Date | null;
+  testId: string;
+  tooltipTestId: string;
+  className: string;
+  icon: React.ReactNode;
+}
+
+function WifiVerifiedTooltipBadge({
+  label,
+  speedMbps,
+  lastTestedAt,
+  testId,
+  tooltipTestId,
+  className,
+  icon,
+}: WifiVerifiedTooltipBadgeProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const tooltipId = useId();
+
+  const hasValidSpeed =
+    typeof speedMbps === "number" &&
+    Number.isFinite(speedMbps) &&
+    speedMbps > 0;
+  const formattedLastTested = formatWifiLastTested(lastTestedAt);
+
+  return (
+    <span className="relative inline-flex items-center">
+      <span
+        tabIndex={0}
+        data-testid={testId}
+        aria-describedby={isOpen ? tooltipId : undefined}
+        onMouseEnter={() => setIsOpen(true)}
+        onMouseLeave={() => setIsOpen(false)}
+        onFocus={() => setIsOpen(true)}
+        onBlur={() => setIsOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setIsOpen(false);
+          }
+        }}
+        className={`${className} cursor-help focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1`}
+      >
+        {icon}
+        <span>{label}</span>
+      </span>
+
+      {isOpen && (
+        <div
+          id={tooltipId}
+          role="tooltip"
+          data-testid={tooltipTestId}
+          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 flex flex-col gap-1 w-56 p-2.5 rounded-lg bg-zinc-900 text-zinc-100 text-xs shadow-xl border border-zinc-700 z-50"
+        >
+          <div className="font-semibold text-zinc-100 border-b border-zinc-800 pb-1">
+            Verified WiFi Speed
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-zinc-400">Speed</span>
+            <span className="font-mono font-semibold text-emerald-400">
+              {hasValidSpeed ? `${speedMbps} Mbps` : "Speed unavailable"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-zinc-400">Last tested</span>
+            <span className="font-medium text-zinc-200 text-right">
+              {formattedLastTested ?? "Not available"}
+            </span>
+          </div>
+        </div>
+      )}
+    </span>
   );
 }
 
@@ -622,6 +715,15 @@ export function VenueCard({
   const studyTableLowConfidence = isLibrary && voteMetrics.studyTable.hidden;
   const scannerLowConfidence = isLibrary && voteMetrics.scanner.hidden;
 
+  const wifiSpeedMbps =
+    typeof venue.wifiSpeed === "number"
+      ? venue.wifiSpeed
+      : typeof venue.amenities?.wifiSpeed === "number"
+        ? venue.amenities.wifiSpeed
+        : null;
+  const wifiLastTestedAt =
+    venue.wifiLastTestedAt ?? venue.amenities?.wifiLastTestedAt ?? null;
+
   return (
     <div
       ref={hoverPredictorRef}
@@ -903,12 +1005,15 @@ export function VenueCard({
         {amenities && (
           <div className="flex items-center gap-3 mb-3">
             {amenities.wifi && (
-              <div className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
-                <Wifi className="w-3 h-3 shrink-0" />
-                <span className="truncate max-w-[200px]" title="WiFi Verified">
-                  WiFi Verified
-                </span>
-              </div>
+              <WifiVerifiedTooltipBadge
+                label="WiFi Verified"
+                speedMbps={wifiSpeedMbps}
+                lastTestedAt={wifiLastTestedAt}
+                testId="wifi-verified-badge"
+                tooltipTestId="wifi-verified-tooltip"
+                className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400 rounded-sm"
+                icon={<Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />}
+              />
             )}
             {amenities.outdoor_seating && (
               <div className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
@@ -932,17 +1037,22 @@ export function VenueCard({
         )}
 
         {/* Gigabit Verified Badge (#9893) */}
-        {((typeof venue.wifiSpeed === "number" && venue.wifiSpeed >= 100) ||
-          (typeof venue.amenities?.wifiSpeed === "number" &&
-            venue.amenities.wifiSpeed >= 100)) && (
+        {wifiSpeedMbps !== null && wifiSpeedMbps >= 100 && (
           <div className="flex items-center gap-2 mb-3">
-            <span
-              data-testid="gigabit-verified-badge"
+            <WifiVerifiedTooltipBadge
+              label="Gigabit Verified"
+              speedMbps={wifiSpeedMbps}
+              lastTestedAt={wifiLastTestedAt}
+              testId="gigabit-verified-badge"
+              tooltipTestId="gigabit-verified-tooltip"
               className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 shadow-xs"
-            >
-              <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
-              <span>Gigabit Verified</span>
-            </span>
+              icon={
+                <Zap
+                  className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0"
+                  aria-hidden="true"
+                />
+              }
+            />
           </div>
         )}
 

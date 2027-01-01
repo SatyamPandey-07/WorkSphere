@@ -99,7 +99,6 @@ class _VenueMapViewState extends State<VenueMapView> {
           !selected.every((venue) =>
               _venueMapController.venues.any((v) => v.id == venue.id))) {
         _venueMapController.clearSelection();
-        return;
       }
       setState(() {});
       _fitFilteredVenues();

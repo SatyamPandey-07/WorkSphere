@@ -191,7 +191,7 @@ class SqliteBookingDraftStore implements BookingDraftStore {
   ValueListenable<int> get pendingCountListenable => _pendingCountNotifier;
 
   /// Opens (and initializes/upgrades to v2 if needed) the SQLite draft database.
-  static Future<SqliteBookingDraftStore> open({
+  Future<SqliteBookingDraftStore> open({
     String databaseName = 'worksphere_booking_drafts.db',
     String? databasePath,
     sqflite.DatabaseFactory? databaseFactory,

@@ -50,7 +50,7 @@ class StaticBookingConnectivity extends BookingConnectivity {
  main
 
 /// Contract for observing network connectivity during booking reservation flows.
-abstract class BookingConnectivity {
+class BookingConnectivity {
   /// Current connectivity snapshot (`true` when online, `false` when offline).
   bool get isOnline;
 

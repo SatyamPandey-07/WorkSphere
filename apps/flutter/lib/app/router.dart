@@ -100,15 +100,57 @@ class DeepLinkFallbackScreen extends StatelessWidget {
 }
 
 /// Simple route resolver hardening venue/booking deep links and auth redirects.
+///
+/// ### Supported Deep-Link Paths
+/// - `/` and [discoverRoute] (default `'/discover'`): opens the Discover screen.
+/// - `/venues/:id`: opens the Venue detail screen when `:id` passes
+///   [isValidResourceId] (1 to 64 chars: `A-Z`, `a-z`, `0-9`, `-`, `_`).
+///   Allowed query keys: `tab`, `date`, `tier`, `ref`. Fragments are preserved.
+/// - `/bookings/:id`: opens the Booking detail screen when `:id` passes
+///   [isValidResourceId] and [isAuthenticated] is `true`.
+///   Allowed query keys: `step`, `draftId`, `ref`. Fragments are preserved.
+///
+/// Unknown or blank query parameters are stripped by [sanitizeQueryParams].
+///
+/// ### Auth Redirect Preservation
+/// When [isAuthenticated] is `false` for `/bookings/:id`, [onGenerateRoute]
+/// redirects to `/auth?redirect=...` using [buildAuthRedirectUri]. The
+/// `redirect` parameter preserves the original path, query parameters, and
+/// fragment. After sign-in, [parseAuthRedirectTarget] extracts and validates
+/// that internal target URI (rejecting external schemes or non-root paths).
+///
+/// ### Examples
+/// Valid routes:
+/// - `/discover` -> Discover screen
+/// - `/venues/ws_101?tab=amenities&ref=share#hours` -> Venue detail screen
+/// - `/bookings/bk-42?step=confirm&draftId=d1` -> Booking detail screen (or
+///   `/auth?redirect=%2Fbookings%2Fbk-42%3Fstep%3Dconfirm%26draftId%3Dd1`
+///   when unauthenticated)
+///
+/// Invalid routes and fallback behavior (renders [DeepLinkFallbackScreen]):
+/// - `venues/ws_101` (missing leading `/`) -> `'Malformed deep link.'`
+/// - `/venues/bad id!` (invalid ID) -> `'Invalid venue ID.'`
+/// - `/bookings/bad$id` (invalid ID) -> `'Invalid booking ID.'`
+/// - `/unknown/path` -> `'Unknown route.'`
+///
+/// On [DeepLinkFallbackScreen], tapping **Back to Discover** navigates to
+/// [discoverRoute] via `pushReplacementNamed`.
 class AppRouter {
+  /// Creates an [AppRouter] with authentication state and fallback route.
   const AppRouter({
     this.isAuthenticated = true,
     this.discoverRoute = '/discover',
   });
 
+  /// Whether the user is currently signed in for protected `/bookings/:id`
+  /// routes.
   final bool isAuthenticated;
+
+  /// Fallback route used for Discover and the [DeepLinkFallbackScreen] CTA.
   final String discoverRoute;
 
+  /// Resolves [settings] into a validated destination route, an auth redirect
+  /// route, or a [DeepLinkFallbackScreen] fallback route.
   Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final rawName = settings.name ?? discoverRoute;
     final uri = Uri.tryParse(rawName);

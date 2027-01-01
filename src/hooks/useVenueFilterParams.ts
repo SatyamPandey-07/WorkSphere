@@ -1,9 +1,13 @@
 "use client";
 
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 export type ViewMode = "map" | "list" | "card" | "chat";
+
+export type VenueFilterUpdater =
+  | Partial<VenueFilterState>
+  | ((prev: VenueFilterState) => Partial<VenueFilterState>);
 
 export interface VenueFilterState {
   query: string;
@@ -313,6 +317,15 @@ export function useVenueFilterParams() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const latestSearchParamsRef = useRef<URLSearchParams>(
+    new URLSearchParams(searchParams?.toString() ?? ""),
+  );
+
+  useEffect(() => {
+    latestSearchParamsRef.current = new URLSearchParams(
+      searchParams?.toString() ?? "",
+    );
+  }, [searchParams]);
 
   const filters = useMemo(
     () => parseFiltersFromSearchParams(searchParams),
@@ -321,10 +334,21 @@ export function useVenueFilterParams() {
 
   const updateFilters = useCallback(
     (
-      updates: Partial<VenueFilterState>,
+      updates: VenueFilterUpdater,
       options: { replace?: boolean } = { replace: false },
     ) => {
-      const queryString = buildQueryStringWithFilters(searchParams, updates);
+      const currentParams = latestSearchParamsRef.current;
+      const resolvedUpdates =
+        typeof updates === "function"
+          ? updates(parseFiltersFromSearchParams(currentParams))
+          : updates;
+      const queryString = buildQueryStringWithFilters(
+        currentParams,
+        resolvedUpdates,
+      );
+      latestSearchParamsRef.current = new URLSearchParams(
+        queryString.replace(/^\?/, ""),
+      );
       const targetUrl = `${pathname || ""}${queryString}`;
 
       if (options.replace) {
@@ -333,7 +357,7 @@ export function useVenueFilterParams() {
         router.push(targetUrl, { scroll: false });
       }
     },
-    [searchParams, pathname, router],
+    [pathname, router],
   );
 
   /**
@@ -362,7 +386,7 @@ export function useVenueFilterParams() {
   const clearFilters = useCallback(() => {
     // Reset all filters but preserve current viewMode
     updateFilters(
-      {
+      (prev) => ({
         query: "",
         category: "all",
         wifi: false,
@@ -374,12 +398,12 @@ export function useVenueFilterParams() {
         priceRange: "all",
         amenities: [],
         maxDistance: 0,
-        view: filters.view,
+        view: prev.view,
         sortBy: "default",
-      },
+      }),
       { replace: false },
     );
-  }, [filters.view, updateFilters]);
+  }, [updateFilters]);
 
   return {
     filters,

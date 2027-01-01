@@ -208,20 +208,47 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       : internalSelected;
   }, [controlledSelectedIds, internalSelected]);
 
+  const activeCategoryRef = useRef(activeCategory);
+  activeCategoryRef.current = activeCategory;
+
+  const activeSetRef = useRef(activeSet);
+  activeSetRef.current = activeSet;
+
+  const latestExistingParamsRef = useRef(existingSearchParams);
+  useEffect(() => {
+    latestExistingParamsRef.current = existingSearchParams;
+  }, [existingSearchParams]);
+
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+
   const handleSelectCategory = useCallback(
     (category: string) => {
+      activeCategoryRef.current = category;
       if (selectedCategory === undefined) {
         setInternalCategory(category);
       }
       onSelectCategory?.(category);
 
       if (syncWithUrl && onQueryParamsChange) {
+        const currentSet = activeSetRef.current;
+        const currentFilters = filtersRef.current;
+        const liveQuery = searchRef.current
+          ? searchRef.current.value
+          : searchQueryRef.current;
         const params = buildVenueSearchParams(
-          { category, amenities: Array.from(activeSet) },
-          existingSearchParams,
+          {
+            q: liveQuery?.trim() ? liveQuery : undefined,
+            category,
+            amenities: Array.from(currentSet),
+          },
+          latestExistingParamsRef.current,
         );
-        filters.forEach((filter) => {
-          if (activeSet.has(filter.id)) {
+        currentFilters.forEach((filter) => {
+          if (currentSet.has(filter.id)) {
             if (filter.paramKey === "minWifiSpeed") {
               params.set(filter.paramKey, "100");
             } else {
@@ -231,18 +258,11 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
             params.delete(filter.paramKey);
           }
         });
-        onQueryParamsChange(params.toString());
+        const nextQueryString = params.toString();
+        onQueryParamsChange(nextQueryString);
       }
     },
-    [
-      selectedCategory,
-      onSelectCategory,
-      syncWithUrl,
-      onQueryParamsChange,
-      existingSearchParams,
-      activeSet,
-      filters,
-    ],
+    [selectedCategory, onSelectCategory, syncWithUrl, onQueryParamsChange],
   );
 
   const hasMountedRef = useRef(false);
@@ -279,14 +299,17 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
 
   const handleToggle = useCallback(
     (item: VenueFilterOption) => {
-      const nextActive = !activeSet.has(item.id);
-      const nextSet = new Set(activeSet);
+      const currentSet = activeSetRef.current;
+      const currentFilters = filtersRef.current;
+      const nextActive = !currentSet.has(item.id);
+      const nextSet = new Set(currentSet);
       if (nextActive) {
         nextSet.add(item.id);
       } else {
         nextSet.delete(item.id);
       }
 
+      activeSetRef.current = nextSet;
       if (controlledSelectedIds === undefined) {
         setInternalSelected(nextSet);
       }
@@ -296,19 +319,25 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       const isLightningWifiActive =
         nextSet.has("lightning_wifi") ||
         nextSet.has("minWifiSpeed") ||
-        filters.some((f) => f.paramKey === "minWifiSpeed" && nextSet.has(f.id));
+        currentFilters.some(
+          (f) => f.paramKey === "minWifiSpeed" && nextSet.has(f.id),
+        );
+
+      const liveQuery = searchRef.current
+        ? searchRef.current.value
+        : searchQueryRef.current;
 
       const params = buildVenueSearchParams(
         {
-          q: searchQuery,
-          category: activeCategory,
+          q: liveQuery?.trim() ? liveQuery : undefined,
+          category: activeCategoryRef.current,
           amenities: Array.from(nextSet),
           minWifiSpeed: isLightningWifiActive ? 100 : undefined,
         },
-        existingSearchParams,
+        latestExistingParamsRef.current,
       );
 
-      filters.forEach((f) => {
+      currentFilters.forEach((f) => {
         if (nextSet.has(f.id)) {
           if (f.paramKey === "minWifiSpeed") {
             params.set("minWifiSpeed", "100");
@@ -320,21 +349,13 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
         }
       });
 
+      const nextQueryString = params.toString();
+
       if (syncWithUrl) {
-        onQueryParamsChange?.(params.toString());
+        onQueryParamsChange?.(nextQueryString);
       }
     },
-    [
-      activeSet,
-      controlledSelectedIds,
-      onToggleFilter,
-      searchQuery,
-      existingSearchParams,
-      activeCategory,
-      filters,
-      onQueryParamsChange,
-      syncWithUrl,
-    ],
+    [controlledSelectedIds, onToggleFilter, onQueryParamsChange, syncWithUrl],
   );
 
   return (

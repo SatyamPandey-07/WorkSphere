@@ -56,6 +56,8 @@ interface _PendingNoteLease {
 
 export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
 
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
 export function useMeshCanvasWhiteboard(
   canvasId: string | null,
   options?: UseCanvasWhiteboardOptions,

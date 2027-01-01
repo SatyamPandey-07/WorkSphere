@@ -10,6 +10,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 
 - [Admin Redis ping latency diagnostic metric and status thresholds](./admin/REDIS_PING_LATENCY_DIAGNOSTICS.md)
 - [Admin System Dashboard](./admin/ADMIN_SYSTEM_DASHBOARD.md) — required admin roles, Redis/DB health indicators, panels, API routes, exports and moderation actions.
+- [PWA Client Guide](./pwa/PWA_CLIENT_GUIDE.md) — manifest, install flow, `usePWA` hooks, PWA UI components and Chrome DevTools testing steps.
 - [Redis HMR Singleton and Connection Reuse](./REDIS_HMR_SINGLETON.md) — `globalThis` lifecycle during Next.js HMR, development and production client reuse, Upstash configuration, and connection-pooling guidance.
 - [Clerk Webhook Integration Runbook](./auth/CLERK_WEBHOOK_INTEGRATION.md) — signature verification, event handling, secret rotation, local testing, and troubleshooting.
 

@@ -23,8 +23,21 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
   late bool _isOnline;
   StreamSubscription<bool>? _subscription;
  feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
 
  feat/flutter-booking-offline-notice-11217
+
+ feat/flutter-pending-draft-badge
+
+  @override
+  void initState() {
+    super.initState();
+    _isOnline = widget.connectivity.isOnline;
+    _subscription = widget.connectivity.onStatusChanged.listen((online) {
+      if (!mounted) return;
+      setState(() => _isOnline = online);
+    });
+ main
 
  fix/flutter-router-deep-link-hardening
 
@@ -110,6 +123,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
 
  main
  main
+ main
   }
 
   @override
@@ -166,6 +180,12 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
             ),
  feat/flutter-booking-offline-notice-11217
  feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
+ feat/flutter-pending-draft-badge
+          ],
+        ),
+ main
 
  fix/flutter-router-deep-link-hardening
           ],
@@ -239,6 +259,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
  main
  feat/flutter-booking-offline-notice-11217
 
+ main
  main
  main
       ),

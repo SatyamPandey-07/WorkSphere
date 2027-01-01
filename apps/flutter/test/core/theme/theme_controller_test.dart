@@ -33,6 +33,10 @@ void main() {
       final storage = FakeThemeStorage();
       final controller = ThemeController(storage: storage);
  feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
+ feat/flutter-pending-draft-badge
+ main
 
       final loaded = await controller.loadTheme();
 
@@ -83,6 +87,18 @@ void main() {
     });
 
  feat/flutter-booking-offline-notice-11217
+ feat/flutter-booking-offline-notice-11217
+
+    test('swallows storage write errors without crashing', () async {
+      final storage = FakeThemeStorage(throwOnWrite: true);
+      final controller = ThemeController(storage: storage);
+
+      await controller.setTheme(AppThemeMode.dark);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.themeMode, AppThemeMode.dark);
+    });
+ main
 
 
       final loaded = await controller.loadTheme();
@@ -220,6 +236,7 @@ void main() {
 
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     handle.dispose();
+ main
  main
  main
  main

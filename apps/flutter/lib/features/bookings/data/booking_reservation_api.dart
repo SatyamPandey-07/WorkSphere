@@ -50,6 +50,7 @@ class HttpBookingReservationApi implements BookingReservationApi {
     required Map<String, dynamic> payload,
     required String idempotencyKey,
   }) async {
+    _validateReservationPayload(payload);
     if (deferWithoutBiometricUnlock && unlockGuard == null) {
       throw const BookingSyncDeferredException();
     }
@@ -78,6 +79,35 @@ class HttpBookingReservationApi implements BookingReservationApi {
         isTransient: transient,
         serverDetails: decodedBody,
       );
+    }
+  }
+
+  void _validateReservationPayload(Map<String, dynamic> payload) {
+    final venueId = payload['venueId'];
+    if (venueId is! String || venueId.trim().isEmpty) {
+      throw ArgumentError.value(
+        venueId,
+        'venueId',
+        'Venue ID must be a non-empty string.',
+      );
+    }
+
+    if (payload.containsKey('amount') && payload['amount'] != null) {
+      final amount = payload['amount'];
+      if (amount is! num || !amount.isFinite) {
+        throw ArgumentError.value(
+          amount,
+          'amount',
+          'Booking amount must be a finite number.',
+        );
+      }
+      if (amount < 0) {
+        throw ArgumentError.value(
+          amount,
+          'amount',
+          'Booking amount must be non-negative.',
+        );
+      }
     }
   }
 

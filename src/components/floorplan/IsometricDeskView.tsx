@@ -18,42 +18,74 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 // Types and Models
 // ============================================================================
 
+/** The three states a desk is drawn in. Derived by {@link getNormalizedOccupancy}. */
 export type DeskOccupancyStatus = "available" | "reserved" | "occupied";
 
+/**
+ * One desk on the isometric seat map.
+ *
+ * Coordinates are 2D floorplan units with the origin at the top left. `x` runs
+ * right and `y` runs down; `y` becomes the Z axis in the 3D scene.
+ */
 export interface IsometricDeskData {
+  /** Unique key. Passed to `onDeskSelect`. */
   id: string;
+  /** Display name. Falls back to `seatNumber`, then `id`. */
   label?: string;
   seatNumber?: string;
+  /** Left edge of the desk in floorplan units. */
   x: number;
+  /** Top edge. If omitted, `z` is used; if both are missing, 0 in the 3D view and 20 in the 2D view. */
   y?: number;
+  /** Alias for `y`, read only when `y` is undefined. Not a vertical position. */
   z?: number;
+  /** Size along X. `dimensions.width` takes priority. Default 60. */
   width?: number;
+  /** Size along the floorplan Y axis (desk depth, not how tall it is). `dimensions.depth` takes priority. Default 40. */
   height?: number;
+  /** `dimensions.height` is not read by this component. */
   dimensions?: {
     width: number;
     depth: number;
     height?: number;
   };
+  /** Takes priority over `available`. */
   status?: DeskOccupancyStatus;
+  /** Only consulted when `status` is missing or unrecognised; `false` means occupied. */
   available?: boolean;
+  /** Shown in the 3D view's selected-desk card. */
   type?: "HOT_DESK" | "FIXED_DESK" | "MEETING_ROOM" | "PHONE_BOOTH" | "standard" | "standing" | "booth" | "quiet" | string;
+  /** Not displayed by this component. */
   amenities?: string[];
+  /** Not displayed by this component. */
   price?: number;
 }
 
+/** Props for {@link IsometricDeskView}. Selection is controlled by the parent. */
 export interface IsometricDeskViewProps {
+  /** Default `[]`. Keyboard arrows follow this array order. */
   desks?: IsometricDeskData[];
+  /** Default `null`. */
   selectedDeskId?: string | null;
+  /** Called with a desk id, or `null` to clear the selection. */
   onDeskSelect?: (deskId: string | null) => void;
   className?: string;
   style?: React.CSSProperties;
+  /**
+   * Floor size in floorplan units. Sets the SVG `viewBox` in the 2D view
+   * (default 800 x 500) and the floor plane size in the 3D view.
+   */
   floorplanDimensions?: {
     width: number;
     height: number;
   };
+  /** Always render the 2D SVG view. Default `false`. */
   forceFallback?: boolean;
+  /** Called when the WebGL context is lost, or when the 3D scene throws. */
   onContextLost?: () => void;
+  /** Called on `webglcontextrestored`, or when "Retry 3D" is pressed. */
   onContextRestored?: () => void;
+  /** `data-testid` of the 3D container. Default `"isometric-desk-visualizer"`. */
   testId?: string;
 }
 
@@ -61,6 +93,7 @@ export interface IsometricDeskViewProps {
 // Green: Available (#10b981)
 // Amber: Reserved (#f59e0b)
 // Red: Occupied (#ef4444)
+/** Colors and label text for each occupancy state. */
 export const OCCUPANCY_COLORS = {
   available: {
     hex: "#10b981",
@@ -82,10 +115,15 @@ export const OCCUPANCY_COLORS = {
   },
 } as const;
 
+/** Color of the selection ring, marker and outline. */
 export const SELECTION_COLOR = "#6366f1"; // Indigo-500
 
 /**
  * Normalizes desk occupancy state to one of the 3 required states: available, reserved, occupied.
+ *
+ * `status` is compared case-insensitively: `"held"` counts as reserved and
+ * `"taken"` as occupied. A missing or unrecognised `status` falls back to
+ * `available`: `false` is occupied, anything else is available.
  */
 export function getNormalizedOccupancy(desk: IsometricDeskData): DeskOccupancyStatus {
   if (desk.status) {
@@ -374,6 +412,10 @@ interface ErrorBoundaryState {
   errorMessage?: string;
 }
 
+/**
+ * Renders `fallback` once a child throws during rendering, and calls `onError`
+ * with the error. It does not reset itself.
+ */
 export class IsometricDeskErrorBoundary extends Component<
   ErrorBoundaryProps,
   ErrorBoundaryState
@@ -400,16 +442,27 @@ export class IsometricDeskErrorBoundary extends Component<
 // 2D Vector SVG Floorplan Fallback Component
 // ============================================================================
 
+/** Props for {@link IsometricDeskSvgFallback}. */
 export interface IsometricDeskSvgFallbackProps {
   desks: IsometricDeskData[];
   selectedDeskId: string | null;
   onDeskSelect: (id: string | null) => void;
   className?: string;
+  /** SVG `viewBox` size. Default 800 x 500. Desks outside it may be clipped. */
   floorplanDimensions?: { width: number; height: number };
+  /** Changes the banner text to say the WebGL context was lost. */
   isContextLost?: boolean;
+  /** When set, a "Retry 3D" button is shown. */
   onRetryWebGL?: () => void;
 }
 
+/**
+ * 2D SVG version of the seat map.
+ *
+ * Each desk is a tab stop (`role="button"`); Enter or Space selects it. Arrow
+ * keys and Escape are not handled here, and the focused desk has no visible
+ * focus style. Clicking the background clears the selection.
+ */
 export function IsometricDeskSvgFallback({
   desks,
   selectedDeskId,
@@ -570,6 +623,20 @@ export function IsometricDeskSvgFallback({
 // Primary IsometricDeskView Component
 // ============================================================================
 
+/**
+ * Isometric 3D seat map with a 2D SVG fallback.
+ *
+ * The fallback is used before mount, when WebGL is unavailable, when
+ * `forceFallback` is set, or after the context is lost.
+ *
+ * Keyboard, 3D view (container focused): Right/Down select the next desk and
+ * Left/Up the previous one, in `desks` array order with wrap-around. Escape
+ * clears the selection. The arrows are not spatial, and their position does not
+ * follow a mouse selection or a `selectedDeskId` set by the parent. Camera
+ * orbit, pan and zoom have no keyboard controls here.
+ *
+ * @see docs/components/floorplan-seat-map.md
+ */
 export default function IsometricDeskView({
   desks = [],
   selectedDeskId = null,

@@ -696,6 +696,54 @@ void main() {
       );
     });
 
+    testWidgets('filters venues by category and resets to all', (tester) async {
+      final categories = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: _venueMockClient((request) async {
+          final category = request.url.queryParameters['category'];
+          categories.add(category);
+          final name = switch (category) {
+            'cafe' => 'Cafe Venue',
+            'coworking' => 'Coworking Venue',
+            'library' => 'Library Venue',
+            _ => 'All Venues',
+          };
+          return http.Response(
+            jsonEncode({
+              'venues': [
+                {'id': 'v1', 'name': name},
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All Venues'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_category_cafe')));
+      await tester.pumpAndSettle();
+      expect(find.text('Cafe Venue'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_category_coworking')));
+      await tester.pumpAndSettle();
+      expect(find.text('Coworking Venue'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_category_library')));
+      await tester.pumpAndSettle();
+      expect(find.text('Library Venue'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('venue_category_all')));
+      await tester.pumpAndSettle();
+      expect(find.text('All Venues'), findsOneWidget);
+      expect(categories, [null, 'cafe', 'coworking', 'library', null]);
+    });
+
   });
 }
 

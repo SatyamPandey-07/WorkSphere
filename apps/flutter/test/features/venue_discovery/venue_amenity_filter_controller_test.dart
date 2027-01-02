@@ -48,6 +48,72 @@ void main() {
       _venue('none', isOpen: false),
     ];
 
+    test('toggles quiet-zone-only and 24/7 access together', () {
+      final controller = VenueAmenityFilterController();
+      addTearDown(controller.dispose);
+      final candidates = [
+        const VenueSummary(
+          id: 'both',
+          name: 'Both',
+          hasQuietZone: true,
+          open24Hours: true,
+        ),
+        const VenueSummary(
+          id: 'quiet',
+          name: 'Quiet',
+          hasQuietZone: true,
+          open24Hours: false,
+        ),
+        const VenueSummary(id: 'always', name: 'Always', open24Hours: true),
+        const VenueSummary(id: 'unknown', name: 'Unknown', isOpen: true),
+      ];
+
+      controller.toggle(VenueAmenity.quietZoneOnly);
+      expect(controller.quietZoneOnly, isTrue);
+      expect(
+        controller.filterVenues(candidates).map((v) => v.id),
+        ['both', 'quiet'],
+      );
+      controller.toggle(VenueAmenity.open24Hours);
+      expect(controller.open24Hours, isTrue);
+      expect(controller.filterVenues(candidates).map((v) => v.id), ['both']);
+      expect(controller.queryParametersForSelection({})['amenities'],
+          ['quiet-zone', 'open-24-hours']);
+      controller.clear();
+      expect(controller.quietZoneOnly, isFalse);
+      expect(controller.open24Hours, isFalse);
+    });
+
+    test('matches explicit 24-hour metadata and ignores unknown hours', () {
+      final controller = VenueAmenityFilterController(
+        queryParameters: const {
+          'amenities': ['quiet-zone-only,open-24-hours'],
+        },
+      );
+      addTearDown(controller.dispose);
+      expect(controller.quietZoneOnly, isTrue);
+      expect(controller.open24Hours, isTrue);
+      controller.toggle(VenueAmenity.quietZoneOnly);
+      final candidates = [
+        VenueSummary.fromJson({'id': 'hours', 'openingHours': '24/7'}),
+        VenueSummary.fromJson({'id': 'flag', 'open24Hours': true}),
+        const VenueSummary(
+          id: 'label',
+          name: 'Label',
+          amenities: ['24/7 Access'],
+        ),
+        VenueSummary.fromJson({
+          'id': 'closed',
+          'open24Hours': false,
+          'openingHours': '24/7',
+        }),
+        VenueSummary.fromJson({'id': 'partial', 'openingHours': 'Monday 24 hours'}),
+        const VenueSummary(id: 'open', name: 'Open', isOpen: true),
+      ];
+      expect(controller.filterVenues(candidates).map((v) => v.id),
+          ['hours', 'flag', 'label']);
+    });
+
     test('counts active filters as they are toggled and cleared', () {
       final controller = VenueAmenityFilterController();
       addTearDown(controller.dispose);

@@ -92,6 +92,7 @@ class VenueSummary {
     this.latitude,
     this.longitude,
     this.hasQuietZone,
+    this.open24Hours,
     this.hasGigabitWifi,
     this.hasPowerOutlets,
     this.ecoRouteMode,
@@ -133,6 +134,9 @@ class VenueSummary {
 
   /// Whether the venue has a quiet zone, or `null` when unknown.
   final bool? hasQuietZone;
+
+  /// Whether the venue provides round-the-clock access, or null if unknown.
+  final bool? open24Hours;
 
   /// Whether the venue has gigabit WiFi, or `null` when unknown.
   final bool? hasGigabitWifi;
@@ -267,6 +271,8 @@ class VenueSummary {
           coordinate(locationMap['lon'], 180) ??
           (coordinateList.isNotEmpty ? coordinate(coordinateList[0], 180) : null),
       hasQuietZone: toBool(json['hasQuietZone'] ?? json['quietZone']),
+      open24Hours: toBool(json['open24Hours'] ?? json['is24Hours']) ??
+          _isRoundTheClock(json['openingHours']),
       hasGigabitWifi:
           toBool(json['hasGigabitWifi'] ?? json['gigabitWifi']),
       hasPowerOutlets:
@@ -281,6 +287,21 @@ class VenueSummary {
           : null,
       amenities: List<String>.unmodifiable(amenities),
     );
+  }
+
+  static bool? _isRoundTheClock(dynamic value) {
+    if (value is! String) return null;
+    final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return const {
+      '247',
+      'open247',
+      '24hours',
+      'open24hours',
+      '24hoursaday',
+      '24hoursaday7daysaweek',
+    }.contains(normalized)
+        ? true
+        : null;
   }
 
   /// Maps decibel level to WorkSphere noise categories (<50, 50-69, >=70 dB).

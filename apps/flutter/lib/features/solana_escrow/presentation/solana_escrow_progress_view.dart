@@ -1,3 +1,4 @@
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +17,7 @@ class SolanaEscrowProgressView extends StatefulWidget {
     this.recipientWallet,
     this.signature,
     this.cluster = SolanaExplorerCluster.mainnetBeta,
+    this.confirmationTimeout = const Duration(seconds: 90),
   });
 
   final SolanaEscrowService service;
@@ -25,6 +27,7 @@ class SolanaEscrowProgressView extends StatefulWidget {
   final ValueChanged<Uri>? onOpenExplorer;
   final String? bookingId;
   final String? recipientWallet;
+  final Duration confirmationTimeout;
 
   @override
   State<SolanaEscrowProgressView> createState() =>
@@ -35,11 +38,42 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
   late Stream<EscrowTransactionStatus> _statusStream;
   bool _isReleasing = false;
   String? _releaseError;
+  Timer? _countdownTimer;
+  late Duration _remainingTimeout;
+
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    _remainingTimeout = widget.confirmationTimeout;
+    if (_remainingTimeout <= Duration.zero) return;
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        final next = _remainingTimeout - const Duration(seconds: 1);
+        if (next <= Duration.zero) {
+          _remainingTimeout = Duration.zero;
+          timer.cancel();
+        } else {
+          _remainingTimeout = next;
+        }
+      });
+    });
+  }
+
+  String _formatRemaining(Duration duration) {
+    final totalSeconds = duration.inSeconds.clamp(0, 86400);
+    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
 
   @override
   void initState() {
     super.initState();
     _statusStream = _createStatusStream();
+    _startCountdown();
   }
 
   @override
@@ -49,6 +83,7 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
         oldWidget.reference != widget.reference ||
         oldWidget.signature != widget.signature) {
       _statusStream = _createStatusStream();
+    _startCountdown();
     }
   }
 
@@ -136,6 +171,12 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
   }
 
   @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
@@ -154,7 +195,7 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                       'Transaction confirmed',
                     EscrowTransactionPollStatus.expired =>
                       'Confirmation timed out',
-                    null => 'Checking transaction status…',
+                    null => 'Checking transaction statusâ€¦',
                   };
             final signature = _validSignature(status?.signature);
             final link = signature == null || status?.isConfirmed != true
@@ -174,6 +215,16 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                   value: '${(progress * 100).round()} percent',
                   child: LinearProgressIndicator(value: progress),
                 ),
+                if (!snapshot.hasError &&
+                    (status == null ||
+                        status.status == EscrowTransactionPollStatus.pending)) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Timeout in ${_formatRemaining(_remainingTimeout)}',
+                    key: const Key('solana_escrow_timeout_countdown'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 if (status?.message?.isNotEmpty == true) ...[
                   const SizedBox(height: 8),
                   Text(status!.message!),
@@ -218,7 +269,7 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                           )
                         : const Icon(Icons.lock_open),
                     label: Text(
-                      _isReleasing ? 'Verifying identity…' : 'Release escrow',
+                      _isReleasing ? 'Verifying identityâ€¦' : 'Release escrow',
                     ),
                   ),
                   if (_releaseError != null) ...[

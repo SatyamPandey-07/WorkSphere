@@ -13,13 +13,13 @@ import {
   MeetHalfwayOptimizer,
   type CandidateVenue,
 } from "@/core/routing/MeetHalfwayOptimizer";
-import { MAX_SEARCH_RADIUS_METERS } from "@/lib/search/spatialVenueSearch";
 
 /**
  * Maximum permissible search radius for Meet Halfway optimization in kilometers.
- * Aligns with the 100,000 meter (100 km) spatial search policy in spatialVenueSearch.ts.
+ * This route filters by its own lat/lng bounding box, so the 50 km limit of the
+ * PostGIS venue search (spatialVenueSearch.ts) does not apply here.
  */
-export const MAX_SEARCH_RADIUS_KM = MAX_SEARCH_RADIUS_METERS / 1000;
+export const MAX_SEARCH_RADIUS_KM = 100;
 
 const MemberLocationSchema = z.object({
   id: z

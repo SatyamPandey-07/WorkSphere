@@ -233,5 +233,5 @@ class _UnlockedAuthenticator implements BiometricAuthenticator {
   Future<bool> isDeviceSupported() async => true;
 
   @override
-  Future<bool> authenticate() async => true;
+  Future<bool> authenticate({String? localizedReason}) async => true;
 }

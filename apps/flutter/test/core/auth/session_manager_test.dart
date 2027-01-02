@@ -51,7 +51,7 @@ class _BiometricStub implements BiometricAuthenticator {
   Future<bool> isDeviceSupported() async => enrolled;
 
   @override
-  Future<bool> authenticate() async {
+  Future<bool> authenticate({String? localizedReason}) async {
     calls++;
     return result;
   }
@@ -239,7 +239,7 @@ void main() {
 
 class _PermanentlyLockedOutAuthenticator extends _BiometricStub {
   @override
-  Future<bool> authenticate() async {
+  Future<bool> authenticate({String? localizedReason}) async {
     calls++;
     throw const BiometricPermanentlyLockedOutException();
   }

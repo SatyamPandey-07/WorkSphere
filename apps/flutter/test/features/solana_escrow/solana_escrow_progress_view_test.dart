@@ -27,7 +27,7 @@ class _StubAuthenticator implements BiometricAuthenticator {
   Future<bool> isDeviceSupported() async => true;
 
   @override
-  Future<bool> authenticate() async => result;
+  Future<bool> authenticate({String? localizedReason}) async => result;
 }
 
 void main() {

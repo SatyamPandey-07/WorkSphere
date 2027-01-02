@@ -1,5 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/solana_escrow/domain/solana_pay_uri.dart';
+import 'package:worksphere_app/features/solana_escrow/domain/solana_pay_uri.dart';
 
 void main() {
   const validRecipient = '7EYnhQoR9YM3N7UoaKRoA44Uy8JeaZV3qyouov87awMs';

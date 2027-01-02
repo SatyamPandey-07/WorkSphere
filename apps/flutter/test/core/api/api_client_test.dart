@@ -1,7 +1,7 @@
 ﻿import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/core/api/api_client.dart';
+import 'package:worksphere_app/core/api/api_client.dart';
 
 void main() {
   test('coalesces concurrent 401 refresh calls into a single shared Future',

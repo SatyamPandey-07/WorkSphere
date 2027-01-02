@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/venue_map/presentation/widgets/my_location_button.dart';
+import 'package:worksphere_app/features/venue_map/presentation/widgets/my_location_button.dart';
 
 void main() {
   Widget wrapWithScaffold(Widget child) {

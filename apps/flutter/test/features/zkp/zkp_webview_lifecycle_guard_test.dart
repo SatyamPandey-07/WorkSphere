@@ -1,5 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/zkp/zkp_webview_lifecycle_guard.dart';
+import 'package:worksphere_app/features/zkp/zkp_webview_lifecycle_guard.dart';
 
 void main() {
   test('posts abort script, resets controller, and runs teardown in order', () async {

@@ -9,6 +9,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:worksphere_app/core/auth/biometric_unlock.dart';
 import 'package:worksphere_app/features/bookings/data/booking_reservation_api.dart';
 import 'package:worksphere_app/features/solana_escrow/data/solana_escrow_service.dart';
+import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 
 class _UnavailableAuthenticator implements BiometricAuthenticator {
   @override

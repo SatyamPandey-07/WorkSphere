@@ -151,6 +151,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [Vitals Export Pipeline](./telemetry/vitals-export-pipeline.md) — telemetry export and operational pipeline.
 - [Route Latency Heatmap Architecture](./admin/ROUTE_LATENCY_HEATMAP.md) — route telemetry collection, bucket aggregation, percentiles, API contract, and canvas rendering limitations.
 - [WebGPU Fallback Triage Runbook](./runbooks/WEBGPU_FALLBACK_TRIAGE.md) — diagnosing WebGPU device loss and fallback behavior.
+- [Coordinated Web and Flutter Release](./runbooks/COORDINATED_WEB_FLUTTER_RELEASE.md) — one `vX.Y.Z` tag driving the web, Flutter and draft-release workflows, `SHA256SUMS.txt` audit, dry run, and rollback.
 - [Reservation CDC Operations](./workers/RESERVATION_CDC_OPERATIONS.md) — PostgreSQL logical replication and Redis Stream operations.
 - [Troubleshooting](./TROUBLESHOOTING.md) — common development and operational troubleshooting guidance.
 - [WebGPU Capability Diagnostics](./telemetry/WEBGPU_CAPABILITY_DIAGNOSTICS.md) — capability report schema, privacy controls, API submission, and administrator troubleshooting.

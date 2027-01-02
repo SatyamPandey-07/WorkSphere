@@ -397,3 +397,27 @@ describe("BookingModal", () => {
     });
   });
 });
+
+import { hasOverlappingReservation } from "@/lib/bookings/overlap";
+
+describe("BookingModal overlap warning helper", () => {
+  const activeReservations = [
+    { start: "2027-01-03T10:00:00.000Z", end: "2027-01-03T12:00:00.000Z", status: "CONFIRMED" },
+    { start: "2027-01-03T14:00:00.000Z", end: "2027-01-03T15:00:00.000Z", status: "CANCELLED" },
+  ];
+
+  it("detects an overlapping active reservation", () => {
+    expect(
+      hasOverlappingReservation("2027-01-03T11:00:00.000Z", "2027-01-03T13:00:00.000Z", activeReservations)
+    ).not.toBeNull();
+  });
+
+  it("ignores adjacent and cancelled reservations", () => {
+    expect(
+      hasOverlappingReservation("2027-01-03T12:00:00.000Z", "2027-01-03T14:00:00.000Z", activeReservations)
+    ).toBeNull();
+    expect(
+      hasOverlappingReservation("2027-01-03T14:00:00.000Z", "2027-01-03T15:00:00.000Z", activeReservations)
+    ).toBeNull();
+  });
+});

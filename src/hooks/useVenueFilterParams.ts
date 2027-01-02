@@ -18,6 +18,8 @@ export interface VenueFilterState {
   quietHours: boolean;
   outlets: boolean;
   standingDesk: boolean;
+  petsAllowed: boolean;
+  open24Hours: boolean;
   priceRange: "$" | "$$" | "$$$" | "all";
   amenities: string[];
   maxDistance: number;
@@ -35,12 +37,17 @@ export const DEFAULT_FILTER_STATE: VenueFilterState = {
   quietHours: false,
   outlets: false,
   standingDesk: false,
+  petsAllowed: false,
+  open24Hours: false,
   priceRange: "all",
   amenities: [],
   maxDistance: 0,
   view: "list",
   sortBy: "default",
 };
+
+// Boolean filters that also appear as camelCase ids in `amenities`.
+const FLAG_FILTERS = ["petsAllowed", "open24Hours"] as const;
 
 /**
  * Parses venue discovery filters from Next.js URLSearchParams.
@@ -110,6 +117,17 @@ export function parseFiltersFromSearchParams(
   if (standingDesk && !amenities.includes("standing_desk"))
     amenities.push("standing_desk");
 
+  const flags = { petsAllowed: false, open24Hours: false };
+  for (const key of FLAG_FILTERS) {
+    const id = key.toLowerCase();
+    const value = params.get(key);
+    flags[key] = value === "true" || value === "1" || amenities.includes(id);
+    if (flags[key]) {
+      amenities = amenities.filter((amenity) => amenity !== id);
+      amenities.push(key);
+    }
+  }
+
   const rawView = params.get("view")?.toLowerCase();
   const view: ViewMode =
     rawView === "map" ||
@@ -137,6 +155,7 @@ export function parseFiltersFromSearchParams(
     quietHours,
     outlets,
     standingDesk,
+    ...flags,
     priceRange,
     amenities: Array.from(new Set(amenities)),
     maxDistance,
@@ -240,9 +259,19 @@ export function buildQueryStringWithFilters(
   if (updates.amenities !== undefined) {
     const valid = Array.from(new Set(updates.amenities.filter(Boolean)));
     const standingDesk = valid.includes("standing_desk");
-    const generalAmenities = valid.filter(
-      (amenity) => amenity !== "standing_desk",
+    const dedicated = ["standing_desk", ...FLAG_FILTERS].map((id) =>
+      id.toLowerCase(),
     );
+    const generalAmenities = valid.filter(
+      (amenity) => !dedicated.includes(amenity.toLowerCase()),
+    );
+    for (const key of FLAG_FILTERS) {
+      if (valid.some((a) => a.toLowerCase() === key.toLowerCase())) {
+        params.set(key, "true");
+      } else {
+        params.delete(key);
+      }
+    }
     if (generalAmenities.length > 0) {
       params.set("amenities", generalAmenities.join(","));
       params.delete("filters");
@@ -274,6 +303,29 @@ export function buildQueryStringWithFilters(
       params.set("standingDesk", "true");
     } else {
       params.delete("standingDesk");
+    }
+  }
+
+  // Update or delete pets allowed / open 24 hours
+  for (const key of FLAG_FILTERS) {
+    const value = updates[key];
+    if (value === undefined) continue;
+
+    const amenities = (params.get("amenities") ?? params.get("filters") ?? "")
+      .split(",")
+      .map((amenity) => amenity.trim())
+      .filter((a) => a && a.toLowerCase() !== key.toLowerCase());
+    if (amenities.length > 0) {
+      params.set("amenities", amenities.join(","));
+    } else {
+      params.delete("amenities");
+    }
+    params.delete("filters");
+
+    if (value) {
+      params.set(key, "true");
+    } else {
+      params.delete(key);
     }
   }
 
@@ -395,6 +447,8 @@ export function useVenueFilterParams() {
         quietHours: false,
         outlets: false,
         standingDesk: false,
+        petsAllowed: false,
+        open24Hours: false,
         priceRange: "all",
         amenities: [],
         maxDistance: 0,
@@ -421,6 +475,8 @@ export function useVenueFilterParams() {
       filters.quietHours ||
       filters.outlets ||
       filters.standingDesk ||
+      filters.petsAllowed ||
+      filters.open24Hours ||
       filters.priceRange !== "all" ||
       filters.amenities.length > 0 ||
       filters.maxDistance > 0 ||

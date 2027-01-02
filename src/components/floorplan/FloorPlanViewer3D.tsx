@@ -53,8 +53,8 @@ export interface FloorPlanViewer3DProps {
   /** Id of the selected seat, or `null`. */
   selectedSeat: string | null;
   /**
-   * Called with a seat id, or `null` to clear. A canvas click on empty floor or
-   * on an unavailable seat also sends `null`.
+   * Called with a seat id, or `null` to clear. A canvas click on empty floor
+   * also sends `null`; one on a taken seat leaves the selection as it is.
    */
   onSelectSeat: (id: string | null) => void;
   /** Holds keyed by seat id. Default `{}`. They are not painted on the 3D seats. */
@@ -69,13 +69,14 @@ export interface FloorPlanViewer3DProps {
 }
 
 /**
- * Reservation floorplan rendered with `FloorplanRenderer`, with a button list
- * used instead when the renderer cannot be created.
+ * Reservation floorplan rendered with `FloorplanRenderer`, plus one list of
+ * seat buttons. The list sits in a disclosure beside the 3D view, and covers the
+ * viewer when the renderer cannot be created.
  *
  * Keyboard (focus inside the viewer): arrow keys pan, `+`/`=` and `-` zoom,
- * `0` resets the camera, Escape clears the selection. No key moves between or
- * selects seats on the 3D canvas; seats are keyboard selectable only in the
- * button list.
+ * `0` resets the camera, Escape clears the selection. Pan and zoom keys are
+ * ignored while a seat button has focus. The canvas has no seat keys; seats are
+ * chosen with Tab and Enter or Space in the list.
  *
  * @see docs/components/floorplan-seat-map.md
  */
@@ -210,6 +211,16 @@ export default function FloorPlanViewer3D({
       return;
     }
 
+    // Seat buttons keep their own keys, so the arrows can scroll the list.
+    // Escape still clears the selection from there.
+    if (
+      event.key !== "Escape" &&
+      event.target instanceof Element &&
+      event.target.closest("[data-seat-list]")
+    ) {
+      return;
+    }
+
     let handled = false;
 
     switch (event.key) {
@@ -267,6 +278,54 @@ export default function FloorPlanViewer3D({
       hoveredHold.remainingSeconds > 0);
 
   const selectedSeatData = seats.find((seat) => seat.id === selectedSeat);
+
+  const seatList = (
+    <div
+      role="group"
+      aria-label="Seats"
+      data-seat-list
+      className="grid grid-cols-2 gap-2 p-1 sm:grid-cols-3"
+    >
+      {seats.map((seat) => {
+        const hold = activeHolds[seat.id];
+        const isHeldByOther =
+          !!hold &&
+          !hold.isSelf &&
+          (hold.remainingSeconds === undefined || hold.remainingSeconds > 0);
+        const isSelected = selectedSeat === seat.id;
+
+        return (
+          <button
+            key={seat.id}
+            type="button"
+            // Not `disabled`: a taken seat stays focusable so it is read out.
+            aria-disabled={(!seat.available && !isHeldByOther) || undefined}
+            aria-pressed={isSelected}
+            onClick={() => {
+              if (isHeldByOther) {
+                onHeldSeatClick?.(seat, {
+                  heldByName: hold.heldByName,
+                  remainingSeconds: hold.remainingSeconds,
+                });
+              } else if (seat.available) {
+                onSelectSeat(seat.id);
+              }
+            }}
+            className="rounded-md border border-white/15 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-400 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-pressed:border-indigo-400 aria-pressed:bg-indigo-500/25"
+          >
+            {seat.seatNumber} · {seat.type.replace(/_/g, " ").toLowerCase()} ·{" "}
+            {isHeldByOther
+              ? `Held by ${hold.heldByName || "someone else"}`
+              : isSelected
+                ? "Selected"
+                : seat.available
+                  ? "Available"
+                  : "Occupied"}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div
@@ -362,6 +421,14 @@ export default function FloorPlanViewer3D({
 
       {/* Bottom Overlay: Seat Status & Accessible Route Details */}
       <div className="pointer-events-none absolute bottom-4 left-4 right-4 z-10 flex flex-col gap-2 sm:max-w-[min(85%,30rem)]">
+        {!webglUnavailable && (
+          <details className="pointer-events-auto rounded-md border border-white/10 bg-black/85 text-sm text-white backdrop-blur-md">
+            <summary className="cursor-pointer rounded-md px-3.5 py-2 focus-visible:outline-2 focus-visible:outline-indigo-400">
+              Choose a seat from a list
+            </summary>
+            <div className="max-h-40 overflow-auto p-1">{seatList}</div>
+          </details>
+        )}
         <div className="rounded-md border border-white/10 bg-black/75 px-3.5 py-2.5 text-sm text-white backdrop-blur-md shadow-lg">
           {hoveredSeatData ? (
             hoveredSeatHeldByOther ? (
@@ -419,43 +486,7 @@ export default function FloorPlanViewer3D({
           <p className="mb-3 text-zinc-300">
             3D rendering is unavailable. Choose a seat from the list.
           </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {seats.map((seat) => {
-              const hold = activeHolds[seat.id];
-              const isHeldByOther =
-                !!hold &&
-                !hold.isSelf &&
-                (hold.remainingSeconds === undefined ||
-                  hold.remainingSeconds > 0);
-
-              return (
-                <button
-                  key={seat.id}
-                  type="button"
-                  disabled={!seat.available && !isHeldByOther}
-                  aria-pressed={selectedSeat === seat.id}
-                  onClick={() => {
-                    if (isHeldByOther) {
-                      onHeldSeatClick?.(seat, {
-                        heldByName: hold.heldByName,
-                        remainingSeconds: hold.remainingSeconds,
-                      });
-                    } else if (seat.available) {
-                      onSelectSeat(seat.id);
-                    }
-                  }}
-                  className="rounded-md border border-white/15 px-3 py-2 text-left disabled:opacity-45"
-                >
-                  {seat.seatNumber} ·{" "}
-                  {isHeldByOther
-                    ? `Held by ${hold.heldByName || "someone else"}`
-                    : seat.available
-                      ? "Available"
-                      : "Occupied"}
-                </button>
-              );
-            })}
-          </div>
+          {seatList}
         </div>
       )}
     </div>

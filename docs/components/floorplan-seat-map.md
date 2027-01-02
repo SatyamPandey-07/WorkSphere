@@ -98,10 +98,11 @@ A seat is **held by someone else** when it has an entry in `activeHolds` with
 
 - Holds do not change the color of a 3D seat, although the legend has a "Held"
   swatch. They appear in the hover text and in the button list.
-- Choosing a held seat calls `onHeldSeatClick` instead of `onSelectSeat`. On the
-  canvas this only happens if the seat's `available` is still `true`.
-- A canvas click on empty floor or on an unavailable seat calls
-  `onSelectSeat(null)`. The reservation page then releases the current hold.
+- Choosing a held seat calls `onHeldSeatClick` instead of `onSelectSeat`, on the
+  canvas and in the button list, whether or not the seat is `available`.
+- A canvas click on an unavailable seat that nobody else holds does nothing, so
+  the current selection and hold stay. A click on empty floor calls
+  `onSelectSeat(null)`, and the reservation page then releases the current hold.
 
 ## Keyboard navigation
 
@@ -120,13 +121,19 @@ Keys work while focus is inside the viewer.
 Camera distance is clamped to 12 to 58, and the pan target stays within 2 units
 of the floor edges.
 
-**Not supported:** moving between seats or selecting one on the 3D canvas. The
-canvas is `aria-hidden`, so while WebGL works there is no keyboard way to choose
-a seat in this component.
+The 3D canvas is `aria-hidden` and has no seat keys. Every seat is instead a
+button in one list, reached with Tab and pressed with Enter or Space. A button
+shows the seat number, the type and the state: `Held by <name>`, `Selected`,
+`Available` or `Occupied`.
 
-If the renderer cannot be created, a list of seat buttons replaces the canvas.
-Those buttons are reached with Tab and pressed with Enter or Space. A button is
-disabled when the seat is unavailable and not held by someone else.
+- While the 3D view works, the list is inside the "Choose a seat from a list"
+  disclosure at the bottom of the viewer. Open it with Enter or Space.
+- If the renderer cannot be created, the same list covers the viewer.
+
+A taken seat that nobody else holds is marked `aria-disabled`: it can be focused,
+and pressing it does nothing. While a seat button has focus, the viewer ignores
+the arrow, `+`, `=`, `-` and `0` keys, so the arrows scroll the list. `Escape`
+still calls `onSelectSeat(null)`.
 
 ### `IsometricDeskView`, 3D view
 

@@ -162,6 +162,8 @@ The viewer includes built-in keyboard pan and zoom controls configured with boun
 | `0` | Reset View | Resets camera position to $(0, 25, 34)$ looking at origin $(0, 0, 0)$ |
 | `Escape` | Clear Selection | Deselects active desk (`onSelectSeat(null)`) |
 
+Desks are chosen with the keyboard from the seat list, not on the canvas. Pan and zoom keys are ignored while a seat button has focus. See [Floorplan Seat Maps](./floorplan-seat-map.md#keyboard-navigation).
+
 ---
 
 ## 6. WebGL Resource Disposal & Lifecycle Management

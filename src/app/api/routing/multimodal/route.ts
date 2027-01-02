@@ -98,8 +98,9 @@ export async function POST(request: NextRequest) {
       { profile: "walking" },
     );
 
-    const walkingDistanceMeters = ecoRoute?.distanceMeters || 1200;
-    const walkingDurationSeconds = ecoRoute?.durationSeconds || 900;
+    // Zero is a real result (start equals end), so no default replaces it.
+    const walkingDistanceMeters = ecoRoute.distanceMeters;
+    const walkingDurationSeconds = ecoRoute.durationSeconds;
 
     graph.addEdge({
       fromId: "start",
@@ -112,7 +113,16 @@ export async function POST(request: NextRequest) {
 
     // 3. Calculate route via Dijkstra
     const dijkstra = new MultiModalDijkstra(graph, 1.0, 0.5);
-    const route = dijkstra.findOptimalRoute("start", "end");
+    const path = dijkstra.findOptimalRoute("start", "end");
+    // A walking leg without the routing server is a straight-line estimate.
+    const route =
+      path && ecoRoute.isEstimated && path.modes.includes("walking")
+        ? {
+            ...path,
+            isEstimated: true,
+            fallbackReason: ecoRoute.fallbackReason,
+          }
+        : path;
 
     // 4. Generate eco-commute route recommendation cards with elevation badges & calorie chips
     const hasMicroMobility = vehicles && vehicles.length > 0;
@@ -168,6 +178,8 @@ export async function POST(request: NextRequest) {
           isEstimated: true,
           fallbackReason: "NO_GRAPH_PATH",
         },
+        // Also covers the walking card, which uses the same figures.
+        isEstimated: ecoRoute.isEstimated || !route,
         availableVehicles: vehicles,
         routeCards,
         recommendationCards: routeCards,

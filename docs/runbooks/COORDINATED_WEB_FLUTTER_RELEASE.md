@@ -53,7 +53,7 @@ The tag name is the only shared value between the workflows. It is read from
 
 1. `quality-gate` (in `mobile/`): `dart format --output=none --set-exit-if-changed .`, `flutter analyze --fatal-infos`, `flutter test --reporter expanded --coverage`.
 2. `build-android-release` (needs `quality-gate`): `flutter build apk --release --split-per-abi` and `flutter build appbundle --release`, uploaded as the `worksphere-android-release` workflow artifact.
-3. `publish-release` (needs both jobs, and only when the ref starts with `refs/tags/v`): download that artifact and create the release with `dist/android/**/*` attached, `draft: false`, `make_latest: true` and generated notes.
+3. `publish-release` (needs both jobs, and only when the ref starts with `refs/tags/v`): download that artifact and create the release with `dist/android/**/*` attached, `draft: false` and generated notes. A tag with a SemVer pre-release part is marked as a pre-release and not latest; any other tag is marked latest.
 
 A second job, `quality-gate-apps-flutter`, runs format, analyze and test in
 `apps/flutter/`. No other job lists it in `needs`.
@@ -189,8 +189,8 @@ version.
 These come from reading the workflow files. I did not run them, so treat them
 as questions for a maintainer, not as confirmed faults.
 
-- **Three workflows edit one release.** All three act on the same tag. `release.yml` creates a draft with `prerelease: false`, `release-web.yml` publishes without a draft and sets `prerelease` from the tag, and `release-flutter.yml` publishes with `make_latest: true`. The final draft, pre-release and latest flags may depend on which finishes last.
-- **Flutter can mark a pre-release tag as latest.** `release-flutter.yml` has no `prerelease` input and always sets `make_latest: true`, so a `-rc` tag may be marked latest, against the rule in the [Release Guide](../RELEASE_GUIDE.md).
+- **Three workflows edit one release.** All three act on the same tag. `release.yml` creates a draft with `prerelease: false`, `release-web.yml` publishes without a draft and sets `prerelease` from the tag, and `release-flutter.yml` publishes without a draft and sets `prerelease` and `make_latest` from the tag. The final draft, pre-release and latest flags may depend on which finishes last.
+- **The two release workflows read build metadata differently.** `release-web.yml` treats any tag containing `-` as a pre-release, while `release-flutter.yml` ignores everything after `+`. A tag such as `v1.2.3+build-5` gets a different pre-release flag from each.
 - **Manual Flutter runs do not publish from a branch.** `workflow_dispatch` declares a `release_version` input that no step reads, and `publish-release` needs a ref starting with `refs/tags/v`.
 - **`quality-gate-apps-flutter` does not gate anything.** No job lists it in `needs`, so a failure there does not stop the build or the publish.
 - **No tag-to-version check.** See step 3 of the dry run.

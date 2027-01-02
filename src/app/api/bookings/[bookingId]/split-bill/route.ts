@@ -132,7 +132,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const parseResult = splitBillBodySchema.safeParse(body);
     if (!parseResult.success) {
       return NextResponse.json(
-        { error: "Invalid request payload", details: parseResult.error.errors },
+        { error: "Invalid request payload", details: parseResult.error.issues },
         { status: 400 },
       );
     }

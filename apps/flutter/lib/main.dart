@@ -15,8 +15,10 @@ Future<void> main() async {
       defaultValue: 'https://worksphere.app',
     ),
   );
-  final biometricGuard = BiometricUnlockGuard();
   final sessionManager = SecureSessionManager();
+  final biometricGuard = BiometricUnlockGuard(
+    onPermanentLockout: sessionManager.clearAfterBiometricLockout,
+  );
   final bookingRuntime = await BookingSyncRuntime.open(
     baseUri: apiBaseUri,
     unlockGuard: biometricGuard,
@@ -54,15 +56,10 @@ class WorkSphereApp extends StatefulWidget {
 }
 
 class _WorkSphereAppState extends State<WorkSphereApp> {
-  late final _router = createAppRouter(
-    isAuthenticated: widget.isAuthenticated,
-    bookingSyncWorker: widget.bookingRuntime.worker,
-  );
   late final _sessionLifecycle = SessionLifecycleObserver(widget.sessionManager);
 
   @override
   void dispose() {
-    _router.dispose();
     widget.isAuthenticated.dispose();
     widget.themeController.dispose();
     unawaited(widget.bookingRuntime.dispose());
@@ -73,17 +70,19 @@ class _WorkSphereAppState extends State<WorkSphereApp> {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: widget.themeController,
+      animation: Listenable.merge([widget.themeController, widget.isAuthenticated]),
       builder: (context, _) {
         final selectedTheme = themeDataFor(widget.themeController.theme);
-        return MaterialApp.router(
+        final router = AppRouter(isAuthenticated: widget.isAuthenticated.value);
+        return MaterialApp(
           title: 'WorkSphere',
           theme: selectedTheme,
           darkTheme: themeDataFor(WorkSphereTheme.dark),
           themeMode: widget.themeController.materialThemeMode,
           highContrastTheme: themeDataFor(WorkSphereTheme.highContrast),
           highContrastDarkTheme: themeDataFor(WorkSphereTheme.highContrast),
-          routerConfig: _router,
+          initialRoute: router.discoverRoute,
+          onGenerateRoute: router.onGenerateRoute,
         );
       },
     );

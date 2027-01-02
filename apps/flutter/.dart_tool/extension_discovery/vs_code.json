@@ -1,0 +1,6 @@
+{
+  "version": 2,
+  "entries": [
+    { "package": "worksphere_app", "rootUri": "../", "packageUri": "lib/" }
+  ]
+}

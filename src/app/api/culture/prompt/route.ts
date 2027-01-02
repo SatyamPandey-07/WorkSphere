@@ -73,6 +73,6 @@ async function handleFrictionLog(req: NextRequest) {
     return NextResponse.json({ success: true }, { status: 201 });
 }
 
-async function saveFrictionPoint(data: any): Promise<void> {
+async function saveFrictionPoint(_data: any): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 10));
 }

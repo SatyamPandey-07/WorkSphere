@@ -1,7 +1,6 @@
+import { SlidingWindowLimiter } from "@/lib/rateLimit/limiters/slidingWindowLimiter";
 const mockEval = jest.fn();
 
-const WINDOW_MS = 60_000;
-const WINDOW_SECONDS = 60;
 
 function resetMocks() {
   mockEval.mockReset();
@@ -218,7 +217,6 @@ describe("Redis sliding window atomic Lua script (EVAL)", () => {
   });
 
   it("enforces strict sliding window sub-bucket eviction on Redis cluster reconnect (#5037)", async () => {
-    const { SlidingWindowLimiter } = require("@/lib/rateLimit/limiters/slidingWindowLimiter");
     const limiter = new SlidingWindowLimiter({ limit: 3, windowMs: 10_000 });
     const ip = "reconnect-ip";
 

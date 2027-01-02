@@ -201,7 +201,7 @@ export class VolumetricLightingShader {
     stepCount: number = 64
   ): RayMarchResult {
     const stepSize = maxDistance / Math.max(1, stepCount);
-    let accumRadiance: ColorRGB = { r: 0, g: 0, b: 0 };
+    const accumRadiance: ColorRGB = { r: 0, g: 0, b: 0 };
     let accumTransmittance = 1.0;
 
     const sigmaS = this.medium.scatteringCoeff * this.medium.density;
@@ -211,7 +211,7 @@ export class VolumetricLightingShader {
       const t = (i + 0.5) * stepSize;
       const samplePoint = VectorMath.add(cameraPos, VectorMath.scale(viewDirNorm, t));
 
-      let stepInScatter: ColorRGB = { r: 0, g: 0, b: 0 };
+      const stepInScatter: ColorRGB = { r: 0, g: 0, b: 0 };
 
       for (const light of this.lights.values()) {
         let lightDir: Vector3;

@@ -2,7 +2,6 @@ import {
   calculate3DDistance,
   applyDistanceSmoothing,
   formatElevationIndicator,
-  isFiniteVector3,
   Vector3,
 } from "../../types/ar";
 

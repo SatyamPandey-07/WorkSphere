@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/exhaustive-deps */
+﻿/* eslint-disable react-hooks/exhaustive-deps */
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -49,11 +49,33 @@ export const meshSendTimestamps = new Map<string, number>();
 
 const NOTE_LEASE_REQUEST_TIMEOUT_MS = 3000;
 
-interface PendingNoteLease {
+interface _PendingNoteLease {
   resolve: (granted: boolean) => void;
   timeout: ReturnType<typeof setTimeout>;
 }
 
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+ fix/reservations-tsc-errors-11516
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
+ feat/flutter-venue-map-my-location-11495
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
+ docs/spatial-3d-ar-shaders-11479
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
+ fix/whiteboard-tsc-errors-11517
+export type MeshCanvasWhiteboardOptions = UseCanvasWhiteboardOptions;
+
+
+ main
+ main
+ main
+ main
 export function useMeshCanvasWhiteboard(
   canvasId: string | null,
   options?: UseCanvasWhiteboardOptions,
@@ -78,8 +100,10 @@ export function useMeshCanvasWhiteboard(
   const [noteLeaseOwners, setNoteLeaseOwners] = useState<
     Record<string, string>
   >({});
-  const noteLeaseOwnersRef = useRef>(new Map());
-  const pendingNoteLeasesRef = useRef>(new Map());
+  const noteLeaseOwnersRef = useRef(new Map<string, string>());
+  const pendingNoteLeasesRef = useRef(
+    new Map<string, { resolve: (granted: boolean) => void }>(),
+  );
   const nextNoteLeaseRequestRef = useRef(0);
   const [remoteCursors, setRemoteCursors] = useState<RemoteCursor[]>([]);
   const [participants, setParticipants] = useState<WhiteboardParticipant[]>([]);

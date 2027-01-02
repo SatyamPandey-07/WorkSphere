@@ -1,10 +1,22 @@
 "use client";
 
-import React from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
-import { PhotoAttribution } from "./VenueGallery";
+import type { PhotoAttribution } from "./VenueGallery";
+import { Copy, Check } from "lucide-react";
+import { useToast } from "@/components/ui/Toast";
+import {
+  generateWalkingIsochrone,
+  IsochronePolygon,
+  IsochronePresetMinutes,
+  ISOCHRONE_PRESETS,
+} from "@/lib/routing/ecoRoutingEngine";
+import {
+  useBleProximity,
+  type BleProximityResult,
+} from "@/hooks/useBleProximity";
 
-export interface VenueCardProps {
+interface PhotoCardProps {
   id: string;
   name: string;
   address?: string;
@@ -16,7 +28,7 @@ export interface VenueCardProps {
   onClick?: () => void;
 }
 
-export function VenueCard({
+function PhotoCard({
   name,
   address,
   imageUrl,
@@ -25,7 +37,7 @@ export function VenueCard({
   wifiSpeed,
   noiseLevel,
   onClick,
-}: VenueCardProps) {
+}: PhotoCardProps) {
   // Fallback check for photographer string
   const photographerName =
     attribution?.photographer?.trim() || "Verified Contributor";
@@ -40,7 +52,7 @@ export function VenueCard({
         <div className="relative h-40 w-full overflow-hidden rounded-lg bg-slate-800">
           <Image
             src={imageUrl}
-            alt={name}
+            alt={`${name.trim() || "Venue"} photo preview`}
             fill
             className="object-cover transition-transform duration-300 group-hover:scale-105"
           />
@@ -84,20 +96,6 @@ export function VenueCard({
   );
 }
 
-import React, { useState, useMemo, useRef, useEffect } from "react";
-import { Copy, Check } from "lucide-react";
-import { useToast } from "@/components/ui/Toast";
-import {
-  generateWalkingIsochrone,
-  IsochronePolygon,
-  IsochronePresetMinutes,
-  ISOCHRONE_PRESETS,
-} from "@/lib/routing/ecoRoutingEngine";
-import {
-  useBleProximity,
-  type BleProximityResult,
-} from "@/hooks/useBleProximity";
-
 export interface Coordinates {
   lat: number;
   lng: number;
@@ -114,7 +112,7 @@ export interface VenueCardData {
   neighborhood?: string;
 }
 
-export interface VenueCardProps {
+interface TravelCardProps {
   venue: VenueCardData;
   userLocation?: Coordinates | null;
   onSelect?: (venue: VenueCardData) => void;
@@ -211,7 +209,13 @@ export function getVenueTravelEstimates(
   };
 }
 
-export const VenueCard: React.FC<VenueCardProps> = ({
+export type VenueCardProps = PhotoCardProps | TravelCardProps;
+
+export function VenueCard(props: VenueCardProps) {
+  return "venue" in props ? <TravelCard {...props} /> : <PhotoCard {...props} />;
+}
+
+const TravelCard: React.FC<TravelCardProps> = ({
   venue,
   userLocation,
   onSelect,

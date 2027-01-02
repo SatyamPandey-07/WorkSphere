@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import React from "react";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
 import { Venue3DLayoutViewer } from "@/components/venue/Venue3DLayoutViewer";
 
 describe("Venue3DLayoutViewer (#10013)", () => {

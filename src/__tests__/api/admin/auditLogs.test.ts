@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { GET, parseLimit, parsePage, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from "@/app/api/admin/audit-logs/route";
+import { GET, parseLimit, parsePage } from "@/app/api/admin/audit-logs/route";
 import * as adminAuth from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_loading.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_map_view.dart';
 
 class VenueDiscoveryScreen extends StatefulWidget {
@@ -13,6 +14,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
     required this.repository,
     this.category,
     this.onVenueTap,
+    this.onReserveTap,
     this.queryParameters = const {},
     this.onAmenityFiltersChanged,
     this.amenityPreferencesStore,
@@ -21,6 +23,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
   final VenueDiscoveryRepository repository;
   final String? category;
   final void Function(VenueSummary venue)? onVenueTap;
+  final ValueChanged<VenueSummary>? onReserveTap;
   final Map<String, List<String>> queryParameters;
   final ValueChanged<List<String>>? onAmenityFiltersChanged;
   final AmenityFilterPreferencesStore? amenityPreferencesStore;
@@ -34,7 +37,15 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _showMap = false;
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  int _loadGeneration = 0;
+  final Set<String> _favoriteIds = {};
+  final Set<String> _favoriteUpdates = {};
+  bool _favoritesLoading = false;
+  bool _favoritesLoaded = false;
   late final VenueAmenityFilterController _amenityFilterController;
+  final ScrollController _amenityScrollController = ScrollController();
 
   @override
   void initState() {
@@ -46,6 +57,68 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     )..addListener(_onAmenityFiltersChanged);
     unawaited(_amenityFilterController.restorePersistedFilters());
     _loadVenues();
+    unawaited(_loadFavorites());
+  }
+
+  Future<bool> _loadFavorites() async {
+    if (_favoritesLoading) return false;
+    setState(() => _favoritesLoading = true);
+    try {
+      final ids = await widget.repository.fetchFavoriteVenueIds();
+      if (!mounted) return false;
+      setState(() {
+        _favoriteIds
+          ..clear()
+          ..addAll(ids);
+        _favoritesLoaded = true;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _favoritesLoading = false);
+    }
+  }
+
+  Future<void> _toggleFavorite(VenueSummary venue) async {
+    if (_favoritesLoading || _favoriteUpdates.contains(venue.id)) return;
+    if (!_favoritesLoaded && !await _loadFavorites()) {
+      if (mounted) _showFavoriteError();
+      return;
+    }
+    if (!mounted) return;
+    final wasFavorite = _favoriteIds.contains(venue.id);
+    setState(() {
+      _favoriteUpdates.add(venue.id);
+      if (wasFavorite) {
+        _favoriteIds.remove(venue.id);
+      } else {
+        _favoriteIds.add(venue.id);
+      }
+    });
+    try {
+      await widget.repository.setVenueFavorite(venue, !wasFavorite);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasFavorite) {
+          _favoriteIds.add(venue.id);
+        } else {
+          _favoriteIds.remove(venue.id);
+        }
+      });
+      _showFavoriteError();
+    } finally {
+      if (mounted) setState(() => _favoriteUpdates.remove(venue.id));
+    }
+  }
+
+  void _showFavoriteError() {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(content: Text('Unable to update favorites. Try again.')),
+      );
   }
 
   @override
@@ -78,6 +151,9 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     _amenityFilterController
       ..removeListener(_onAmenityFiltersChanged)
       ..dispose();
+    _amenityScrollController.dispose();
+    _searchDebounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -103,6 +179,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Future<void> _loadVenues({bool showRefreshError = false}) async {
+    final generation = ++_loadGeneration;
     if (!mounted) return;
     setState(() {
       _isLoading = _venues.isEmpty;
@@ -112,27 +189,63 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     try {
       final results = await widget.repository.fetchVenues(
         category: widget.category,
+        query: _searchController.text,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _venues = results;
         _isLoading = false;
         _errorMessage = null;
       });
     } catch (err) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _isLoading = false;
         _errorMessage = err.toString();
       });
       if (showRefreshError) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to refresh venues. Please try again.'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Unable to refresh venues. Please try again.'),
+              action: SnackBarAction(
+                label: 'Retry',
+                onPressed: () {
+                  unawaited(_loadVenues(showRefreshError: true));
+                },
+              ),
+            ),
+          );
       }
     }
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _searchDebounce = null;
+      unawaited(_loadVenues());
+    });
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    _searchController.clear();
+    setState(() {});
+    unawaited(_loadVenues());
+  }
+
+  void _clearAllFilters() {
+    final hadSearch = _searchController.text.isNotEmpty;
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    _searchController.clear();
+    _clearAmenityFilters();
+    setState(() {});
+    if (hadSearch) unawaited(_loadVenues());
   }
 
   @override
@@ -150,6 +263,28 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: TextField(
+              key: const Key('venue_discovery_search'),
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                labelText: 'Search venues',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('venue_discovery_search_clear'),
+                        tooltip: 'Clear search',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.clear),
+                      ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ),
           _buildAmenityFilters(),
           Expanded(
             child: _showMap
@@ -157,6 +292,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                     repository: widget.repository,
                     category: widget.category,
                     amenityFilterController: _amenityFilterController,
+                    onVenueTap: widget.onVenueTap,
+                    onReserveTap: widget.onReserveTap,
                   )
                 : _buildBody(context),
           ),
@@ -166,25 +303,68 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Widget _buildAmenityFilters() {
+    final selectedCount = _amenityFilterController.activeFilterCount;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final amenity in VenueAmenity.values)
-            FilterChip(
-              key: Key('venue_amenity_${amenity.queryValue}'),
-              label: Text(amenity.label),
-              selected: _amenityFilterController.isSelected(amenity),
-              onSelected: (_) => _toggleAmenity(amenity),
+          Row(
+            children: [
+              Text('Amenities', style: Theme.of(context).textTheme.labelLarge),
+              if (selectedCount > 0) ...[
+                const SizedBox(width: 8),
+                Semantics(
+                  label: _amenityFilterController.activeFilterCountLabel,
+                  child: Container(
+                    key: const Key('venue_amenity_filter_count'),
+                    constraints: const BoxConstraints(minWidth: 20),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$selectedCount',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onPrimary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          Scrollbar(
+            controller: _amenityScrollController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _amenityScrollController,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final amenity in VenueAmenity.values) ...[
+                    FilterChip(
+                      key: Key('venue_amenity_${amenity.queryValue}'),
+                      label: Text(amenity.label),
+                      selected: _amenityFilterController.isSelected(amenity),
+                      onSelected: (_) => _toggleAmenity(amenity),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_amenityFilterController.hasActiveFilters)
+                    ActionChip(
+                      key: const Key('venue_amenity_clear'),
+                      label: const Text('Clear filters'),
+                      onPressed: _clearAmenityFilters,
+                    ),
+                ],
+              ),
             ),
-          if (_amenityFilterController.selectedAmenities.isNotEmpty)
-            ActionChip(
-              key: const Key('venue_amenity_clear'),
-              label: const Text('Clear filters'),
-              onPressed: _clearAmenityFilters,
-            ),
+          ),
         ],
       ),
     );
@@ -192,12 +372,10 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
 
   Widget _buildBody(BuildContext context) {
     final filteredVenues = _amenityFilterController.filterVenues(_venues);
+    final hasFilters = _amenityFilterController.selectedAmenities.isNotEmpty ||
+        _searchController.text.trim().isNotEmpty;
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(
-          key: Key('venue_discovery_loading'),
-        ),
-      );
+      return const VenueDiscoveryLoading(key: Key('venue_discovery_loading'));
     }
 
     if (_errorMessage != null && _venues.isEmpty) {
@@ -235,9 +413,13 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       child: filteredVenues.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                SizedBox(height: 120),
-                Center(child: Text('No matching venues found')),
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 64),
+                _VenueEmptyState(
+                  hasFilters: hasFilters,
+                  onClearFilters: _clearAllFilters,
+                ),
               ],
             )
           : ListView.separated(
@@ -249,6 +431,11 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                 final venue = filteredVenues[index];
                 return _VenueCard(
                   venue: venue,
+                  isFavorite: _favoriteIds.contains(venue.id),
+                  favoriteEnabled: !_favoritesLoading &&
+                      !_favoriteUpdates.contains(venue.id) &&
+                      venue.id.isNotEmpty,
+                  onFavoritePressed: () => unawaited(_toggleFavorite(venue)),
                   onTap: widget.onVenueTap == null
                       ? null
                       : () => widget.onVenueTap!(venue),
@@ -259,13 +446,72 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 }
 
+class _VenueEmptyState extends StatelessWidget {
+  const _VenueEmptyState({
+    required this.hasFilters,
+    required this.onClearFilters,
+  });
+
+  final bool hasFilters;
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.location_searching, size: 44, color: colors.primary),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'No matching venues found',
+          style: Theme.of(context).textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          hasFilters
+              ? 'Try clearing your filters to see more venues.'
+              : 'Check back later for more venues in your area.',
+          textAlign: TextAlign.center,
+        ),
+        if (hasFilters) ...[
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            key: const Key('venue_empty_clear_filters'),
+            onPressed: onClearFilters,
+            icon: const Icon(Icons.filter_alt_off_outlined),
+            label: const Text('Clear Filters'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _VenueCard extends StatelessWidget {
   const _VenueCard({
     required this.venue,
+    required this.isFavorite,
+    required this.favoriteEnabled,
+    required this.onFavoritePressed,
     this.onTap,
   });
 
   final VenueSummary venue;
+  final bool isFavorite;
+  final bool favoriteEnabled;
+  final VoidCallback onFavoritePressed;
   final VoidCallback? onTap;
 
   @override
@@ -297,6 +543,14 @@ class _VenueCard extends StatelessWidget {
                     label: venue.openStatusLabel,
                     color: openColor,
                   ),
+                  IconButton(
+                    key: Key('venue_favorite_${venue.id}'),
+                    tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                    isSelected: isFavorite,
+                    onPressed: favoriteEnabled ? onFavoritePressed : null,
+                    icon: const Icon(Icons.bookmark_border),
+                    selectedIcon: const Icon(Icons.bookmark),
+                  ),
                 ],
               ),
               if (venue.address?.isNotEmpty == true) ...[
@@ -307,6 +561,10 @@ class _VenueCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 12),
+              if (venue.avgRating != null) ...[
+                const SizedBox(height: 4),
+                _StarRatingBadge(rating: venue.avgRating!),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -319,6 +577,18 @@ class _VenueCard extends StatelessWidget {
                     icon: Icons.graphic_eq,
                     label: venue.noiseLabel,
                   ),
+                  if (venue.ecoRouteLabel != null)
+                    _MetricBadge(
+                      key: Key('venue_eco_route_${venue.id}'),
+                      icon: Icons.directions_walk,
+                      label: venue.ecoRouteLabel!,
+                    ),
+                  if (venue.carbonSavedLabel != null)
+                    _MetricBadge(
+                      key: Key('venue_carbon_saved_${venue.id}'),
+                      icon: Icons.eco_outlined,
+                      label: venue.carbonSavedLabel!,
+                    ),
                 ],
               ),
             ],
@@ -361,6 +631,7 @@ class _StatusChip extends StatelessWidget {
 
 class _MetricBadge extends StatelessWidget {
   const _MetricBadge({
+    super.key,
     required this.icon,
     required this.label,
   });
@@ -374,6 +645,49 @@ class _MetricBadge extends StatelessWidget {
       avatar: Icon(icon, size: 16),
       label: Text(label),
       visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
+/// Compact star rating + numeric badge shown on each venue card.
+/// Renders nothing when [rating] is zero or negative.
+class _StarRatingBadge extends StatelessWidget {
+  const _StarRatingBadge({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rating <= 0) return const SizedBox.shrink();
+    final clamped = rating.clamp(0.0, 5.0);
+    final fullStars = clamped.floor();
+    final hasHalf = (clamped - fullStars) >= 0.5;
+    final starColor = Theme.of(context).colorScheme.primary;
+
+    return Semantics(
+      label: 'Rating: ${clamped.toStringAsFixed(1)} out of 5',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < 5; i++)
+            Icon(
+              i < fullStars
+                  ? Icons.star
+                  : (i == fullStars && hasHalf)
+                      ? Icons.star_half
+                      : Icons.star_border,
+              size: 14,
+              color: starColor,
+            ),
+          const SizedBox(width: 4),
+          Text(
+            clamped.toStringAsFixed(1),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }

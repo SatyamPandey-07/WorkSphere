@@ -90,7 +90,6 @@ describe("Whiteboard Delta Stroke Vector Quantization (#6479)", () => {
         longScribble.push(curX, curY);
       }
 
-      const quantized = quantizeStrokePoints(longScribble);
       const binary = encodeStrokeToBinary(longScribble);
 
       const savings = calculateBandwidthSavings(longScribble, binary);

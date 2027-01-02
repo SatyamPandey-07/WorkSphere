@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,8 @@ class VenueMapView extends StatefulWidget {
     required this.repository,
     required this.amenityFilterController,
     this.category,
+    this.onVenueTap,
+    this.onReserveTap,
     this.styleUrl = const String.fromEnvironment(
       'WORKSPHERE_MAP_STYLE_URL',
       defaultValue: _defaultMapStyle,
@@ -27,6 +30,8 @@ class VenueMapView extends StatefulWidget {
   final VenueDiscoveryRepository repository;
   final VenueAmenityFilterController amenityFilterController;
   final String? category;
+  final ValueChanged<VenueSummary>? onVenueTap;
+  final ValueChanged<VenueSummary>? onReserveTap;
   final String styleUrl;
   final Duration debounceDuration;
 
@@ -39,10 +44,12 @@ class _VenueMapViewState extends State<VenueMapView> {
   MapLibreMapController? _mapController;
   VenueViewport? _visibleViewport;
   String? _mapError;
+  String? _lastFittedVenueIds;
 
   @override
   void initState() {
     super.initState();
+    widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
     _createVenueMapController();
   }
 
@@ -62,29 +69,93 @@ class _VenueMapViewState extends State<VenueMapView> {
     if (oldWidget.repository != widget.repository ||
         oldWidget.category != widget.category ||
         oldWidget.debounceDuration != widget.debounceDuration) {
+      final previousZoom = _venueMapController.zoom;
       _venueMapController
         ..removeListener(_onVenueMapChanged)
         ..dispose();
       _createVenueMapController();
       final viewport = _visibleViewport;
+      _lastFittedVenueIds = null;
       if (viewport != null) {
         _venueMapController.updateViewport(
           viewport,
-          zoom: _venueMapController.zoom,
+          zoom: previousZoom,
         );
       }
+    }
+    if (oldWidget.amenityFilterController != widget.amenityFilterController) {
+      oldWidget.amenityFilterController
+          .removeListener(_onAmenityFiltersChanged);
+      widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
+      _lastFittedVenueIds = null;
+      _fitFilteredVenues();
     }
   }
 
   void _onVenueMapChanged() {
     if (mounted) {
+      final selected = _venueMapController.selectedVenues;
+      if (selected.isNotEmpty &&
+          !selected.every((venue) =>
+              _venueMapController.venues.any((v) => v.id == venue.id))) {
+        _venueMapController.clearSelection();
+      }
       setState(() {});
+      _fitFilteredVenues();
     }
+  }
+
+  void _onAmenityFiltersChanged() {
+    if (mounted) {
+      final selected = _venueMapController.selectedVenues;
+      final visible = widget.amenityFilterController
+          .filterVenues(_venueMapController.venues);
+      if (selected.isNotEmpty &&
+          !selected.every((venue) => visible.any((v) => v.id == venue.id))) {
+        _venueMapController.clearSelection();
+      }
+      setState(() {});
+      _fitFilteredVenues();
+    }
+  }
+
+  void _fitFilteredVenues() {
+    final mapController = _mapController;
+    if (mapController == null) return;
+
+    final visibleVenues = widget.amenityFilterController
+        .filterVenues(_venueMapController.venues);
+    final venueLocations = visibleVenues
+        .map((venue) => '${venue.id}:${venue.latitude}:${venue.longitude}')
+        .join('\u0000');
+    if (venueLocations == _lastFittedVenueIds) return;
+    _lastFittedVenueIds = venueLocations;
+
+    _venueMapController.fitBoundsForVenues(
+      visibleVenues,
+      animateCamera: (bounds) {
+        unawaited(
+          mapController.animateCamera(
+            CameraUpdate.newLatLngBounds(
+              LatLngBounds(
+                southwest: LatLng(bounds.south, bounds.west),
+                northeast: LatLng(bounds.north, bounds.east),
+              ),
+              left: 48,
+              top: 48,
+              right: 48,
+              bottom: 48,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _onMapCreated(MapLibreMapController mapController) {
     _mapController = mapController;
     _refreshVisibleViewport();
+    _fitFilteredVenues();
   }
 
   Future<void> _refreshVisibleViewport() async {
@@ -95,21 +166,27 @@ class _VenueMapViewState extends State<VenueMapView> {
 
     try {
       final bounds = await mapController.getVisibleRegion();
-      final camera = await mapController.getCameraPosition();
+      final camera = mapController.cameraPosition;
       if (!mounted || mapController != _mapController) {
         return;
       }
-      final viewport = VenueViewport(
+      final viewport = VenueViewport.tryFromBounds(
         south: bounds.southwest.latitude,
         west: bounds.southwest.longitude,
         north: bounds.northeast.latitude,
         east: bounds.northeast.longitude,
       );
+      if (viewport == null) {
+        setState(() {
+          _mapError = 'Unable to read the visible map area.';
+        });
+        return;
+      }
       setState(() {
         _visibleViewport = viewport;
         _mapError = null;
       });
-      _venueMapController.updateViewport(viewport, zoom: camera.zoom);
+      _venueMapController.updateViewport(viewport, zoom: camera?.zoom ?? 12.0);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -122,31 +199,22 @@ class _VenueMapViewState extends State<VenueMapView> {
   void _selectCluster(VenueMapCluster cluster) {
     if (cluster.isCluster) {
       _venueMapController.selectCluster(cluster.venues);
-      final currentZoom = _venueMapController.zoom;
-      _mapController?.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(cluster.latitude, cluster.longitude),
-          math.min(currentZoom + 2, 18.0).toDouble(),
-        ),
-      );
     } else {
       _venueMapController.selectVenue(cluster.venues.single);
     }
+  }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => _VenuePreviewSheet(
-        venues: cluster.venues,
-        isCluster: cluster.isCluster,
-      ),
-    ).whenComplete(_venueMapController.clearSelection);
+  void _openVenue(VenueSummary venue, {required bool reserve}) {
+    final callback = reserve ? widget.onReserveTap : widget.onVenueTap;
+    if (callback == null) return;
+    _venueMapController.clearSelection();
+    callback(venue);
   }
 
   @override
   void dispose() {
     _mapController = null;
+    widget.amenityFilterController.removeListener(_onAmenityFiltersChanged);
     _venueMapController
       ..removeListener(_onVenueMapChanged)
       ..dispose();
@@ -172,6 +240,7 @@ class _VenueMapViewState extends State<VenueMapView> {
           ),
           onMapCreated: _onMapCreated,
           onCameraIdle: _refreshVisibleViewport,
+          onMapClick: (_, __) => _venueMapController.clearSelection(),
           compassEnabled: true,
           rotateGesturesEnabled: true,
           tiltGesturesEnabled: false,
@@ -193,12 +262,46 @@ class _VenueMapViewState extends State<VenueMapView> {
               );
             },
           ),
+        if (_venueMapController.hasSelection)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: _VenuePreviewSheet(
+              venues: _venueMapController.selectedVenues,
+              onClose: _venueMapController.clearSelection,
+              onDetails: widget.onVenueTap == null
+                  ? null
+                  : (venue) => _openVenue(venue, reserve: false),
+              onReserve: widget.onReserveTap == null
+                  ? null
+                  : (venue) => _openVenue(venue, reserve: true),
+            ),
+          ),
         Positioned(
           top: 12,
           left: 12,
           right: 12,
           child: _buildMapStatus(),
         ),
+        if (_venueMapController.hasPendingViewportSearch &&
+            !_venueMapController.isLoading)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: _venueMapController.hasSelection ? 280 : 24,
+            child: Center(
+              child: Semantics(
+                button: true,
+                label: 'Search this area',
+                child: FilledButton.icon(
+                  onPressed: _venueMapController.searchThisArea,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search this area'),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -218,6 +321,11 @@ class _VenueMapViewState extends State<VenueMapView> {
       return const SizedBox.shrink();
     }
 
+    final selectedIds =
+        _venueMapController.selectedVenues.map((v) => v.id).toSet();
+    final isSelected =
+        cluster.venues.any((venue) => selectedIds.contains(venue.id));
+
     return Positioned(
       left: position.dx - 22,
       top: position.dy - 22,
@@ -232,13 +340,13 @@ class _VenueMapViewState extends State<VenueMapView> {
             constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: cluster.isCluster
+              color: isSelected || cluster.isCluster
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: Theme.of(context).colorScheme.primary,
-                width: 2,
+                width: isSelected ? 4 : 2,
               ),
               boxShadow: const [
                 BoxShadow(color: Colors.black26, blurRadius: 6),
@@ -255,7 +363,9 @@ class _VenueMapViewState extends State<VenueMapView> {
                   )
                 : Icon(
                     Icons.location_on,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: isSelected
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : Theme.of(context).colorScheme.primary,
                   ),
           ),
         ),
@@ -288,7 +398,17 @@ class _VenueMapViewState extends State<VenueMapView> {
         widget.amenityFilterController
             .filterVenues(_venueMapController.venues)
             .isEmpty) {
-      return const _MapStatusCard(message: 'No venues found in this area.');
+      final hasActiveFilters =
+          widget.amenityFilterController.hasActiveFilters;
+      return _MapStatusCard(
+        message: hasActiveFilters
+            ? 'No venues match your active filters.'
+            : 'No venues found in this area.',
+        actionLabel: hasActiveFilters ? 'Clear filters' : null,
+        onAction: hasActiveFilters
+            ? () => widget.amenityFilterController.clear()
+            : null,
+      );
     }
     return const SizedBox.shrink();
   }
@@ -339,53 +459,99 @@ class _VenueMapViewState extends State<VenueMapView> {
 class _VenuePreviewSheet extends StatelessWidget {
   const _VenuePreviewSheet({
     required this.venues,
-    required this.isCluster,
+    required this.onClose,
+    this.onDetails,
+    this.onReserve,
   });
 
   final List<VenueSummary> venues;
-  final bool isCluster;
+  final VoidCallback onClose;
+  final ValueChanged<VenueSummary>? onDetails;
+  final ValueChanged<VenueSummary>? onReserve;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 360),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Text(
-                isCluster ? '${venues.length} nearby venues' : 'Venue preview',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            Flexible(
-              child: ListView.separated(
-                shrinkWrap: true,
-                itemCount: venues.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final venue = venues[index];
-                  return ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.storefront_outlined),
+      top: false,
+      child: Card(
+        key: const Key('venue_map_preview'),
+        elevation: 8,
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 270),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        venues.length > 1
+                            ? '${venues.length} nearby venues'
+                            : 'Venue preview',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
-                    title: Text(venue.name),
-                    subtitle: Text(
-                      [
-                        if (venue.address?.isNotEmpty == true) venue.address!,
-                        venue.openStatusLabel,
-                        venue.wifiLabel,
-                        venue.noiseLabel,
-                      ].join(' · '),
+                    IconButton(
+                      key: const Key('venue_map_preview_close'),
+                      tooltip: 'Close venue preview',
+                      onPressed: onClose,
+                      icon: const Icon(Icons.close),
                     ),
-                  );
-                },
+                  ],
+                ),
               ),
-            ),
-          ],
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: venues.length,
+                  itemBuilder: (context, index) {
+                    final venue = venues[index];
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(venue.name,
+                              style: Theme.of(context).textTheme.titleSmall),
+                          Text(
+                            [
+                              if (venue.address?.isNotEmpty == true) venue.address!,
+                              venue.openStatusLabel,
+                              venue.wifiLabel,
+                              venue.noiseLabel,
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              TextButton(
+                                onPressed: onDetails == null
+                                    ? null
+                                    : () => onDetails!(venue),
+                                child: const Text('View Details'),
+                              ),
+                              FilledButton.tonal(
+                                onPressed: onReserve == null
+                                    ? null
+                                    : () => onReserve!(venue),
+                                child: const Text('Reserve'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

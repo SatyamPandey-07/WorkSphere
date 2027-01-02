@@ -123,11 +123,10 @@ export function generateAnalyticsCSV(data: AnalyticsExportData): string {
     "Rank,Venue ID,Venue Name,Category,Views,Bookings,Rating,Score",
   );
   (data.venueLeaderboard || []).forEach((v, index) => {
-    const cleanName = `"${(v.name || "").replace(/"/g, '""')}"`;
     const ratingStr =
       v.rating != null && !isNaN(v.rating) ? v.rating.toFixed(1) : "0.0";
     builder.addRawLine(
-      `${index + 1},${v.id},${cleanName},${v.category},${v.views},${v.bookings},${ratingStr},${v.score}`,
+      `${index + 1},${escapeCSVField(v.id)},${escapeCSVField(v.name || "")},${escapeCSVField(v.category)},${v.views},${v.bookings},${ratingStr},${v.score}`,
     );
   });
   builder.addBlankLine();
@@ -156,7 +155,7 @@ export function generateAnalyticsCSV(data: AnalyticsExportData): string {
   builder.addSectionHeader("REQUESTED AMENITIES");
   builder.addRawLine("Amenity,Count");
   (data.amenities || []).forEach((a) => {
-    builder.addRawLine(`"${(a.amenity || "").replace(/"/g, '""')}",${a.count}`);
+    builder.addRawLine(`${escapeCSVField(a.amenity || "")},${a.count}`);
   });
   builder.addBlankLine();
 
@@ -164,7 +163,7 @@ export function generateAnalyticsCSV(data: AnalyticsExportData): string {
   builder.addSectionHeader("TOP SEARCH TERMS");
   builder.addRawLine("Search Term,Count");
   (data.searchTerms || []).forEach((s) => {
-    builder.addRawLine(`"${(s.term || "").replace(/"/g, '""')}",${s.count}`);
+    builder.addRawLine(`${escapeCSVField(s.term || "")},${s.count}`);
   });
 
   return builder.build();

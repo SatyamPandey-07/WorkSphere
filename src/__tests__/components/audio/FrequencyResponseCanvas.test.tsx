@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { FrequencyResponseCanvas } from "@/components/audio/FrequencyResponseCanvas";
 
 describe("FrequencyResponseCanvas Component", () => {
@@ -17,7 +17,7 @@ describe("FrequencyResponseCanvas Component", () => {
       return id;
     });
 
-    jest.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+    jest.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
       // Mock cancellation
     });
 

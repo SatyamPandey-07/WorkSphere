@@ -9,17 +9,19 @@
 ### _The Intelligent Multi-Agent Workspace Discovery & Real-Time Booking Engine_
 
 <p align="center">
-  <img src="public/images/ecsoc-logo.png" alt="ECSoC 2026 - Elite Coders Summer of Code" height="56" />
+  <a href="https://www.summerofcode.xyz/"><img src="public/images/ecsoc-logo.png" alt="ECSoC 2026 - Elite Coders Summer of Code" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/osci-logo.png" alt="OSCI 2026 - Open Source Contribution India" height="56" />
+  <a href="https://osci.osconnect.org/"><img src="public/images/osci-logo.png" alt="OSCI 2026 - Open Source Contribution India" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/wocs-logo.png" alt="WOCS 2026 - Winter of Code Social (Code Social)" height="56" />
+  <a href="https://woc.codesocial.tech"><img src="public/images/wocs-logo.png" alt="WOCS 2026 - Winter of Code Social (Code Social)" height="56" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="public/images/ecwoc-logo.jpg" alt="WoC 2027 - Elite Coders Winter of Code" height="56" />
+  <a href="https://www.winterofcode.xyz/"><img src="public/images/ecwoc-logo.jpg" alt="WoC 2027 - Elite Coders Winter of Code" height="56" /></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="https://www.swoc.in/"><img src="public/images/swoc-logo.png" alt="SWoC 2027 - Social Winter of Code" height="56" /></a>
 </p>
 
 <p align="center">
-  <b>🌟 Official Selected Project for <a href="https://github.com/SatyamPandey-07/WorkSphere">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://github.com/SatyamPandey-07/WorkSphere">OSCI 2026</a> (Open Source Contribution India), <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social) &amp; <a href="https://www.winterofcode.xyz/">WoC 2027</a> (Elite Coders Winter of Code) 🌟</b>
+  <b>🌟 Official Selected Project for <a href="https://www.summerofcode.xyz/">ECSoC 2026</a> (Elite Coders Summer of Code), <a href="https://osci.osconnect.org/">OSCI 2026</a> (Open Source Contribution India), <a href="https://woc.codesocial.tech">WOCS 2026</a> (Winter of Code Social by Code Social), <a href="https://www.winterofcode.xyz/">WoC 2027</a> (Elite Coders Winter of Code) &amp; <a href="https://www.swoc.in/">SWoC 2027</a> (Social Winter of Code) 🌟</b>
 </p>
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.3-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -35,12 +37,13 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-150%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
-[![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
-[![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://github.com/SatyamPandey-07/WorkSphere)
+[![Contributors](https://img.shields.io/badge/Contributors-173%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://www.summerofcode.xyz/)
+[![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://osci.osconnect.org/)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
 [![Code Social](https://img.shields.io/badge/Code%20Social-WOCS%202026-F97316?style=flat-square)](https://woc.codesocial.tech)
 [![WoC 2027](https://img.shields.io/badge/Elite%20Coders-WoC%202027-6366F1?style=flat-square)](https://www.winterofcode.xyz/)
+[![SWoC 2027](https://img.shields.io/badge/SWoC-2027-2563EB?style=flat-square)](https://www.swoc.in/)
 [![CI Status](https://img.shields.io/badge/CI-Passing-brightgreen?style=flat-square&logo=githubactions)](https://github.com/SatyamPandey-07/WorkSphere/actions)
 [![Live Demo](https://img.shields.io/badge/Live-Deployment-success?style=flat-square&logo=vercel)](https://work-sphere-one.vercel.app/)
 
@@ -54,7 +57,7 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-150-active-rockstars"><b>👥 Contributors (150)</b></a> •
+  <a href="#-contributors-173-active-rockstars"><b>👥 Contributors (173)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
@@ -88,9 +91,9 @@ Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranke
 
 ---
 
-### 🚀 Contributors (150 Active Rockstars)
+### 🚀 Contributors (173 Active Rockstars)
 
-A massive thank you to all **150 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **173 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1054,6 +1057,132 @@ A massive thank you to all **150 brilliant contributors and bots** building Work
         <sub><b>Aadithya-kl</b></sub>
       </a>
     </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/srikar-naidu">
+        <img src="https://avatars.githubusercontent.com/u/230700542?v=4" width="55px;" height="55px;" alt="srikar-naidu" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>srikar-naidu</b></sub>
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Nandaninaulaa">
+        <img src="https://avatars.githubusercontent.com/u/159722679?v=4" width="55px;" height="55px;" alt="Nandaninaulaa" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Nandaninaulaa</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/srujankaleru2007">
+        <img src="https://avatars.githubusercontent.com/u/226846459?v=4" width="55px;" height="55px;" alt="srujankaleru2007" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>srujankaleru2007</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/PratikWani8">
+        <img src="https://avatars.githubusercontent.com/u/200881950?v=4" width="55px;" height="55px;" alt="PratikWani8" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>PratikWani8</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/saurabhwagh0007">
+        <img src="https://avatars.githubusercontent.com/u/367820674?v=4" width="55px;" height="55px;" alt="saurabhwagh0007" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>saurabhwagh0007</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/SoumyadeepRoyKarmakar">
+        <img src="https://avatars.githubusercontent.com/u/170133337?v=4" width="55px;" height="55px;" alt="SoumyadeepRoyKarmakar" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>SoumyadeepRoyKarmakar</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/DSadhana2007">
+        <img src="https://avatars.githubusercontent.com/u/256972291?v=4" width="55px;" height="55px;" alt="DSadhana2007" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>DSadhana2007</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/tharunreddy08">
+        <img src="https://avatars.githubusercontent.com/u/204629565?v=4" width="55px;" height="55px;" alt="tharunreddy08" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>tharunreddy08</b></sub>
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Chaman4211">
+        <img src="https://avatars.githubusercontent.com/u/199513518?v=4" width="55px;" height="55px;" alt="Chaman4211" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Chaman4211</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/utkarshpatwa393-sys">
+        <img src="https://avatars.githubusercontent.com/u/230949662?v=4" width="55px;" height="55px;" alt="utkarshpatwa393-sys" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>utkarshpatwa393-sys</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/raghavjangid72309-svg">
+        <img src="https://avatars.githubusercontent.com/u/324413081?v=4" width="55px;" height="55px;" alt="raghavjangid72309-svg" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>raghavjangid72309-svg</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/raunaksahahere">
+        <img src="https://avatars.githubusercontent.com/u/249486855?v=4" width="55px;" height="55px;" alt="raunaksahahere" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>raunaksahahere</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/nikexiaobai">
+        <img src="https://avatars.githubusercontent.com/u/239170307?v=4" width="55px;" height="55px;" alt="nikexiaobai" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>nikexiaobai</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Suf78">
+        <img src="https://avatars.githubusercontent.com/u/192567543?v=4" width="55px;" height="55px;" alt="Suf78" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Suf78</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Aryan-Dot-Dev">
+        <img src="https://avatars.githubusercontent.com/u/180304661?v=4" width="55px;" height="55px;" alt="Aryan-Dot-Dev" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Aryan-Dot-Dev</b></sub>
+      </a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/neeraj477">
+        <img src="https://avatars.githubusercontent.com/u/172182810?v=4" width="55px;" height="55px;" alt="neeraj477" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>neeraj477</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Swas00">
+        <img src="https://avatars.githubusercontent.com/u/158289226?v=4" width="55px;" height="55px;" alt="Swas00" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Swas00</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/poojamm06">
+        <img src="https://avatars.githubusercontent.com/u/186474788?v=4" width="55px;" height="55px;" alt="poojamm06" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>poojamm06</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Yamuna-b">
+        <img src="https://avatars.githubusercontent.com/u/128813687?v=4" width="55px;" height="55px;" alt="Yamuna-b" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Yamuna-b</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/abarnaanbazhagan2727">
+        <img src="https://avatars.githubusercontent.com/u/234881372?v=4" width="55px;" height="55px;" alt="abarnaanbazhagan2727" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>abarnaanbazhagan2727</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 
@@ -1605,6 +1734,7 @@ WorkSphere brings together geospatial data, ambient intelligence, and real-time 
       # Windows PowerShell
       Copy-Item .env.example .env.local
       ```
+
 4. **Initialize Database Schema**
 
    ```bash
@@ -1617,10 +1747,11 @@ WorkSphere brings together geospatial data, ambient intelligence, and real-time 
    ```bash
    npm run dev
    ```
+
 **Running without Docker:** You can run the Next.js development server without Docker by following the manual setup above. Ensure that `.env.local` contains all required environment variables and a valid PostgreSQL database connection.
 
 Map tile configuration depends on the map component. `Map.tsx` uses `NEXT_PUBLIC_CARTO_KEY` for CARTO tiles in supported themes and falls back to OpenStreetMap when the key is not configured. `InteractiveMap.tsx` uses CARTO raster tiles, including public tile URLs when the key is not configured. These map components do not use `NEXT_PUBLIC_MAPBOX_TOKEN` for these tile-selection paths.
-    
+
 6. **Open in browser**
    ```bash
    http://localhost:3000

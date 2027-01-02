@@ -251,7 +251,6 @@ describe('WebRTC DataChannel Backpressure Fix (#8906)', () => {
 
     // Initial state after subscribe control packet was sent
     const initialDropped = droppedEvents.length;
-    const initialQueued = router.getPeerQueueInfo('slow-peer').queuedPackets;
 
     // Send 10 rapid packets; maxQueuePackets is 5
     for (let i = 0; i < 10; i++) {

@@ -5,14 +5,45 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 
+/// Supported amenity filters for venue discovery.
+///
+/// Each value maps to a URL query token ([queryValue]) and a UI [label].
 enum VenueAmenity {
-  quietZone('quiet-zone', 'Quiet Zone'),
+  /// Quiet workspace (`quiet-zone`).
+  ///
+  /// Matches venues with `hasQuietZone == true`, `avgNoiseLevel < 50`, or the
+  /// `quiet-zone` amenity label.
+  quietZone('quiet-zone', 'Quiet Zone Only'),
+
+  /// High-speed internet (`gigabit-wifi`).
+  ///
+  /// Matches venues with `hasGigabitWifi == true`, `avgWifiSpeed >= 1000`, or
+  /// the `gigabit-wifi` amenity label.
   gigabitWifi('gigabit-wifi', 'Gigabit WiFi'),
-  powerOutlets('power-outlets', 'Power Outlets');
+
+  /// Accessible power outlets (`power-outlets`).
+  ///
+  /// Matches venues with `hasPowerOutlets == true` or the `power-outlets`
+  /// amenity label.
+  powerOutlets('power-outlets', 'Power Outlets'),
+
+  /// Venues currently open (`open-now`).
+  ///
+  /// Matches venues where `isOpen == true`.
+  openNow('open-now', 'Open Now'),
+
+  /// Venues with confirmed round-the-clock access.
+  open24Hours('open-24-hours', '24/7 Access');
+
+  /// The quiet-zone filter, also available under its UI name.
+  static const VenueAmenity quietZoneOnly = quietZone;
 
   const VenueAmenity(this.queryValue, this.label);
 
+  /// Query parameter token used when serializing this amenity.
   final String queryValue;
+
+  /// Human-readable label shown on filter chips.
   final String label;
 }
 
@@ -68,7 +99,46 @@ class SecureStorageAmenityFilterPreferencesStore
   }
 }
 
+/// Manages amenity filter selection, query state, and reset behavior for
+/// venue discovery.
+///
+/// Supported amenity filters are defined in [VenueAmenity]:
+/// - [VenueAmenity.quietZone] (`quiet-zone`)
+/// - [VenueAmenity.gigabitWifi] (`gigabit-wifi`)
+/// - [VenueAmenity.powerOutlets] (`power-outlets`)
+/// - [VenueAmenity.openNow] (`open-now`)
+/// - [VenueAmenity.open24Hours] (`open-24-hours`)
+///
+/// Calling [clear] resets all active selections to an empty set, cancels any
+/// in-flight filter queries, notifies listeners, and clears saved preferences
+/// if a store is configured.
+///
+/// Example with Flutter [FilterChip] widgets:
+/// ```dart
+/// final controller = VenueAmenityFilterController();
+///
+/// Wrap(
+///   spacing: 8,
+///   children: [
+///     for (final amenity in VenueAmenity.values)
+///       FilterChip(
+///         label: Text(amenity.label),
+///         selected: controller.isSelected(amenity),
+///         onSelected: (_) => controller.toggle(amenity),
+///       ),
+///     if (controller.hasActiveFilters)
+///       ActionChip(
+///         label: const Text('Reset'),
+///         onPressed: controller.clear,
+///       ),
+///   ],
+/// );
+///
+/// final matchingVenues = controller.filterVenues(allVenues);
+/// ```
 class VenueAmenityFilterController extends ChangeNotifier {
+  /// Creates a controller with optional initial URL [queryParameters] and
+  /// an optional [preferencesStore] for local persistence.
   VenueAmenityFilterController({
     Map<String, List<String>> queryParameters = const {},
     AmenityFilterPreferencesStore? preferencesStore,
@@ -77,6 +147,7 @@ class VenueAmenityFilterController extends ChangeNotifier {
             _hasExplicitAmenitiesParameter(queryParameters),
         _selectedAmenities = _parseAmenities(queryParameters);
 
+  /// Query parameter key (`amenities`) used to read and write filter state.
   static const String queryParameter = 'amenities';
 
   final AmenityFilterPreferencesStore? _preferencesStore;
@@ -92,8 +163,23 @@ class VenueAmenityFilterController extends ChangeNotifier {
   List<VenueSummary> _filteredVenues = const <VenueSummary>[];
   Object? _lastQueryError;
 
+  /// Unmodifiable set of currently selected amenity filters.
   Set<VenueAmenity> get selectedAmenities =>
       Set<VenueAmenity>.unmodifiable(_selectedAmenities);
+
+  /// Number of active amenity filters, for the filter count badge.
+  int get activeFilterCount => _selectedAmenities.length;
+
+  /// Whether any amenity filter is active.
+  bool get hasActiveFilters => _selectedAmenities.isNotEmpty;
+
+  /// Accessible description of the active filters, e.g. "2 active amenity
+  /// filters", or an empty string when none are active.
+  String get activeFilterCountLabel => switch (activeFilterCount) {
+        0 => '',
+        1 => '1 active amenity filter',
+        final count => '$count active amenity filters',
+      };
 
   /// Monotonically increasing identifier of the latest filter query.
   int get currentRequestId => _requestSequence;
@@ -108,8 +194,15 @@ class VenueAmenityFilterController extends ChangeNotifier {
   /// Error captured from the latest active filter query, if any.
   Object? get lastQueryError => _lastQueryError;
 
+  /// Returns `true` if [amenity] is currently active.
   bool isSelected(VenueAmenity amenity) =>
       _selectedAmenities.contains(amenity);
+
+  /// Whether the quiet-zone-only chip is active.
+  bool get quietZoneOnly => isSelected(VenueAmenity.quietZoneOnly);
+
+  /// Whether the round-the-clock access chip is active.
+  bool get open24Hours => isSelected(VenueAmenity.open24Hours);
 
   /// Advances the monotonic request ID and cancels any in-flight filter query
   /// so slower responses from superseded filter selections are discarded.
@@ -215,6 +308,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
     }
   }
 
+  /// Toggles [amenity] on or off, cancels any in-flight queries, notifies
+  /// listeners, and saves the updated selection.
   void toggle(VenueAmenity amenity) {
     _hasLocalMutation = true;
     final next = Set<VenueAmenity>.of(_selectedAmenities);
@@ -224,11 +319,17 @@ class VenueAmenityFilterController extends ChangeNotifier {
     _setSelectedAmenities(next);
   }
 
+  /// Resets all active amenity filters, cancels any in-flight queries,
+  /// notifies listeners, and clears saved preferences when a store is set.
   void clear() {
     _hasLocalMutation = true;
     _setSelectedAmenities({});
   }
 
+  /// Replaces the active selection from URL [queryParameters].
+  ///
+  /// When an explicit `amenities` parameter is present, the parsed selection
+  /// is also saved to the preferences store.
   void updateFromQueryParameters(Map<String, List<String>> queryParameters) {
     if (_hasExplicitAmenitiesParameter(queryParameters)) {
       _hasLocalMutation = true;
@@ -239,6 +340,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
     );
   }
 
+  /// Marks this controller disposed, invalidates any in-flight query, and
+  /// releases [ChangeNotifier] resources.
   @override
   void dispose() {
     _disposed = true;
@@ -248,6 +351,7 @@ class VenueAmenityFilterController extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Returns venues from [venues] that match all currently selected amenities.
   List<VenueSummary> filterVenues(Iterable<VenueSummary> venues) {
     return venues
         .where((venue) => _selectedAmenities.every(
@@ -256,6 +360,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
         .toList(growable: false);
   }
 
+  /// Returns a copy of [existing] query parameters updated with the currently
+  /// selected amenities.
   Map<String, dynamic> queryParametersForSelection(
     Map<String, List<String>> existing,
   ) =>
@@ -266,6 +372,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
             .map((amenity) => amenity.queryValue),
       );
 
+  /// Returns a copy of [existing] query parameters with `amenities` set to
+  /// [selectedValues], or removed if [selectedValues] has no valid amenities.
   static Map<String, dynamic> queryParametersWithSelection(
     Map<String, List<String>> existing,
     Iterable<String> selectedValues,
@@ -339,7 +447,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
     final selected = <VenueAmenity>{};
     for (final rawValue in values) {
       for (final value in rawValue.split(',')) {
-        final normalized = value.trim().toLowerCase().replaceAll('_', '-');
+        final token = value.trim().toLowerCase().replaceAll('_', '-');
+        final normalized = token == 'quiet-zone-only' ? 'quiet-zone' : token;
         for (final amenity in VenueAmenity.values) {
           if (normalized == amenity.queryValue) {
             selected.add(amenity);
@@ -363,6 +472,12 @@ class VenueAmenityFilterController extends ChangeNotifier {
       case VenueAmenity.powerOutlets:
         return venue.hasPowerOutlets ??
             venue.hasAmenityLabel('power-outlets');
+      case VenueAmenity.openNow:
+        return venue.isOpen == true;
+      case VenueAmenity.open24Hours:
+        return venue.open24Hours ??
+            (venue.hasAmenityLabel('open-24-hours') ||
+                venue.hasAmenityLabel('24/7 Access'));
     }
   }
 }

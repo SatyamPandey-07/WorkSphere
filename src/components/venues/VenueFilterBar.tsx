@@ -57,6 +57,7 @@ export interface VenueFilterBarProps {
   onSelectCategory?: (category: string) => void;
   syncWithUrl?: boolean;
   searchQuery?: string;
+  onSearch?: (query: string) => void;
   existingSearchParams?: string;
   resultCount?: number;
   announcementDebounceMs?: number;
@@ -116,6 +117,7 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   onSelectCategory,
   syncWithUrl = true,
   searchQuery,
+  onSearch,
   existingSearchParams = "",
   resultCount,
   announcementDebounceMs = 200,
@@ -125,6 +127,43 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
   onRadiusChange,
   showRadiusFilter = true,
 }) => {
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (searchRef.current) searchRef.current.value = searchQuery ?? "";
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (!onSearch) return;
+    const focusSearch = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest(
+              'input, textarea, select, [role="textbox"], [contenteditable="true"]',
+            )))
+      )
+        return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [onSearch]);
+
+  const clearSearch = () => {
+    if (!searchRef.current) return;
+    searchRef.current.value = "";
+    searchRef.current.focus();
+    onSearch?.("");
+  };
+
   const controlledSelectedIds = selectedFilters ?? selectedIds;
   const { radius: preferenceRadius, setRadius } = useSearchPreferences({
     initialRadius: propRadius,
@@ -169,20 +208,47 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       : internalSelected;
   }, [controlledSelectedIds, internalSelected]);
 
+  const activeCategoryRef = useRef(activeCategory);
+  activeCategoryRef.current = activeCategory;
+
+  const activeSetRef = useRef(activeSet);
+  activeSetRef.current = activeSet;
+
+  const latestExistingParamsRef = useRef(existingSearchParams);
+  useEffect(() => {
+    latestExistingParamsRef.current = existingSearchParams;
+  }, [existingSearchParams]);
+
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+
   const handleSelectCategory = useCallback(
     (category: string) => {
+      activeCategoryRef.current = category;
       if (selectedCategory === undefined) {
         setInternalCategory(category);
       }
       onSelectCategory?.(category);
 
       if (syncWithUrl && onQueryParamsChange) {
+        const currentSet = activeSetRef.current;
+        const currentFilters = filtersRef.current;
+        const liveQuery = searchRef.current
+          ? searchRef.current.value
+          : searchQueryRef.current;
         const params = buildVenueSearchParams(
-          { category, amenities: Array.from(activeSet) },
-          existingSearchParams,
+          {
+            q: liveQuery?.trim() ? liveQuery : undefined,
+            category,
+            amenities: Array.from(currentSet),
+          },
+          latestExistingParamsRef.current,
         );
-        filters.forEach((filter) => {
-          if (activeSet.has(filter.id)) {
+        currentFilters.forEach((filter) => {
+          if (currentSet.has(filter.id)) {
             if (filter.paramKey === "minWifiSpeed") {
               params.set(filter.paramKey, "100");
             } else {
@@ -192,18 +258,11 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
             params.delete(filter.paramKey);
           }
         });
-        onQueryParamsChange(params.toString());
+        const nextQueryString = params.toString();
+        onQueryParamsChange(nextQueryString);
       }
     },
-    [
-      selectedCategory,
-      onSelectCategory,
-      syncWithUrl,
-      onQueryParamsChange,
-      existingSearchParams,
-      activeSet,
-      filters,
-    ],
+    [selectedCategory, onSelectCategory, syncWithUrl, onQueryParamsChange],
   );
 
   const hasMountedRef = useRef(false);
@@ -240,14 +299,17 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
 
   const handleToggle = useCallback(
     (item: VenueFilterOption) => {
-      const nextActive = !activeSet.has(item.id);
-      const nextSet = new Set(activeSet);
+      const currentSet = activeSetRef.current;
+      const currentFilters = filtersRef.current;
+      const nextActive = !currentSet.has(item.id);
+      const nextSet = new Set(currentSet);
       if (nextActive) {
         nextSet.add(item.id);
       } else {
         nextSet.delete(item.id);
       }
 
+      activeSetRef.current = nextSet;
       if (controlledSelectedIds === undefined) {
         setInternalSelected(nextSet);
       }
@@ -257,19 +319,25 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       const isLightningWifiActive =
         nextSet.has("lightning_wifi") ||
         nextSet.has("minWifiSpeed") ||
-        filters.some((f) => f.paramKey === "minWifiSpeed" && nextSet.has(f.id));
+        currentFilters.some(
+          (f) => f.paramKey === "minWifiSpeed" && nextSet.has(f.id),
+        );
+
+      const liveQuery = searchRef.current
+        ? searchRef.current.value
+        : searchQueryRef.current;
 
       const params = buildVenueSearchParams(
         {
-          q: searchQuery,
-          category: activeCategory,
+          q: liveQuery?.trim() ? liveQuery : undefined,
+          category: activeCategoryRef.current,
           amenities: Array.from(nextSet),
           minWifiSpeed: isLightningWifiActive ? 100 : undefined,
         },
-        existingSearchParams,
+        latestExistingParamsRef.current,
       );
 
-      filters.forEach((f) => {
+      currentFilters.forEach((f) => {
         if (nextSet.has(f.id)) {
           if (f.paramKey === "minWifiSpeed") {
             params.set("minWifiSpeed", "100");
@@ -281,21 +349,13 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
         }
       });
 
+      const nextQueryString = params.toString();
+
       if (syncWithUrl) {
-        onQueryParamsChange?.(params.toString());
+        onQueryParamsChange?.(nextQueryString);
       }
     },
-    [
-      activeSet,
-      controlledSelectedIds,
-      onToggleFilter,
-      searchQuery,
-      existingSearchParams,
-      activeCategory,
-      filters,
-      onQueryParamsChange,
-      syncWithUrl,
-    ],
+    [controlledSelectedIds, onToggleFilter, onQueryParamsChange, syncWithUrl],
   );
 
   return (
@@ -305,6 +365,60 @@ export const VenueFilterBar: React.FC<VenueFilterBarProps> = ({
       data-testid="venue-filter-bar"
       className={`flex flex-wrap items-center gap-2 ${className}`.trim()}
     >
+      {onSearch && (
+        <form
+          role="search"
+          aria-label="Venue search"
+          className="flex w-full items-center gap-2 text-sm text-slate-100"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSearch(searchRef.current?.value.trim() ?? "");
+          }}
+        >
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 focus-within:ring-2 focus-within:ring-sky-400">
+            <input
+              ref={searchRef}
+              type="text"
+              role="searchbox"
+              aria-label="Search venues"
+              aria-keyshortcuts="/"
+              placeholder="Search venues"
+              defaultValue={searchQuery}
+              className="min-w-0 flex-1 bg-transparent outline-none"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  clearSearch();
+                }
+              }}
+            />
+            <kbd
+              aria-hidden="true"
+              className="rounded border border-slate-600 px-1.5 text-xs text-slate-300"
+            >
+              /
+            </kbd>
+          </label>
+          <button type="submit" className="p-2">
+            Search
+          </button>
+          <button
+            type="button"
+            aria-label="Clear venue search"
+            aria-keyshortcuts="Escape"
+            onClick={clearSearch}
+            className="flex items-center gap-1.5 p-2"
+          >
+            Clear
+            <kbd
+              aria-hidden="true"
+              className="rounded border border-slate-600 px-1.5 text-xs text-slate-300"
+            >
+              Esc
+            </kbd>
+          </button>
+        </form>
+      )}
       <span
         role="status"
         aria-live="polite"

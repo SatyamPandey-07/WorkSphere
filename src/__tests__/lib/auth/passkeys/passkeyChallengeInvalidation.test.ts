@@ -1,3 +1,4 @@
+import { verifyRegistrationResponse } from "@simplewebauthn/server";
 import {
   invalidateRegistrationChallenge,
   revokeChallenge,
@@ -22,6 +23,8 @@ jest.mock("@/lib/prisma", () => ({
 jest.mock("@simplewebauthn/server", () => ({
   verifyRegistrationResponse: jest.fn(),
 }));
+
+const mockVerifyRegistrationResponse = verifyRegistrationResponse as jest.Mock;
 
 describe("Passkey Registration Challenge Invalidation (#4800)", () => {
   beforeEach(() => {
@@ -81,8 +84,7 @@ describe("Passkey Registration Challenge Invalidation (#4800)", () => {
     });
 
     it("invalidates challenge immediately when verifyRegistrationResponse throws", async () => {
-      const { verifyRegistrationResponse } = require("@simplewebauthn/server");
-      verifyRegistrationResponse.mockRejectedValue(
+      mockVerifyRegistrationResponse.mockRejectedValue(
         new Error("Verification failed / canceled"),
       );
 
@@ -135,8 +137,7 @@ describe("Passkey Registration Challenge Invalidation (#4800)", () => {
         })
         .mockResolvedValueOnce(null); // Second attempt: challenge no longer exists
 
-      const { verifyRegistrationResponse } = require("@simplewebauthn/server");
-      verifyRegistrationResponse.mockResolvedValueOnce({
+      mockVerifyRegistrationResponse.mockResolvedValueOnce({
         verified: false,
       });
 

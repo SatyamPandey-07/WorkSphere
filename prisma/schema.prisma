@@ -51,7 +51,7 @@ model User {
   pushNotificationLogs PushNotificationLog[]
   checkIns             CheckIn[]
   xrAnchors            XRAnchor[]
-  // ── Activity streak ────────────────────────────────────────────────────────
+  // â”€â”€ Activity streak â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // currentStreak:    consecutive days with at least one check-in
   // longestStreak:    all-time best streak for profile display
   // lastCheckInDate:  UTC date string (YYYY-MM-DD) used to detect same-day
@@ -120,8 +120,8 @@ model Venue {
   powerTypes             String[]                               @default([])
   outletLocations        String[]                               @default([])
   wifiSpeed              Int? // in Mbps
-  tableSize              String? // "small", "medium", "large", "xl" — crowdsourced desk/table dimensions
-  equipmentLoadout       String? // "minimal", "standard", "heavy" — typical equipment profile of regulars
+  tableSize              String? // "small", "medium", "large", "xl" â€” crowdsourced desk/table dimensions
+  equipmentLoadout       String? // "minimal", "standard", "heavy" â€” typical equipment profile of regulars
   crowdsourced           Boolean                                @default(false)
   requiresReview         Boolean                                @default(false)
   imageUrl               String?
@@ -337,6 +337,7 @@ model Booking {
   recurringGroupId   String?
   frequency          String?
   guestCount         Int?
+  geofenceExitAt DateTime?
   version            Int            @default(1)
 
   // A partial unique index, `Booking_active_seat_slot_key`, protects against
@@ -1000,10 +1001,10 @@ model VenueSeatWaitlist {
   @@index([status, claimExpiresAt])
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Models used by API routes that previously had no backing table. Shapes are
 // derived from how each route reads/writes them.
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /// /api/audio/jammer
 model PrivacyJammerSession {
@@ -1029,7 +1030,7 @@ model ErgonomicSession {
   @@index([userId, completedAt])
 }
 
-/// /api/events/match — populated by the event ingestion worker
+/// /api/events/match â€” populated by the event ingestion worker
 model LocalEvent {
   id            String   @id @default(cuid())
   title         String

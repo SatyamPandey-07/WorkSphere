@@ -4,8 +4,6 @@ import {
   synthesizeMemoryCluster,
   compactUserMemories,
   updateUserPreferencesSummary,
-  estimateTokens,
-  MEMORY_COMPACTION_THRESHOLD,
   MEMORY_SIMILARITY_THRESHOLD,
   type MemoryStatement,
   calculateMemoryDecay,
@@ -16,10 +14,7 @@ import {
   touchSessionMemory,
   clearSessionMemories,
   REDIS_MEMORY_LRU_CAP,
-  MEMORY_DECAY_HALF_LIFE_DAYS,
   MEMORY_DECAY_HALF_LIFE_HOURS,
-  DEFAULT_DECAY_LAMBDA,
-  HIGH_SALIENCE_THRESHOLD,
   type SessionMemoryItem,
 } from "@/lib/agents/MemoryAgent";
 import { prisma } from "@/lib/prisma";

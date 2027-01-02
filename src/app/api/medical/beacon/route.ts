@@ -68,6 +68,6 @@ async function handleVerification(req: NextRequest) {
     return NextResponse.json({ valid: true }, { status: 200 });
 }
 
-async function saveEncryptedProfile(userId: string, encryptedProfile: string): Promise<void> {
+async function saveEncryptedProfile(_userId: string, _encryptedProfile: string): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 10));
 }

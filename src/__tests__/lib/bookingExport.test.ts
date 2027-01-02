@@ -262,6 +262,67 @@ describe("GET /api/bookings/export", () => {
   });
 });
 
+describe("GET /api/bookings/export booking instants", () => {
+  const record = (overrides: Record<string, unknown>) => ({
+    id: "booking-zone",
+    userId: "user_123",
+    status: "CONFIRMED",
+    date: "2027-01-10",
+    time: "09:00",
+    timeZone: "Asia/Kolkata",
+    createdAt: new Date("2026-11-05T12:00:00Z"),
+    venue: { name: "Zone Hub", address: "1 Clock Rd" },
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    (auth as jest.Mock).mockResolvedValue({ userId: "user_123" });
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test("converts the wall-clock time from the booking's own zone", async () => {
+    (prisma.booking.findMany as jest.Mock).mockResolvedValueOnce([record({})]);
+    const res = await GET(
+      new Request("http://localhost:3000/api/bookings/export"),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    // 09:00 in India (UTC+5:30)
+    expect(data.bookings[0].bookingDate).toBe("2027-01-10T03:30:00.000Z");
+  });
+
+  test("keeps exporting when one booking has a malformed date", async () => {
+    const bookings = [
+      record({ id: "booking-bad", date: "10/01/2027" }),
+      record({ id: "booking-good" }),
+    ];
+
+    (prisma.booking.findMany as jest.Mock).mockResolvedValueOnce(bookings);
+    const jsonRes = await GET(
+      new Request("http://localhost:3000/api/bookings/export"),
+    );
+    expect(jsonRes.status).toBe(200);
+    const [bad, good] = (await jsonRes.json()).bookings;
+    expect(bad.date).toBe("10/01/2027");
+    expect(bad.time).toBe("09:00");
+    expect(bad.bookingDate).toBe("");
+    expect(good.bookingDate).toBe("2027-01-10T03:30:00.000Z");
+
+    (prisma.booking.findMany as jest.Mock).mockResolvedValueOnce(bookings);
+    const csvRes = await GET(
+      new Request("http://localhost:3000/api/bookings/export?format=csv"),
+    );
+    expect(csvRes.status).toBe(200);
+    const csv = await csvRes.text();
+    expect(csv).toContain("10/01/2027,09:00");
+    expect(csv).toContain("2027-01-10,09:00");
+  });
+});
+
 describe("POST /api/bookings/export", () => {
   const mockBooking = {
     id: "booking-101",

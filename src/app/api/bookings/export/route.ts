@@ -11,6 +11,7 @@ import {
   generateTaxExportPdf,
 } from "@/lib/export/domain/taxExporter";
 import { pushJob } from "@/lib/queue";
+import { parseBookingDateTime } from "@/lib/bookingTime";
 
 /**
  * Escapes a CSV cell in accordance with RFC 4180 while mitigating
@@ -36,17 +37,14 @@ function resolveBookingSchedule(b: any): {
   // Use the authoritative reservation schedule stored in Prisma (date, time, timeZone)
   if (b.date && b.time) {
     const scheduledInstant = parseBookingDateTime(b.date, b.time, timeZone);
-    const dateStr = b.date;
-    const timeStr = b.time;
-    const isoDate = scheduledInstant
-      ? scheduledInstant.toISOString()
-      : new Date(`${b.date}T${b.time}Z`).toISOString();
 
+    // Null means the stored date or time is not a real wall-clock time in this
+    // zone. Keep the stored text and leave the instant blank rather than guess.
     return {
-      date: dateStr,
-      time: timeStr,
+      date: b.date,
+      time: b.time,
       timeZone,
-      bookingDate: isoDate,
+      bookingDate: scheduledInstant ? scheduledInstant.toISOString() : "",
     };
   }
 

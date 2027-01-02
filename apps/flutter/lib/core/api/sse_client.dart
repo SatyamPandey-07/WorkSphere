@@ -244,8 +244,9 @@ class SseClient {
       pending.add(event);
     }
 
-    await for (final line
-        in utf8.decoder.bind(bytes).transform(const LineSplitter())) {
+    await for (final line in const Utf8Decoder(allowMalformed: true)
+        .bind(bytes)
+        .transform(const LineSplitter())) {
       onActivity();
       if (line.isEmpty) {
         dispatch();

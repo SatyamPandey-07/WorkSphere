@@ -152,7 +152,8 @@ export interface MultimodalRouteResponse {
     totalDurationSeconds: number;
     totalCost: number;
     modes: Array<"walking" | "scooter" | "bike" | "transit">;
-    isEstimated: boolean;
+    /** Set when the walking leg is an estimate or no graph path was found. */
+    isEstimated?: boolean;
     fallbackReason?: string;
   };
   isEstimated: boolean;
@@ -168,7 +169,7 @@ export interface MultimodalRouteResponse {
 
 ### High-Availability Fallback Mechanism
 
-If the OSRM server fails with an error status, a timeout, or a network error, `calculateEcoRoute` in [`src/lib/routing/ecoRoutingEngine.ts`](../../src/lib/routing/ecoRoutingEngine.ts) falls back to a direct Haversine estimate ($4.8\text{ km/h}$ walking speed). The API uses that distance and duration but does not pass on `isEstimated` or `fallbackReason`. The response's `isEstimated: true` with `fallbackReason: "NO_GRAPH_PATH"` is set only when the graph search finds no path. See [Walking Isochrones and Fallback Behavior](./eco-routing-isochrones-and-fallback.md).
+If the OSRM server fails with an error status, a timeout, or a network error, `calculateEcoRoute` in [`src/lib/routing/ecoRoutingEngine.ts`](../../src/lib/routing/ecoRoutingEngine.ts) falls back to a direct Haversine estimate ($4.8\text{ km/h}$ walking speed). The API uses that distance and duration and sets `isEstimated: true` on the response and on `route`, with the reason (such as `SERVICE_UNAVAILABLE_503`) in `route.fallbackReason`. If the graph search finds no path, the reason is `NO_GRAPH_PATH`. See [Walking Isochrones and Fallback Behavior](./eco-routing-isochrones-and-fallback.md).
 
 ---
 

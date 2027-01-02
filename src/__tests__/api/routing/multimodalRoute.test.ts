@@ -174,3 +174,73 @@ describe("POST /api/routing/multimodal - Route Recommendation Cards with Elevati
     expect(walkCard.calorieChip.calories).toBeGreaterThan(0);
   });
 });
+
+describe("POST /api/routing/multimodal - walking figures", () => {
+  const originalFetch = global.fetch;
+  const trip = {
+    startLat: 37.7749,
+    startLng: -122.4194,
+    endLat: 37.7833,
+    endLng: -122.4167,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFetchVehiclesInRadius.mockResolvedValue([]);
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it("keeps zero distance and duration when start and end are identical", async () => {
+    global.fetch = jest.fn();
+
+    const res = await POST(
+      createRequest({
+        ...trip,
+        endLat: trip.startLat,
+        endLng: trip.startLng,
+      }),
+    );
+    const json = await res.json();
+
+    expect(json.route.totalDurationSeconds).toBe(0);
+    expect(json.routeCards[0].distanceMeters).toBe(0);
+    expect(json.routeCards[0].durationSeconds).toBe(0);
+    expect(json.routeCards[0].calorieChip.calories).toBe(0);
+    expect(json.isEstimated).toBe(false);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("marks straight-line walking figures as estimated and says why", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+
+    const res = await POST(createRequest(trip));
+    const json = await res.json();
+
+    expect(json.isEstimated).toBe(true);
+    expect(json.route).toMatchObject({
+      path: ["start", "end"],
+      isEstimated: true,
+      fallbackReason: "SERVICE_UNAVAILABLE_503",
+    });
+  });
+
+  it("does not mark figures from the routing provider as estimated", async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ routes: [{ distance: 1010, duration: 730 }] }),
+    });
+
+    const res = await POST(createRequest(trip));
+    const json = await res.json();
+
+    expect(json.isEstimated).toBe(false);
+    expect(json.route.isEstimated).toBeUndefined();
+    expect(json.routeCards[0].distanceMeters).toBe(1010);
+    expect(json.routeCards[0].durationSeconds).toBe(730);
+  });
+});

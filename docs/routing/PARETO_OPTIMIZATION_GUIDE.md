@@ -168,7 +168,7 @@ export interface MultimodalRouteResponse {
 
 ### High-Availability Fallback Mechanism
 
-If external graph providers (OSRM, Valhalla) fail with HTTP 503, 504, or network timeouts, [`src/lib/routing/ecoRoutingEngine.ts`](../../src/lib/routing/ecoRoutingEngine.ts) intercepts the failure and falls back to a deterministic direct Haversine walking calculation ($4.8\text{ km/h}$ average walking speed). The response flags `isEstimated: true` and includes `fallbackReason: "NO_GRAPH_PATH"`, guaranteeing that the client UI never experiences a blocking error.
+If the OSRM server fails with an error status, a timeout, or a network error, `calculateEcoRoute` in [`src/lib/routing/ecoRoutingEngine.ts`](../../src/lib/routing/ecoRoutingEngine.ts) falls back to a direct Haversine estimate ($4.8\text{ km/h}$ walking speed). The API uses that distance and duration but does not pass on `isEstimated` or `fallbackReason`. The response's `isEstimated: true` with `fallbackReason: "NO_GRAPH_PATH"` is set only when the graph search finds no path. See [Walking Isochrones and Fallback Behavior](./eco-routing-isochrones-and-fallback.md).
 
 ---
 

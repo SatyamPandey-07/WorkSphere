@@ -55,7 +55,7 @@ class ZkpWebViewLifecycleGuard {
 
     if (_disposeController != null) {
       try {
-        await _disposeController!();
+        await _disposeController();
       } catch (_) {}
     }
   }

@@ -398,7 +398,17 @@ class _VenueMapViewState extends State<VenueMapView> {
         widget.amenityFilterController
             .filterVenues(_venueMapController.venues)
             .isEmpty) {
-      return const _MapStatusCard(message: 'No venues found in this area.');
+      final hasActiveFilters =
+          widget.amenityFilterController.hasActiveFilters;
+      return _MapStatusCard(
+        message: hasActiveFilters
+            ? 'No venues match your active filters.'
+            : 'No venues found in this area.',
+        actionLabel: hasActiveFilters ? 'Clear filters' : null,
+        onAction: hasActiveFilters
+            ? () => widget.amenityFilterController.clear()
+            : null,
+      );
     }
     return const SizedBox.shrink();
   }

@@ -437,7 +437,7 @@ export default function AdminSystemDashboard() {
             detail="round-trip ping duration"
             badge={
               <RedisLatencyStatusBadge
-                latencyMs={healthData?.latency?.redisMs}
+                pingMs={healthData?.latency?.redisMs}
               />
             }
             icon={HardDrive}

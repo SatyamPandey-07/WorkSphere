@@ -19,7 +19,12 @@ class BookingReservationScreen extends StatefulWidget {
     this.holdExpiresAt,
     this.onHoldExpired,
     this.nowProvider = DateTime.now,
-  });
+    this.startTime,
+    this.hourlyRate,
+    this.currencySymbol = '\$',
+    this.onEndTimeChanged,
+  }) : assert(hourlyRate == null ||
+            (hourlyRate >= 0 && hourlyRate < double.infinity));
 
   final BookingConnectivity connectivity;
   final ValueChanged<bool>? onSubmit;
@@ -32,14 +37,30 @@ class BookingReservationScreen extends StatefulWidget {
 
   final DateTime Function() nowProvider;
 
+  /// Booking start, or the current time when the screen opens.
+  final DateTime? startTime;
+
+  /// Price per hour in [currencySymbol]. Omit when pricing is unavailable.
+  final double? hourlyRate;
+  final String currencySymbol;
+
+  /// Called with the new end time when a duration is selected.
+  final ValueChanged<DateTime>? onEndTimeChanged;
+
   @override
   State<BookingReservationScreen> createState() =>
       _BookingReservationScreenState();
 }
 
 class _BookingReservationScreenState extends State<BookingReservationScreen> {
+  static const _presets = <int>[1, 2, 4, 8];
+  late final DateTime _defaultStart;
+  int _durationHours = 1;
   late bool _isOnline;
   StreamSubscription<bool>? _subscription;
+
+  DateTime get _endTime =>
+      (widget.startTime ?? _defaultStart).add(Duration(hours: _durationHours));
 
   bool get _isHoldExpired {
     final expiresAt = widget.holdExpiresAt;
@@ -49,6 +70,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
   @override
   void initState() {
     super.initState();
+    _defaultStart = widget.nowProvider();
     _isOnline = widget.connectivity.isOnline;
     _subscription = widget.connectivity.onStatusChanged.listen((online) {
       if (!mounted) return;
@@ -77,6 +99,46 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
     widget.onSubmit?.call(_isOnline);
   }
 
+  void _selectDuration(int hours) {
+    if (_durationHours == hours) return;
+    setState(() => _durationHours = hours);
+    widget.onEndTimeChanged?.call(_endTime);
+  }
+
+  Widget _buildDurationPicker(BuildContext context) {
+    final localizations = MaterialLocalizations.of(context);
+    final end = _endTime;
+    final endLabel = '${localizations.formatMediumDate(end)}, '
+        '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(end))}';
+    final rate = widget.hourlyRate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Booking duration', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final hours in _presets)
+              ChoiceChip(
+                key: Key('booking-duration-$hours'),
+                label: Text(hours == 8 ? 'Full Day (8h)' : '${hours}h'),
+                selected: _durationHours == hours,
+                onSelected: (_) => _selectDuration(hours),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('Ends: $endLabel', key: const Key('booking-end-time')),
+        if (rate != null)
+          Text(
+            'Estimated total: ${widget.currencySymbol}${(rate * _durationHours).toStringAsFixed(2)}',
+            key: const Key('booking-total-cost'),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final holdExpiresAt = widget.holdExpiresAt;
@@ -86,7 +148,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Reserve Desk')),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,6 +193,8 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
                   ? 'Your seat hold has expired. Select the seat again to continue.'
                   : 'Ready to complete your desk reservation.',
             ),
+            const SizedBox(height: 16),
+            _buildDurationPicker(context),
             const SizedBox(height: 24),
             ElevatedButton(
               key: const Key('booking-submit-button'),

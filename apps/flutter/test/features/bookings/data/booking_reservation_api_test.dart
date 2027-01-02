@@ -3,7 +3,58 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:worksphere_app/core/auth/biometric_unlock.dart';
+import 'package:worksphere_app/core/auth/session_manager.dart';
 import 'package:worksphere_app/features/bookings/data/booking_reservation_api.dart';
+
+class _RecordingAuthenticator implements BiometricAuthenticator {
+  int callCount = 0;
+
+  @override
+  Future<bool> canCheckBiometrics() async {
+    callCount++;
+    return true;
+  }
+
+  @override
+  Future<bool> isDeviceSupported() async {
+    callCount++;
+    return true;
+  }
+
+  @override
+  Future<List<BiometricType>> getAvailableBiometrics() async {
+    callCount++;
+    return const [BiometricType.fingerprint];
+  }
+
+  @override
+  Future<bool> authenticate({String? localizedReason}) async {
+    callCount++;
+    return true;
+  }
+}
+
+class _RecordingCredentialStore implements SecureCredentialStore {
+  int callCount = 0;
+
+  @override
+  Future<String?> read(String key) async {
+    callCount++;
+    return null;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    callCount++;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    callCount++;
+  }
+}
 
 void main() {
   group('HttpBookingReservationApi', () {
@@ -99,6 +150,11 @@ void main() {
           expectedName: 'venueId',
         ),
         (
+          description: 'explicit null amount',
+          payload: const {'venueId': 'venue-1', 'amount': null},
+          expectedName: 'amount',
+        ),
+        (
           description: 'negative integer amount',
           payload: const {'venueId': 'venue-1', 'amount': -1},
           expectedName: 'amount',
@@ -114,8 +170,16 @@ void main() {
           expectedName: 'amount',
         ),
         (
-          description: 'infinite amount',
+          description: 'positive infinity amount',
           payload: const {'venueId': 'venue-1', 'amount': double.infinity},
+          expectedName: 'amount',
+        ),
+        (
+          description: 'negative infinity amount',
+          payload: const {
+            'venueId': 'venue-1',
+            'amount': double.negativeInfinity,
+          },
           expectedName: 'amount',
         ),
         (
@@ -125,11 +189,15 @@ void main() {
         ),
       ]) {
         test(
-          'throws ArgumentError and skips HTTP POST for ${invalidCase.description}',
+          'throws BookingValidationException before unlock, auth, and HTTP POST for ${invalidCase.description}',
           () async {
             var requestCount = 0;
+            final authenticator = _RecordingAuthenticator();
+            final credentialStore = _RecordingCredentialStore();
             final api = HttpBookingReservationApi(
               baseUri: Uri.parse('https://worksphere.app'),
+              unlockGuard: BiometricUnlockGuard(authenticator: authenticator),
+              sessionManager: SecureSessionManager(store: credentialStore),
               client: MockClient((_) async {
                 requestCount++;
                 return http.Response('', 201);
@@ -142,17 +210,43 @@ void main() {
                 idempotencyKey: 'invalid-request-key',
               ),
               throwsA(
-                isA<ArgumentError>().having(
-                  (error) => error.name,
-                  'name',
-                  invalidCase.expectedName,
+                allOf(
+                  isA<ArgumentError>(),
+                  isA<BookingValidationException>().having(
+                    (error) => error.name,
+                    'name',
+                    invalidCase.expectedName,
+                  ),
                 ),
               ),
             );
+            expect(authenticator.callCount, 0);
+            expect(credentialStore.callCount, 0);
             expect(requestCount, 0);
           },
         );
       }
+
+      test('sends HTTP POST when amount key is absent', () async {
+        http.Request? capturedRequest;
+        final api = HttpBookingReservationApi(
+          baseUri: Uri.parse('https://worksphere.app'),
+          client: MockClient((request) async {
+            capturedRequest = request;
+            return http.Response('', 201);
+          }),
+        );
+
+        await api.createReservation(
+          payload: const {'venueId': 'venue-1'},
+          idempotencyKey: 'valid-no-amount',
+        );
+
+        expect(capturedRequest, isNotNull);
+        expect(capturedRequest!.method, 'POST');
+        expect(capturedRequest!.url.path, '/api/bookings');
+        expect(jsonDecode(capturedRequest!.body), {'venueId': 'venue-1'});
+      });
 
       for (final validAmount in <num>[0, 0.0, 25, 149.99]) {
         test('sends HTTP POST for valid amount $validAmount', () async {

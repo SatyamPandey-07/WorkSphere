@@ -291,8 +291,10 @@ class BookingSyncWorker extends ChangeNotifier {
           }
 
           final attempt = draft.attemptCount + 1;
-          final isTransient =
-              error is! BookingReservationApiException || error.isTransient;
+          final isPermanentValidationError =
+              error is BookingValidationException;
+          final isTransient = !isPermanentValidationError &&
+              (error is! BookingReservationApiException || error.isTransient);
           if (isTransient && attempt < maxAttempts) {
             final delay = retryDelayFor(attempt);
             final retryNow = DateTime.now();
@@ -421,6 +423,9 @@ class BookingSyncWorker extends ChangeNotifier {
   String _publicError(Object error) {
     if (error is BookingReservationApiException) {
       return error.toString();
+    }
+    if (error is BookingValidationException) {
+      return error.message?.toString() ?? 'Invalid booking payload.';
     }
     return 'Network request failed. The reservation will be retried.';
   }

@@ -207,6 +207,22 @@ describe("FavoriteDesksDrawer Component", () => {
     expect(screen.queryByTestId("favorite-desks-notification-banner")).toBeNull();
   });
 
+  it.each([
+    [0, "$0/hr"],
+    [undefined, "$15/hr"],
+  ])("shows a desk priced %s as %s", (price, shown) => {
+    render(
+      <FavoriteDesksDrawer
+        venueId="venue-sf-01"
+        initialFavorites={[{ ...mockFavorites[0], price }]}
+      />
+    );
+
+    expect(screen.getByTestId("favorite-desk-card-desk-101")).toHaveTextContent(
+      shown
+    );
+  });
+
   it("applies custom className cleanly", () => {
     render(
       <FavoriteDesksDrawer

@@ -237,7 +237,7 @@ export function FavoriteDesksDrawer({
                       </span>
                     </div>
                     <div className="text-[10px] text-zinc-400 mt-0.5 font-mono">
-                      ${fav.price || 15}/hr
+                      ${fav.price ?? 15}/hr
                     </div>
                   </div>
                 </div>

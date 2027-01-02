@@ -16,6 +16,8 @@ import {
   Building2,
   BookOpen,
   Armchair,
+  PawPrint,
+  Clock,
 } from "lucide-react";
 
 import { buildVenueSearchParams } from "@/lib/venues/searchQuery";
@@ -79,6 +81,18 @@ export interface VenueFilterBarProps {
 
 export const DEFAULT_VENUE_AMENITY_FILTERS: VenueFilterOption[] = [
   { id: "dogFriendly", label: "Pet Friendly", paramKey: "dogFriendly" },
+  {
+    id: "petsAllowed",
+    label: "Pets Allowed",
+    paramKey: "petsAllowed",
+    icon: PawPrint,
+  },
+  {
+    id: "open24Hours",
+    label: "Open 24 Hours",
+    paramKey: "open24Hours",
+    icon: Clock,
+  },
   { id: "veganOptions", label: "Vegan Options", paramKey: "veganOptions" },
   { id: "outdoorPatio", label: "Outdoor Seating", paramKey: "outdoorPatio" },
   { id: "lightning_wifi", label: "⚡ 100+ Mbps", paramKey: "minWifiSpeed" },

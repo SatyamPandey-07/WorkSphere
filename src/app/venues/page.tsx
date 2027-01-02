@@ -16,7 +16,7 @@ const demoVenues = [
       "High-speed fiber optics, ergonomic standing desks, and soundproof pod access.",
     distance: "450m away",
     desks: 12,
-    amenities: ["wifi", "outlets", "quiet", "wheelchair"],
+    amenities: ["wifi", "outlets", "quiet", "wheelchair", "open24Hours"],
   },
   {
     id: 2,
@@ -26,7 +26,7 @@ const demoVenues = [
     description: "Specialty coffee, outdoor seating, and shared work tables.",
     distance: "700m away",
     desks: 8,
-    amenities: ["wifi", "coffee", "outdoor"],
+    amenities: ["wifi", "coffee", "outdoor", "petsAllowed"],
   },
   {
     id: 3,
@@ -57,7 +57,14 @@ const demoVenues = [
       "Dedicated quiet zones, power at every desk, and step-free access.",
     distance: "1.4km away",
     desks: 16,
-    amenities: ["wifi", "outlets", "quiet", "wheelchair"],
+    amenities: [
+      "wifi",
+      "outlets",
+      "quiet",
+      "wheelchair",
+      "petsAllowed",
+      "open24Hours",
+    ],
   },
 ];
 
@@ -74,7 +81,9 @@ export default function VenuesDiscoveryPage() {
       venue.amenities.includes(filter),
     );
     return (
-      categoryMatches && amenitiesMatch && venue.name.toLowerCase().includes(query)
+      categoryMatches &&
+      amenitiesMatch &&
+      venue.name.toLowerCase().includes(query)
     );
   });
 

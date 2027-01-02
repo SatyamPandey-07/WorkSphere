@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function CarbonPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4">
-      <CarbonFootprintTracker />
+      <CarbonFootprintTracker actualKwh={0} baselineKwh={1} />
     </main>
   );
 }

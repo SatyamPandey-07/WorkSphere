@@ -8,6 +8,7 @@ import { TransitGraphBuilder, GraphNode, GraphEdge } from './TransitGraphBuilder
 
 export interface RouteOption {
     path: string[];
+    // Plain sums over the chosen edges, not the weighted score used to pick the route.
     totalDurationSeconds: number;
     totalCost: number;
     modes: string[];
@@ -27,7 +28,8 @@ export class MultiModalDijkstra {
     public findOptimalRoute(startNodeId: string, endNodeId: string): RouteOption | null {
         const distances = new Map<string, number>();
         const previous = new Map<string, string | null>();
-        const modes = new Map<string, string>();
+        // The edge used to reach each node. Parallel edges can differ in mode, time and price.
+        const chosenEdges = new Map<string, GraphEdge>();
         const pq: { nodeId: string; priority: number }[] = [];
 
         const nodes = this.graph.getNodes();
@@ -57,18 +59,25 @@ export class MultiModalDijkstra {
                 if (alt < distances.get(v)!) {
                     distances.set(v, alt);
                     previous.set(v, u);
-                    modes.set(v, edge.mode);
+                    chosenEdges.set(v, edge);
                     pq.push({ nodeId: v, priority: alt });
                 }
             }
         }
 
-        return this.reconstructPath(previous, modes, startNodeId, endNodeId, distances.get(endNodeId)!);
+        return this.reconstructPath(previous, chosenEdges, startNodeId, endNodeId);
+    }
+
+    // Treats a missing, non-finite or negative duration or cost as zero.
+    private sanitizeEdge(edge: GraphEdge): { durationSeconds: number; cost: number } {
+        return {
+            durationSeconds: Number.isFinite(edge.durationSeconds) ? Math.max(0, edge.durationSeconds) : 0,
+            cost: Number.isFinite(edge.cost) ? Math.max(0, edge.cost) : 0,
+        };
     }
 
     private calculateWeight(edge: GraphEdge): number {
-        const durSec = Number.isFinite(edge.durationSeconds) ? Math.max(0, edge.durationSeconds) : 0;
-        const costVal = Number.isFinite(edge.cost) ? Math.max(0, edge.cost) : 0;
+        const { durationSeconds: durSec, cost: costVal } = this.sanitizeEdge(edge);
         const timeCost = (durSec / 60) * this.timeWeight; // in minutes
         const monetaryCost = costVal * this.costWeight;
         const total = timeCost + monetaryCost;
@@ -81,31 +90,36 @@ export class MultiModalDijkstra {
 
     private reconstructPath(
         previous: Map<string, string | null>,
-        modes: Map<string, string>,
+        chosenEdges: Map<string, GraphEdge>,
         start: string,
-        end: string,
-        totalWeight: number
+        end: string
     ): RouteOption | null {
         const path: string[] = [];
         const routeModes: string[] = [];
         let curr: string | null = end;
+        let totalDurationSeconds = 0;
+        let totalCost = 0;
 
-        if (previous.get(curr) === null && curr !== start) {
+        if (!chosenEdges.has(curr) && curr !== start) {
             return null; // No path found
         }
 
         while (curr !== null) {
             path.unshift(curr);
-            if (modes.has(curr)) {
-                routeModes.unshift(modes.get(curr)!);
+            const edge = chosenEdges.get(curr);
+            if (edge) {
+                const { durationSeconds, cost } = this.sanitizeEdge(edge);
+                totalDurationSeconds += durationSeconds;
+                totalCost += cost;
+                routeModes.unshift(edge.mode);
             }
             curr = previous.get(curr) || null;
         }
 
         return {
             path,
-            totalDurationSeconds: totalWeight / this.timeWeight * 60, // Approximate back to seconds
-            totalCost: totalWeight / this.costWeight, // Approximate back to cost
+            totalDurationSeconds,
+            totalCost,
             modes: routeModes.filter((m, i, a) => a.indexOf(m) === i), // Unique modes
         };
     }

@@ -85,7 +85,7 @@ calculateEcoRoute(
 | `profile` | `"walking"` (also `"cycling"`, `"driving"`) |
 | `timeoutMs` | `5000` |
 | `baseUrl` | `NEXT_PUBLIC_OSRM_URL`, else `https://router.project-osrm.org` |
-| `walkingSpeedKmH` | `4.8` (`DEFAULT_WALKING_SPEED_KMH`) |
+| `walkingSpeedKmH` | `4.8` (`DEFAULT_WALKING_SPEED_KMH`), walking profile only |
 
 The request uses the OSRM route API, with `walking` sent as `foot`, `cycling` as
 `bicycle` and `driving` as `car`:
@@ -117,11 +117,13 @@ try a second server.
 `timeoutMs` covers the wait for the response headers, not reading the body.
 
 The estimate has `isEstimated: true`, a two-point straight-line `path`, a
-Haversine `distanceMeters`, and `durationSeconds` at `walkingSpeedKmH`.
+Haversine `distanceMeters`, and a `durationSeconds` that depends on the profile:
 
-**The duration is a walking time for every profile.** A `cycling` or `driving`
-request that falls back still reports `mode: "cycling"` or `"driving"`, with a
-duration computed at walking speed.
+| Profile | Speed |
+| :--- | :--- |
+| `walking` | `walkingSpeedKmH` |
+| `cycling` | `16` km/h (`DEFAULT_CYCLING_SPEED_KMH`) |
+| `driving` | `35` km/h (`DEFAULT_DRIVING_SPEED_KMH`) |
 
 ### Example
 
@@ -155,8 +157,8 @@ reason is `ROUTING_SERVICE_UNAVAILABLE`. It does not validate coordinates.
 ### Through the API
 
 [`POST /api/routing/multimodal`](../../src/app/api/routing/multimodal/route.ts)
-calls `calculateEcoRoute` for its walking leg and uses the distance and duration.
-It does not copy `isEstimated` or `fallbackReason` into the response, so a
-client cannot tell from `route` or `routeCards` that the walking figures are
-straight-line estimates. The `fallbackReason: "NO_GRAPH_PATH"` in that route is a
-separate case, used only when the graph search finds no path.
+calls `calculateEcoRoute` for its walking leg and uses the distance and duration
+as returned, including zero when start and end are identical. For a straight-line
+estimate, `isEstimated` is `true` on the response and on `route`, and
+`route.fallbackReason` holds one of the codes above. `NO_GRAPH_PATH` is a separate
+reason, used only when the graph search finds no path.

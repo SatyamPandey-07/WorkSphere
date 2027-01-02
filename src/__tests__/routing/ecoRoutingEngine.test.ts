@@ -3,6 +3,8 @@ import {
   calculateDirectHaversineFallback,
   areValidCoordinates,
   DEFAULT_WALKING_SPEED_KMH,
+  DEFAULT_CYCLING_SPEED_KMH,
+  DEFAULT_DRIVING_SPEED_KMH,
 } from '@/lib/routing/ecoRoutingEngine';
 
 describe('ecoRoutingEngine', () => {
@@ -183,5 +185,36 @@ describe('ecoRoutingEngine', () => {
         calculateEcoRoute({ lat: NaN, lng: 0 }, end)
       ).rejects.toThrow('Invalid or missing coordinates');
     });
+  });
+});
+
+describe('fallback duration by travel profile', () => {
+  const originalFetch = global.fetch;
+  const start = { lat: 28.6139, lng: 77.209 };
+  const end = { lat: 28.7041, lng: 77.1025 };
+  const secondsAt = (meters: number, kmH: number) => Math.round(meters / (kmH / 3.6));
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  test.each([
+    ['cycling', DEFAULT_CYCLING_SPEED_KMH],
+    ['driving', DEFAULT_DRIVING_SPEED_KMH],
+  ] as const)('uses the %s speed, not walking speed', async (profile, speedKmH) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+
+    const result = await calculateEcoRoute(start, end, { profile, walkingSpeedKmH: 6 });
+
+    expect(result.mode).toBe(profile);
+    expect(result.durationSeconds).toBe(secondsAt(result.distanceMeters, speedKmH));
+  });
+
+  test('keeps an explicit walking speed for the walking profile', () => {
+    const result = calculateDirectHaversineFallback(start, end, 'walking', 6);
+
+    expect(result.durationSeconds).toBe(secondsAt(result.distanceMeters, 6));
   });
 });

@@ -359,7 +359,7 @@ export function generateMultiModalRouteCards(
 
 /**
  * Resilient eco-routing engine with fallback to direct Haversine distance
- * and walking time estimation when external routing services (OSRM, Valhalla, etc.)
+ * and per-mode time estimation when external routing services (OSRM, Valhalla, etc.)
  * return 503, 504, network timeouts, or errors.
  *
  * Also provides dynamic walking-distance isochrone polygon generation for
@@ -379,7 +379,7 @@ export interface EcoRoutingOptions {
   profile?: RoutingProfile;
   timeoutMs?: number;
   baseUrl?: string;
-  walkingSpeedKmH?: number; // Defaults to 4.8 km/h
+  walkingSpeedKmH?: number; // Walking profile only. Defaults to 4.8 km/h
 }
 
 export interface EcoRouteResult {
@@ -395,6 +395,11 @@ export interface EcoRouteResult {
  * Standard walking speed in km/h for routing engine fallback (4.8 km/h = ~1.333 m/s = 80 m/min).
  */
 export const DEFAULT_WALKING_SPEED_KMH = 4.8;
+
+/**
+ * Urban driving speed in km/h, traffic included, for routing engine fallback.
+ */
+export const DEFAULT_DRIVING_SPEED_KMH = 35;
 
 /**
  * Pedestrian walking speed for isochrone calculations: 5 km/h.
@@ -450,7 +455,9 @@ export function areValidCoordinates(
 
 /**
  * Calculates direct straight-line distance via Haversine formula and
- * derives estimated duration based on walking speed.
+ * derives estimated duration from the speed of the travel profile.
+ * `walkingSpeedKmH` applies to walking; cycling and driving use
+ * `DEFAULT_CYCLING_SPEED_KMH` and `DEFAULT_DRIVING_SPEED_KMH`.
  */
 export function calculateDirectHaversineFallback(
   start: RouteCoordinates,
@@ -462,9 +469,16 @@ export function calculateDirectHaversineFallback(
   const distanceKm = haversineKm(start.lat, start.lng, end.lat, end.lng);
   const distanceMeters = Math.round(distanceKm * 1000);
 
+  const speedKmH =
+    profile === "cycling"
+      ? DEFAULT_CYCLING_SPEED_KMH
+      : profile === "driving"
+        ? DEFAULT_DRIVING_SPEED_KMH
+        : walkingSpeedKmH;
+
   // Speed in m/s = (km/h * 1000) / 3600 = km/h / 3.6
   // Duration in seconds = distanceMeters / (speedKmH / 3.6)
-  const speedMps = (walkingSpeedKmH * 1000) / 3600;
+  const speedMps = (speedKmH * 1000) / 3600;
   const durationSeconds =
     speedMps > 0 ? Math.round(distanceMeters / speedMps) : 0;
 
@@ -483,7 +497,7 @@ export function calculateDirectHaversineFallback(
 
 /**
  * Calculates route between two points using external routing provider (OSRM/Valhalla API),
- * with resilient fallback to straight-line Haversine distance and walking time estimation
+ * with resilient fallback to straight-line Haversine distance and per-mode time estimation
  * if the service returns 503, 504, timeout, or network failures.
  */
 export async function calculateEcoRoute(

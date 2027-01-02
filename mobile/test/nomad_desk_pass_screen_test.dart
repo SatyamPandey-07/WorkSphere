@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +238,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Share Pass'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('pass-share')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pass-share')));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -287,6 +287,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('pass-share')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('pass-share')));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -323,6 +325,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('pass-share')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('pass-share')));
     await tester.runAsync(

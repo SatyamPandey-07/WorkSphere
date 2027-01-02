@@ -37,7 +37,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat-square)](CONTRIBUTING.md)
-[![Contributors](https://img.shields.io/badge/Contributors-169%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
+[![Contributors](https://img.shields.io/badge/Contributors-173%20Community%20Rockstars-orange?style=flat-square&logo=github)](https://github.com/SatyamPandey-07/WorkSphere/graphs/contributors)
 [![ECSoC 2026](https://img.shields.io/badge/ECSoC-2026-FFA500?style=flat-square)](https://www.summerofcode.xyz/)
 [![OSCI 2026](https://img.shields.io/badge/OSCI-2026-blue?style=flat-square)](https://osci.osconnect.org/)
 [![WOCS 2026](https://img.shields.io/badge/WOCS-2026-00B4D8?style=flat-square)](https://woc.codesocial.tech)
@@ -57,7 +57,7 @@
   <a href="#-features"><b>✨ Features</b></a> •
   <a href="#-architecture"><b>🏗️ Architecture</b></a> •
   <a href="#-quickstart"><b>⚡ Quickstart</b></a> •
-  <a href="#-contributors-169-active-rockstars"><b>👥 Contributors (169)</b></a> •
+  <a href="#-contributors-173-active-rockstars"><b>👥 Contributors (173)</b></a> •
   <a href="https://github.com/SatyamPandey-07/WorkSphere/issues"><b>🐛 Report Issue</b></a>
 </p>
 
@@ -91,9 +91,9 @@ Open **[`http://localhost:3000`](http://localhost:3000)** — explore live-ranke
 
 ---
 
-### 🚀 Contributors (169 Active Rockstars)
+### 🚀 Contributors (173 Active Rockstars)
 
-A massive thank you to all **169 brilliant contributors and bots** building WorkSphere! 🌟
+A massive thank you to all **173 brilliant contributors and bots** building WorkSphere! 🌟
 
 <table width="100%">
   <tr>
@@ -1157,6 +1157,30 @@ A massive thank you to all **169 brilliant contributors and bots** building Work
       <a href="https://github.com/neeraj477">
         <img src="https://avatars.githubusercontent.com/u/172182810?v=4" width="55px;" height="55px;" alt="neeraj477" style="border-radius: 50%; object-fit: cover;"/><br />
         <sub><b>neeraj477</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Swas00">
+        <img src="https://avatars.githubusercontent.com/u/158289226?v=4" width="55px;" height="55px;" alt="Swas00" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Swas00</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/poojamm06">
+        <img src="https://avatars.githubusercontent.com/u/186474788?v=4" width="55px;" height="55px;" alt="poojamm06" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>poojamm06</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/Yamuna-b">
+        <img src="https://avatars.githubusercontent.com/u/128813687?v=4" width="55px;" height="55px;" alt="Yamuna-b" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>Yamuna-b</b></sub>
+      </a>
+    </td>
+    <td align="center" width="14.28%">
+      <a href="https://github.com/abarnaanbazhagan2727">
+        <img src="https://avatars.githubusercontent.com/u/234881372?v=4" width="55px;" height="55px;" alt="abarnaanbazhagan2727" style="border-radius: 50%; object-fit: cover;"/><br />
+        <sub><b>abarnaanbazhagan2727</b></sub>
       </a>
     </td>
   </tr>

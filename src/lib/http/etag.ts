@@ -293,8 +293,6 @@ export const geoJsonCacheMiddleware: MiddlewareHandler = async (
   return res;
 };
 
-import { createHash } from "crypto";
-
 export function computeEtag(payload: unknown): string {
   const serialized =
     typeof payload === "string" ? payload : JSON.stringify(payload);

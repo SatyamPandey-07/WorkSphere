@@ -89,6 +89,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [Merchant Solana Escrow Settlement & Automated Refund Dispute Guide](./payments/solana-escrow.md) — non-custodial Solana escrow state machine, PDA derivation, deposit and settlement transactions, 2-of-3 multi-sig disputes, automated expiry refunds, and Devnet testing.
 - [ZKP Verification Runbook](./security/ZKP_VERIFICATION_RUNBOOK.md) — Groth16 verification architecture and key rotation procedures.
 - [Solana Escrow Settlement and Refund Runbook](./solana/ESCROW_SETTLEMENT_RUNBOOK.md) — escrow PDA derivation, confirmation levels, release and timeout refunds, and RPC failover.
+- [Solana Escrow Priority Fee Estimation, Cap and Fallbacks](./solana/ESCROW_PRIORITY_FEE_CAP.md) — how the escrow priority fee is estimated and capped, default ceiling and fallback values, diagnostics, and how the Jest tests are isolated.
 - [Solana Durable Nonce Offline Signing Runbook](./solana/DURABLE_NONCE_OFFLINE_SIGNING.md) — persistent nonce account initialization, instruction ordering, offline transaction serialization, air-gapped signing workflows, and RPC recovery.
 - [Solana Cluster RPC Pool Failover, Health Scoring & Cooldown Windows](./architecture/SOLANA_CLUSTER_RPC_POOL.md) — endpoint health snapshots, consecutive failure thresholds, circuit-breaker cooldown recovery windows, and `Promise.allSettled` failover routing.
 

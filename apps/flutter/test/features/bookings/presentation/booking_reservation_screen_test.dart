@@ -4,6 +4,52 @@ import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart'
 import 'package:worksphere_app/features/bookings/presentation/booking_reservation_screen.dart';
 
 void main() {
+  testWidgets('duration presets update the end time and cost preview',
+      (tester) async {
+    final connectivity = StaticBookingConnectivity();
+    addTearDown(connectivity.dispose);
+    final start = DateTime(2027, 1, 1, 9);
+    final endTimes = <DateTime>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BookingReservationScreen(
+          connectivity: connectivity,
+          startTime: start,
+          hourlyRate: 12.5,
+          onEndTimeChanged: endTimes.add,
+        ),
+      ),
+    );
+
+    expect(find.text('Estimated total: \$12.50'), findsOneWidget);
+    final endLabel = find.byKey(const Key('booking-end-time'));
+    var previousEnd = tester.widget<Text>(endLabel).data;
+    final prices = {2: '25.00', 4: '50.00', 8: '100.00', 1: '12.50'};
+    for (final entry in prices.entries) {
+      final chip = find.byKey(Key('booking-duration-${entry.key}'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+      expect(endTimes.last, start.add(Duration(hours: entry.key)));
+      expect(find.text('Estimated total: \$${entry.value}'), findsOneWidget);
+      final currentEnd = tester.widget<Text>(endLabel).data;
+      expect(currentEnd, isNot(previousEnd));
+      previousEnd = currentEnd;
+    }
+    expect(find.text('Full Day (8h)'), findsOneWidget);
+  });
+
+  testWidgets('omits the cost when no hourly rate is available', (tester) async {
+    final connectivity = StaticBookingConnectivity();
+    addTearDown(connectivity.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: BookingReservationScreen(connectivity: connectivity)),
+    );
+    expect(find.byKey(const Key('booking-total-cost')), findsNothing);
+    expect(find.byKey(const Key('booking-end-time')), findsOneWidget);
+  });
+
   testWidgets('hides offline banner and shows Confirm Reservation when online',
       (tester) async {
     final connectivity = StaticBookingConnectivity(initialOnline: true);

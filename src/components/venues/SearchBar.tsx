@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useId } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { Search, X, Loader2, MapPin, Clock } from "lucide-react";
 import { useVenueSearch, VenueSearchResult } from "@/hooks/useVenueSearch";
@@ -71,6 +71,8 @@ export function SearchBar({
   const [internalDistance, setInternalDistance] = useState(distance ?? 0);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [activeHistoryIndex, setActiveHistoryIndex] = useState(-1);
+  const [activeResultIndex, setActiveResultIndex] = useState(-1);
+  const baseId = useId();
 
   useEffect(() => {
     if (distance !== undefined) {
@@ -162,6 +164,11 @@ export function SearchBar({
     minQueryLength,
     filterParams: searchFilterParams.toString(),
   });
+
+  // A new set of results has nothing highlighted
+  useEffect(() => {
+    setActiveResultIndex(-1);
+  }, [venues]);
 
   // Preserve cursor selection range across debounced controlled re-renders
   useEffect(() => {
@@ -330,24 +337,61 @@ export function SearchBar({
     inputRef.current?.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const showHistory =
-      isOpen && query.trim().length === 0 && recentSearches.length > 0;
+  const showHistoryPanel = isOpen && query.trim().length === 0;
+  const showResults = isOpen && venues.length > 0;
 
-    if (showHistory && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+  let activeOptionId: string | undefined;
+  if (showHistoryPanel && activeHistoryIndex >= 0) {
+    activeOptionId = `${baseId}-history-${activeHistoryIndex}`;
+  } else if (showResults && activeResultIndex >= 0) {
+    activeOptionId = `${baseId}-result-${activeResultIndex}`;
+  }
+
+  // The lists scroll, so keep the highlighted item in view
+  useEffect(() => {
+    if (activeOptionId) {
+      document
+        .getElementById(activeOptionId)
+        ?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [activeOptionId]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // Arrow and Enter keys belong to the input method while composing
+    if (e.nativeEvent.isComposing) return;
+
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const onHistory = query.trim().length === 0;
+      const count = onHistory ? recentSearches.length : venues.length;
+      if (count === 0) return;
       e.preventDefault();
+      const setActiveIndex = onHistory
+        ? setActiveHistoryIndex
+        : setActiveResultIndex;
       const direction = e.key === "ArrowDown" ? 1 : -1;
-      setActiveHistoryIndex((current) => {
-        if (direction === 1) {
-          return current === -1 ? 0 : (current + 1) % recentSearches.length;
-        }
-        return current === -1
-          ? recentSearches.length - 1
-          : (current - 1 + recentSearches.length) % recentSearches.length;
+      if (!isOpen) {
+        setIsOpen(true);
+        setActiveIndex(direction === 1 ? 0 : count - 1);
+        return;
+      }
+      setActiveIndex((current) => {
+        if (current === -1) return direction === 1 ? 0 : count - 1;
+        return (current + direction + count) % count;
       });
-    } else if (showHistory && e.key === "Enter" && activeHistoryIndex >= 0) {
+    } else if (
+      e.key === "Enter" &&
+      showHistoryPanel &&
+      recentSearches[activeHistoryIndex] !== undefined
+    ) {
       e.preventDefault();
       handleSelectRecentSearch(recentSearches[activeHistoryIndex]);
+    } else if (
+      e.key === "Enter" &&
+      showResults &&
+      venues[activeResultIndex] !== undefined
+    ) {
+      e.preventDefault();
+      handleSelectVenue(venues[activeResultIndex]);
     } else if (e.key === "Enter") {
       e.preventDefault();
       handleSearchSubmit();
@@ -367,8 +411,6 @@ export function SearchBar({
       }
     }
   };
-
-  const showHistoryPanel = isOpen && query.trim().length === 0;
 
   return (
     <div
@@ -391,6 +433,8 @@ export function SearchBar({
             const newQuery = e.target.value;
             setQuery(newQuery);
             setIsOpen(true);
+            setActiveHistoryIndex(-1);
+            setActiveResultIndex(-1);
 
             if (!newQuery.trim() && query.trim()) {
               onSearch?.("");
@@ -399,6 +443,7 @@ export function SearchBar({
           }}
           onFocus={() => {
             setActiveHistoryIndex(-1);
+            setActiveResultIndex(-1);
             setIsOpen(true);
           }}
           onKeyDown={handleKeyDown}
@@ -407,7 +452,9 @@ export function SearchBar({
           role="combobox"
           aria-autocomplete="list"
           aria-label={placeholder}
-          aria-expanded={showHistoryPanel || (isOpen && venues.length > 0)}
+          aria-expanded={showHistoryPanel || showResults}
+          aria-haspopup={showHistoryPanel ? "grid" : "listbox"}
+          aria-activedescendant={activeOptionId}
           aria-controls={
             showHistoryPanel
               ? "search-bar-history-list"
@@ -533,42 +580,56 @@ export function SearchBar({
               No recent searches
             </p>
           ) : (
-            <ul className="space-y-1" aria-label="Recent search terms">
+            <ul
+              role="grid"
+              className="space-y-1"
+              aria-label="Recent search terms"
+            >
               {recentSearches.map((term, index) => (
                 <li
                   key={term}
+                  role="row"
                   className={`flex items-center rounded-lg transition-colors ${
                     activeHistoryIndex === index
                       ? "bg-blue-50 dark:bg-blue-950/40"
                       : "hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
                   }`}
                 >
-                  <button
-                    type="button"
-                    data-testid={`search-history-term-${index}`}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => handleSelectRecentSearch(term)}
-                    className="flex min-w-0 flex-1 items-center gap-2 truncate px-3 py-2 text-left text-sm text-zinc-700 dark:text-zinc-200"
+                  <div
+                    role="gridcell"
+                    id={`${baseId}-history-${index}`}
+                    aria-selected={activeHistoryIndex === index}
+                    className="flex min-w-0 flex-1"
                   >
-                    <Clock
-                      className="h-3.5 w-3.5 shrink-0 text-zinc-400"
-                      aria-hidden="true"
-                    />
-                    {term}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`search-history-remove-${index}`}
-                    aria-label={`Remove ${term} from recent searches`}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }}
-                    onClick={(event) => handleRemoveRecentSearch(term, event)}
-                    className="mr-1 rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                    <button
+                      type="button"
+                      data-testid={`search-history-term-${index}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => handleSelectRecentSearch(term)}
+                      className="flex min-w-0 flex-1 items-center gap-2 truncate px-3 py-2 text-left text-sm text-zinc-700 dark:text-zinc-200"
+                    >
+                      <Clock
+                        className="h-3.5 w-3.5 shrink-0 text-zinc-400"
+                        aria-hidden="true"
+                      />
+                      {term}
+                    </button>
+                  </div>
+                  <div role="gridcell">
+                    <button
+                      type="button"
+                      data-testid={`search-history-remove-${index}`}
+                      aria-label={`Remove ${term} from recent searches`}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onClick={(event) => handleRemoveRecentSearch(term, event)}
+                      className="mr-1 rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -601,11 +662,12 @@ export function SearchBar({
           role="listbox"
           className="absolute z-50 left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-xl py-1 divide-y divide-zinc-100 dark:divide-zinc-800/60"
         >
-          {venues.map((venue) => (
+          {venues.map((venue, index) => (
             <li
               key={venue.id}
+              id={`${baseId}-result-${index}`}
               role="option"
-              aria-selected={false}
+              aria-selected={activeResultIndex === index}
               tabIndex={0}
               onClick={() => handleSelectVenue(venue)}
               onKeyDown={(e) => {
@@ -614,7 +676,11 @@ export function SearchBar({
                   handleSelectVenue(venue);
                 }
               }}
-              className="px-4 py-2.5 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors flex items-center justify-between"
+              className={`px-4 py-2.5 cursor-pointer transition-colors flex items-center justify-between ${
+                activeResultIndex === index
+                  ? "bg-blue-50 dark:bg-blue-950/40"
+                  : "hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+              }`}
             >
               <div>
                 <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">

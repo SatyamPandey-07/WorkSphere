@@ -13,6 +13,8 @@ import {
   MicroPaymentEngine,
   PaymentRail,
   LIVE_EXCHANGE_RATES,
+  MicroPaymentConfigError,
+  InvalidPaymentAmountError,
 } from "@/lib/payments/microPaymentEngine";
 import {
   MicroBillingPersistenceService,
@@ -20,6 +22,21 @@ import {
   UnauthorizedSessionAccessError,
 } from "@/lib/payments/microBillingPersistence";
 import { auth } from "@clerk/nextjs/server";
+
+/** Safe responses for the USDC invoice errors; null for anything else. */
+function usdcInvoiceErrorResponse(error: unknown) {
+  if (error instanceof InvalidPaymentAmountError) {
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+  if (error instanceof MicroPaymentConfigError) {
+    console.error("[POST /api/payments/micropay/session]", error.message);
+    return NextResponse.json(
+      { error: "USDC payments are currently unavailable on this network" },
+      { status: 503 },
+    );
+  }
+  return null;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -117,6 +134,8 @@ export async function POST(req: NextRequest) {
           exchangeRates: LIVE_EXCHANGE_RATES,
         });
       } catch (err: unknown) {
+        const usdcError = usdcInvoiceErrorResponse(err);
+        if (usdcError) return usdcError;
         const msg =
           err instanceof Error ? err.message : "Failed to create micro invoice";
         return NextResponse.json({ error: msg }, { status: 400 });
@@ -262,6 +281,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error: unknown) {
+    const usdcError = usdcInvoiceErrorResponse(error);
+    if (usdcError) return usdcError;
     const details = error instanceof Error ? error.message : String(error);
     console.error("[POST /api/payments/micropay/session] Error:", error);
     return NextResponse.json(

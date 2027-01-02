@@ -9,6 +9,8 @@ import {
   MicroPaymentEngine,
   PaymentRail,
   LIVE_EXCHANGE_RATES,
+  MicroPaymentConfigError,
+  InvalidPaymentAmountError,
 } from "@/lib/payments/microPaymentEngine";
 
 export async function POST(req: NextRequest) {
@@ -72,6 +74,16 @@ export async function POST(req: NextRequest) {
       exchangeRates: LIVE_EXCHANGE_RATES,
     });
   } catch (error: unknown) {
+    if (error instanceof InvalidPaymentAmountError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof MicroPaymentConfigError) {
+      console.error("[POST /api/payments/micropay/invoice]", error.message);
+      return NextResponse.json(
+        { error: "USDC payments are currently unavailable on this network" },
+        { status: 503 }
+      );
+    }
     const details = error instanceof Error ? error.message : String(error);
     console.error("[POST /api/payments/micropay/invoice] Error:", error);
     return NextResponse.json(

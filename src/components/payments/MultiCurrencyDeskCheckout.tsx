@@ -26,6 +26,8 @@ import {
   PaymentInvoice,
   LIVE_EXCHANGE_RATES,
   MicroPaymentEngine,
+  MicroPaymentConfigError,
+  InvalidPaymentAmountError,
 } from "@/lib/payments/microPaymentEngine";
 
 /**
@@ -77,6 +79,8 @@ export function MultiCurrencyDeskCheckout({
   );
   const [adjustmentUsd, setAdjustmentUsd] = useState<number>(initialAdjustmentUsd);
   const [validationError, setValidationError] = useState<string | null>(null);
+  // Kept apart from validationError so a failed invoice does not disable the buttons
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
 
   const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -170,6 +174,7 @@ export function MultiCurrencyDeskCheckout({
     };
     setSession(newSession);
     setSettledReceipt(null);
+    setInvoiceError(null);
   };
 
   const endAndSettle = () => {
@@ -198,11 +203,29 @@ export function MultiCurrencyDeskCheckout({
     );
     finalSession.paymentProofHash = proofHash;
 
-    const invoice = MicroPaymentEngine.createMicroInvoice(
-      finalSession.sessionId,
-      totalToSettleUsd,
-      selectedRail
-    );
+    let invoice: PaymentInvoice;
+    try {
+      invoice = MicroPaymentEngine.createMicroInvoice(
+        finalSession.sessionId,
+        totalToSettleUsd,
+        selectedRail
+      );
+    } catch (error) {
+      // Leave the session running so another payment method can be chosen
+      if (error instanceof MicroPaymentConfigError) {
+        console.error("[MultiCurrencyDeskCheckout]", error.message);
+        setInvoiceError(
+          "USDC payments are unavailable on this network. Please choose another payment method."
+        );
+        return;
+      }
+      if (error instanceof InvalidPaymentAmountError) {
+        setInvoiceError(error.message);
+        return;
+      }
+      throw error;
+    }
+    setInvoiceError(null);
 
     setActiveInvoice(invoice);
     setSession(finalSession);
@@ -297,7 +320,10 @@ export function MultiCurrencyDeskCheckout({
         ].map((item) => (
           <button
             key={item.rail}
-            onClick={() => setSelectedRail(item.rail)}
+            onClick={() => {
+              setSelectedRail(item.rail);
+              setInvoiceError(null);
+            }}
             className={`p-4 rounded-xl border text-left transition-all ${
               selectedRail === item.rail
                 ? "bg-slate-800/90 border-yellow-500/60 shadow-lg shadow-yellow-950/20"
@@ -369,14 +395,14 @@ export function MultiCurrencyDeskCheckout({
         </div>
 
         {/* Validation Warning Alert */}
-        {validationError && (
+        {(validationError || invoiceError) && (
           <div
-            data-testid="satoshi-validation-error"
+            data-testid={validationError ? "satoshi-validation-error" : "invoice-error"}
             role="alert"
             className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-center gap-2 max-w-md mx-auto"
           >
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-            <span>{validationError}</span>
+            <span>{validationError || invoiceError}</span>
           </div>
         )}
 

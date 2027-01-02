@@ -4,6 +4,13 @@
  * USDC Solana/Base gasless pay-as-you-go settlement, and multi-currency exchange rate conversions.
  */
 
+import { PublicKey } from "@solana/web3.js";
+import sha3 from "js-sha3";
+import {
+  DEFAULT_TREASURY_SOLANA_ADDRESS,
+  SOLANA_USDC_MINT_MAINNET,
+} from "./solanaPay";
+
 export type PaymentRail = 'lightning' | 'usdc_base' | 'usdc_solana' | 'fiat_stripe';
 
 export interface ExchangeRates {
@@ -50,7 +57,7 @@ export interface PaymentInvoice {
   paymentRail: PaymentRail;
   amountUsd: number;
   amountCrypto: string; // e.g. "1,450 sats" or "3.50 USDC"
-  cryptoAddressOrInvoice: string; // BOLT11 invoice string or Solana/EVM contract transfer data
+  cryptoAddressOrInvoice: string; // BOLT11 invoice string or USDC receiving wallet (Solana/Base)
   qrPayload: string;
   expiresAt: number;
   isSettled: boolean;
@@ -69,6 +76,93 @@ export interface SatoshiValidationResult {
   isValid: boolean;
   error?: string;
   sats?: number;
+}
+
+/** No usable USDC receiving address is configured for the requested rail. */
+export class MicroPaymentConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MicroPaymentConfigError";
+  }
+}
+
+/** The requested amount cannot be expressed as a positive USDC transfer. */
+export class InvalidPaymentAmountError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidPaymentAmountError";
+  }
+}
+
+const USDC_BASE_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+
+function isSolanaWallet(address: string): boolean {
+  if (
+    address === SOLANA_USDC_MINT_MAINNET ||
+    address === DEFAULT_TREASURY_SOLANA_ADDRESS
+  ) {
+    return false;
+  }
+  try {
+    return !new PublicKey(address).equals(PublicKey.default);
+  } catch {
+    return false;
+  }
+}
+
+function isBaseWallet(address: string): boolean {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return false;
+  const hex = address.slice(2);
+  const lower = hex.toLowerCase();
+  if (/^0+$/.test(lower) || lower === USDC_BASE_CONTRACT.slice(2).toLowerCase()) {
+    return false;
+  }
+  if (hex === lower || hex === hex.toUpperCase()) return true;
+
+  // A mixed-case address carries an EIP-55 checksum, which catches typos
+  const hash = sha3.keccak_256(lower);
+  return Array.from(lower).every(
+    (char, i) => hex[i] === (parseInt(hash[i], 16) >= 8 ? char.toUpperCase() : char)
+  );
+}
+
+// Next.js inlines NEXT_PUBLIC_ variables into the browser bundle only when they
+// are read by their full literal name, so keep these as direct accesses.
+function getUsdcRecipient(rail: "usdc_base" | "usdc_solana"): string {
+  const isBase = rail === "usdc_base";
+  const address = (
+    isBase
+      ? process.env.NEXT_PUBLIC_MICROPAY_BASE_WALLET
+      : process.env.NEXT_PUBLIC_MICROPAY_SOLANA_WALLET
+  )?.trim();
+
+  if (!address || !(isBase ? isBaseWallet(address) : isSolanaWallet(address))) {
+    const name = isBase
+      ? "NEXT_PUBLIC_MICROPAY_BASE_WALLET"
+      : "NEXT_PUBLIC_MICROPAY_SOLANA_WALLET";
+    throw new MicroPaymentConfigError(
+      `${name} is ${address ? "not a valid receiving wallet" : "not set"}; USDC invoice was not created`
+    );
+  }
+  return address;
+}
+
+// USDC has 6 decimals. Work from the fixed-point string so neither the amount
+// nor the base units pick up float artefacts or exponent notation.
+function toUsdcAmount(amountUsd: number): { decimal: string; baseUnits: string } {
+  // toFixed() switches to exponent notation from 1e21
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd >= 1e21) {
+    throw new InvalidPaymentAmountError(
+      "USDC payment amount must be a finite number greater than zero"
+    );
+  }
+  const fixed = amountUsd.toFixed(6);
+  const baseUnits = fixed.replace(".", "").replace(/^0+/, "");
+  if (!baseUnits) {
+    throw new InvalidPaymentAmountError("USDC payment amount must be at least 0.000001");
+  }
+  // Keep at least 2 decimals: "3.500000" -> "3.50", "0.000001" stays as is
+  return { decimal: fixed.replace(/0{1,4}$/, ""), baseUnits };
 }
 
 export class MicroPaymentEngine {
@@ -181,6 +275,8 @@ export class MicroPaymentEngine {
   /**
    * Synthesizes a BOLT11 Lightning Invoice or USDC deposit transaction.
    * Throws an Error if satoshi amount or amountUsd is <= 0 for Lightning invoices.
+   * USDC rails throw InvalidPaymentAmountError for an unusable amount and
+   * MicroPaymentConfigError when no valid receiving wallet is configured.
    */
   public static createMicroInvoice(
     sessionId: string,
@@ -219,13 +315,17 @@ export class MicroPaymentEngine {
       cryptoAddressOrInvoice = `lnbc${sats}0n1p3${invoiceId.replace(/-/g, '')}workspheredesk${Math.random().toString(36).substr(2, 12)}`;
       qrPayload = `lightning:${cryptoAddressOrInvoice}`;
     } else if (rail === 'usdc_base') {
-      amountCrypto = `${amountUsd.toFixed(2)} USDC (Base)`;
-      cryptoAddressOrInvoice = `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`; // USDC on Base
-      qrPayload = `ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=0xWorkSphereVault777&uint256=${Math.round(amountUsd * 1e6)}`;
+      const { decimal, baseUnits } = toUsdcAmount(amountUsd);
+      cryptoAddressOrInvoice = getUsdcRecipient(rail);
+      amountCrypto = `${decimal} USDC (Base)`;
+      // EIP-681: call transfer() on the USDC contract, on Base (chain 8453)
+      qrPayload = `ethereum:${USDC_BASE_CONTRACT}@8453/transfer?address=${cryptoAddressOrInvoice}&uint256=${baseUnits}`;
     } else if (rail === 'usdc_solana') {
-      amountCrypto = `${amountUsd.toFixed(2)} USDC (Solana)`;
-      cryptoAddressOrInvoice = `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`; // USDC SPL
-      qrPayload = `solana:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v?amount=${amountUsd.toFixed(2)}&label=WorkSphere+Desk+Session`;
+      const { decimal } = toUsdcAmount(amountUsd);
+      cryptoAddressOrInvoice = getUsdcRecipient(rail);
+      amountCrypto = `${decimal} USDC (Solana)`;
+      // Built here because createSolanaPayUrl() rounds to 2 decimals
+      qrPayload = `solana:${cryptoAddressOrInvoice}?amount=${decimal}&spl-token=${SOLANA_USDC_MINT_MAINNET}&label=WorkSphere+Desk+Session`;
     } else {
       amountCrypto = `$${amountUsd.toFixed(2)} USD`;
       cryptoAddressOrInvoice = `stripe_pi_${invoiceId}`;

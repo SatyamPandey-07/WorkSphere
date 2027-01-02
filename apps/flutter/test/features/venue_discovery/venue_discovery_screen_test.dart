@@ -11,6 +11,44 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_disco
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('sorts venues by rating, WiFi speed, and noise', (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: _venueMockClient((_) async => http.Response(
+          '{"venues":['
+          '{"id":"a","name":"Alpha","avgRating":4,"wifiSpeed":100,"noiseLevel":60},'
+          '{"id":"b","name":"Beta","avgRating":5,"wifiSpeed":50,"noiseLevel":40},'
+          '{"id":"c","name":"Gamma","wifiSpeed":900,"noiseLevel":50},'
+          '{"id":"d","name":"Delta"}]}',
+          200,
+        )),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      Future<void> select(String label) async {
+        await tester.tap(find.byKey(const Key('venue_sort_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+      void expectOrder(List<String> names) {
+        final positions = names.map((name) => tester.getTopLeft(find.text(name)).dy);
+        final values = positions.toList();
+        for (var i = 1; i < values.length; i++) {
+          expect(values[i], greaterThan(values[i - 1]));
+        }
+      }
+
+      await select('Top Rated');
+      expectOrder(['Beta', 'Alpha', 'Gamma', 'Delta']);
+      await select('Fastest WiFi');
+      expectOrder(['Gamma', 'Alpha', 'Beta', 'Delta']);
+      await select('Quietest');
+      expectOrder(['Beta', 'Gamma', 'Alpha', 'Delta']);
+    });
+
     testWidgets('optimistically toggles a venue favorite and persists it',
         (tester) async {
       final saveResponse = Completer<http.Response>();

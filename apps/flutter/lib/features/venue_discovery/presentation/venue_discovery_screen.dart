@@ -10,6 +10,16 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_ameni
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_discovery_loading.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_map_view.dart';
 
+enum _VenueSort {
+  defaultOrder('Recommended'),
+  rating('Top Rated'),
+  wifi('Fastest WiFi'),
+  noise('Quietest');
+
+  const _VenueSort(this.label);
+  final String label;
+}
+
 class VenueDiscoveryScreen extends StatefulWidget {
   const VenueDiscoveryScreen({
     super.key,
@@ -37,6 +47,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
 }
 
 class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
+  _VenueSort _sort = _VenueSort.defaultOrder;
   String? _selectedCategory;
   List<VenueSummary> _venues = const [];
   bool _isLoading = true;
@@ -318,6 +329,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
           ),
           _buildCategoryFilters(),
           _buildAmenityFilters(),
+          _buildSortSelector(),
           Expanded(
             child: _showMap
                 ? VenueMapView(
@@ -332,6 +344,51 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSortSelector() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: DropdownButton<_VenueSort>(
+          key: const Key('venue_sort_selector'),
+          value: _sort,
+          isDense: true,
+          underline: const SizedBox.shrink(),
+          items: [
+            for (final sort in _VenueSort.values)
+              DropdownMenuItem(value: sort, child: Text(sort.label)),
+          ],
+          onChanged: (sort) {
+            if (sort != null) setState(() => _sort = sort);
+          },
+        ),
+      ),
+    );
+  }
+
+  List<VenueSummary> _sortVenues(List<VenueSummary> venues) {
+    if (_sort == _VenueSort.defaultOrder) return venues;
+    double? metric(VenueSummary venue) => switch (_sort) {
+          _VenueSort.rating => venue.avgRating,
+          _VenueSort.wifi => venue.avgWifiSpeed,
+          _VenueSort.noise => venue.avgNoiseLevel,
+          _VenueSort.defaultOrder => null,
+        };
+    final indexed = venues.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final left = metric(a.value);
+      final right = metric(b.value);
+      if (left == null && right == null) return a.key.compareTo(b.key);
+      if (left == null) return 1;
+      if (right == null) return -1;
+      final order = _sort == _VenueSort.noise
+          ? left.compareTo(right)
+          : right.compareTo(left);
+      return order == 0 ? a.key.compareTo(b.key) : order;
+    });
+    return indexed.map((entry) => entry.value).toList(growable: false);
   }
 
   Widget _buildCategoryFilters() {
@@ -434,7 +491,9 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   Widget _buildBody(BuildContext context) {
-    final filteredVenues = _amenityFilterController.filterVenues(_venues);
+    final filteredVenues = _sortVenues(
+      _amenityFilterController.filterVenues(_venues),
+    );
     final hasFilters =
         _amenityFilterController.selectedAmenities.isNotEmpty ||
         _searchController.text.trim().isNotEmpty ||

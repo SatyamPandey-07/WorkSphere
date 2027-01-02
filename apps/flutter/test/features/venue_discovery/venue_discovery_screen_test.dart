@@ -11,6 +11,38 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_disco
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('shows recent searches on focus and clears history', (tester) async {
+      final queries = <String?>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: _venueMockClient((request) async {
+          queries.add(request.url.queryParameters['q']);
+          return http.Response('{"venues":[]}', 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      final search = find.byKey(const Key('venue_discovery_search'));
+      await tester.enterText(search, 'Library');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('venue_search_history_Library'));
+      expect(chip, findsOneWidget);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(queries.last, 'Library');
+      expect(chip, findsNothing);
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+      await tester.tap(find.byKey(const Key('venue_search_history_clear')));
+      await tester.pumpAndSettle();
+      expect(chip, findsNothing);
+      expect(find.text('Clear history'), findsNothing);
+    });
+
     testWidgets('sorts venues by rating, WiFi speed, and noise', (tester) async {
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
@@ -433,12 +465,12 @@ void main() {
       expect(find.byType(VenueDiscoveryLoading), findsNothing);
       expect(find.text('Bandra Quiet Hub'), findsOneWidget);
       expect(find.text('185 Mbps'), findsOneWidget);
-      expect(find.text('42 dB Â· Quiet'), findsOneWidget);
+      expect(find.text('42 dB · Quiet'), findsOneWidget);
       expect(find.text('Open'), findsOneWidget);
 
       expect(find.text('Lower Parel Roasters'), findsOneWidget);
       expect(find.text('75 Mbps'), findsOneWidget);
-      expect(find.text('72 dB Â· Loud'), findsOneWidget);
+      expect(find.text('72 dB · Loud'), findsOneWidget);
       expect(find.text('Closed'), findsOneWidget);
     });
 

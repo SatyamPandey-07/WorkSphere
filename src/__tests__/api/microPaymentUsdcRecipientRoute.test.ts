@@ -132,3 +132,80 @@ describe("USDC amounts that cannot be paid", () => {
     expect((await res.json()).error).toMatch(/greater than zero/);
   });
 });
+
+describe("a failed invoice saves nothing (#11622)", () => {
+  const BASE_WALLET = "0x1111111111111111111111111111111111111111";
+
+  beforeEach(() => {
+    jest.mocked(prisma.microBillingSessionRecord.updateMany).mockClear();
+  });
+
+  it("does not create the session on start", async () => {
+    const res = await post("session", {
+      action: "start",
+      sessionId: "sess-start",
+      paymentRail: "usdc_base",
+      generateInvoice: true,
+    });
+
+    expect(res.status).toBe(503);
+    expect(mockStore.has("sess-start")).toBe(false);
+  });
+
+  it("keeps the session active so it can be settled later", async () => {
+    const failed = await settle("usdc_base", 300);
+
+    expect(failed.status).toBe(503);
+    expect(prisma.microBillingSessionRecord.updateMany).not.toHaveBeenCalled();
+    const record = mockStore.get("sess-settle");
+    expect(record.status).toBe("ACTIVE");
+    expect(record.settledAt).toBeUndefined();
+    expect(record.paymentProofHash).toBeUndefined();
+
+    process.env.NEXT_PUBLIC_MICROPAY_BASE_WALLET = BASE_WALLET;
+    const retry = await post("session", {
+      action: "settle",
+      sessionId: "sess-settle",
+      generateInvoice: true,
+    });
+    const body = await retry.json();
+
+    expect(retry.status).toBe(200);
+    expect(body.session.status).toBe("settled");
+    expect(body.invoice.cryptoAddressOrInvoice).toBe(BASE_WALLET);
+    expect(body.invoice.amountUsd).toBe(
+      Number(body.receipt.amountPaidUsd.toFixed(2)),
+    );
+    expect(prisma.microBillingSessionRecord.updateMany).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+
+  it("leaves the session active when the amount cannot be invoiced", async () => {
+    process.env.NEXT_PUBLIC_MICROPAY_BASE_WALLET = BASE_WALLET;
+
+    const res = await settle("usdc_base", 0);
+
+    expect(res.status).toBe(400);
+    expect(mockStore.get("sess-settle").status).toBe("ACTIVE");
+  });
+
+  it("invoices the committed amount again on a repeat settle", async () => {
+    process.env.NEXT_PUBLIC_MICROPAY_BASE_WALLET = BASE_WALLET;
+    const first = await (await settle("usdc_base", 300)).json();
+
+    const res = await post("session", {
+      action: "settle",
+      sessionId: "sess-settle",
+      generateInvoice: true,
+    });
+    const again = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(again.receipt).toEqual(first.receipt);
+    expect(again.invoice.amountCrypto).toBe(first.invoice.amountCrypto);
+    expect(prisma.microBillingSessionRecord.updateMany).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+});

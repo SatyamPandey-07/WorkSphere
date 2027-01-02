@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/venue_discovery/domain/wifi_telemetry.dart';
-import 'package:worksphere/features/venue_discovery/presentation/widgets/wifi_telemetry_badge.dart';
+import 'package:worksphere_app/features/venue_discovery/domain/wifi_telemetry.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/widgets/wifi_telemetry_badge.dart';
 
 void main() {
   group('computeJitterMs', () {

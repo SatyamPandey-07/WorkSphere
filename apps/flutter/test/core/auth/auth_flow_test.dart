@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/core/auth/auth_flow.dart';
-import 'package:worksphere/core/auth/auth_screens.dart';
+import 'package:worksphere_app/core/auth/auth_flow.dart';
+import 'package:worksphere_app/core/auth/auth_screens.dart';
 
 class _FakeSessionStore implements AuthSessionStore {
   AuthTokenPair? savedTokens;

@@ -1,5 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/wellness/domain/ergonomic_coach.dart';
+import 'package:worksphere_app/features/wellness/domain/ergonomic_coach.dart';
 
 void main() {
   group('ErgonomicCoachState', () {

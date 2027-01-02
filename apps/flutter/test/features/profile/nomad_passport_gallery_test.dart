@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/profile/domain/nomad_passport.dart';
-import 'package:worksphere/features/profile/presentation/nomad_passport_gallery.dart';
+import 'package:worksphere_app/features/profile/domain/nomad_passport.dart';
+import 'package:worksphere_app/features/profile/presentation/nomad_passport_gallery.dart';
 
 void main() {
   testWidgets('renders loading skeleton when isLoading is true', (tester) async {

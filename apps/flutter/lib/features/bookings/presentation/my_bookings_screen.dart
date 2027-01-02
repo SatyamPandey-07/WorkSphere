@@ -55,13 +55,11 @@ class MyBookingsScreen extends StatefulWidget {
     required this.bookings,
     this.onCancelBooking,
     this.nowProvider,
-    this.onRefresh,
   });
 
   final List<BookingRecord> bookings;
   final Future<void> Function(String bookingId)? onCancelBooking;
   final DateTime Function()? nowProvider;
-  final Future<void> Function()? onRefresh;
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
@@ -133,32 +131,19 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   Widget _buildList(BookingStatus status, String emptyMessage) {
     final items = _byStatus(status);
-    final onRefresh = widget.onRefresh ?? () async {};
     if (items.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: onRefresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
+      return Center(
+        child: Padding(
           padding: const EdgeInsets.all(24),
-          children: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(emptyMessage),
-              ),
-            ),
-          ],
+          child: Text(emptyMessage),
         ),
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final booking = items[index];
         final canCancel = booking.status == BookingStatus.upcoming ||
@@ -210,7 +195,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           ),
         );
       },
-    ),
     );
   }
 

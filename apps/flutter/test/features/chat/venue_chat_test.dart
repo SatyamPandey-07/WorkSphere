@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/chat/domain/venue_chat.dart';
-import 'package:worksphere/features/chat/presentation/venue_chat_screen.dart';
+import 'package:worksphere_app/features/chat/domain/venue_chat.dart';
+import 'package:worksphere_app/features/chat/presentation/venue_chat_screen.dart';
 
 void main() {
   group('sanitizeChatMessage', () {

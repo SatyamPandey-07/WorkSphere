@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../../lib/core/theme/theme_controller.dart';
+import 'package:worksphere_app/core/theme/theme_controller.dart';
+import 'package:worksphere_app/features/settings/presentation/settings_screen.dart';
 
 class FakeThemeStorage implements ThemeStorage {
   FakeThemeStorage({this.initialValue, this.throwOnRead = false, this.throwOnWrite = false});
@@ -97,9 +99,7 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
 
-    final controller = WorkSphereThemeController(
-      preferenceStore: _MemoryThemePreferenceStore(),
-    );
+    final controller = WorkSphereThemeController();
     addTearDown(controller.dispose);
 
     await tester.pumpWidget(

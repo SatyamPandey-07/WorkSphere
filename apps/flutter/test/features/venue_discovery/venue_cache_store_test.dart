@@ -1,5 +1,5 @@
 ﻿import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/venue_discovery/data/venue_cache_store.dart';
+import 'package:worksphere_app/features/venue_discovery/data/venue_cache_store.dart';
 
 void main() {
   test('returns cached venues when offline without calling remote fetcher',

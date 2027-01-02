@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/bookings/presentation/my_bookings_screen.dart';
+import 'package:worksphere_app/features/bookings/presentation/my_bookings_screen.dart';
 
 void main() {
   final fixedNow = DateTime(2027, 1, 1, 10, 0, 0);

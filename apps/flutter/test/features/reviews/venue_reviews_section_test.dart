@@ -1,7 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/reviews/domain/venue_reviews.dart';
-import 'package:worksphere/features/reviews/presentation/venue_reviews_section.dart';
+import 'package:worksphere_app/features/reviews/domain/venue_reviews.dart';
+import 'package:worksphere_app/features/reviews/presentation/venue_reviews_section.dart';
 
 void main() {
   List<AmenityVoteSummary> initialVotes() => const [

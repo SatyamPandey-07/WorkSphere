@@ -2,7 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:worksphere/features/venue_discovery/presentation/venue_detail_screen.dart';
+import 'package:worksphere_app/features/venue_discovery/presentation/venue_detail_screen.dart';
 
 void main() {
   testWidgets('shows loading indicator while fetching', (tester) async {

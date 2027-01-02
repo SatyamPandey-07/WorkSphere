@@ -33,6 +33,51 @@ class _StubAuthenticator implements BiometricAuthenticator {
 void main() {
   final signature = List<String>.filled(87, '1').join();
 
+  testWidgets('copies the confirmed transaction explorer URL', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"status":"CONFIRMED","signature":"$signature"}',
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    final service = SolanaEscrowService(
+      baseUri: Uri.parse('https://api.example.test'),
+      tokenProvider: () async => null,
+      client: client,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SolanaEscrowProgressView(
+            service: service,
+            reference: 'booking-123',
+            cluster: SolanaExplorerCluster.devnet,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('solana_escrow_copy_explorer_link')));
+    await tester.pumpAndSettle();
+    expect(copied, 'https://explorer.solana.com/tx/$signature?cluster=devnet');
+    expect(find.text('Explorer link copied'), findsOneWidget);
+  });
+
   testWidgets('shows confirmation progress and opens the cluster explorer link',
       (tester) async {
     final client = MockClient((request) async {

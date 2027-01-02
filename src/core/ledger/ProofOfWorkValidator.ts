@@ -465,7 +465,7 @@ export class ProofOfWorkValidator {
     public static decodeCompactBits(bits: number): bigint {
         const exponent = (bits >>> 24) & 0xff;
         const isNegative = (bits & 0x00800000) !== 0;
-        let mantissa = BigInt(bits & 0x007fffff);
+        const mantissa = BigInt(bits & 0x007fffff);
 
         // If sign bit is set, or mantissa is 0, or exponent is 0, target is 0
         if (isNegative || mantissa === 0n || exponent === 0) {

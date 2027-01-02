@@ -1,4 +1,3 @@
-
 /**
  * Centralized Domain Types for Venues
  *
@@ -18,6 +17,7 @@ export interface VenueAmenities {
   wifi?: boolean;
   wifiQuality?: number | null;
   wifiSpeed?: number | null;
+  wifiLastTestedAt?: string | Date | null;
   hasOutlets?: boolean;
   outletDensity?: string | null;
   outletLocations?: string[];
@@ -115,4 +115,3 @@ export interface ClientVenue extends Venue {
   clusterScore?: number;
   cluster?: number;
 }
-

@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { venueId, userId, results, coordinates } = body;
+        const { venueId, results } = body;
 
         if (!venueId || !results) {
             return NextResponse.json({ error: 'Missing venueId or results' }, { status: 400 });

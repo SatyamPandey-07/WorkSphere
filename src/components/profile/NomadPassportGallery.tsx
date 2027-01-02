@@ -20,16 +20,19 @@ import {
   Volume2,
   VolumeX,
   Copy,
+  Check,
+  AlertCircle,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import {
   generateBadgeSvgMarkup,
   type NomadProductivityStatement,
   type PassportStamp,
-} from "@/lib/zkp/nomadProof";
+} from "@/lib/zkp/nomadProofShared";
 import { generateClientNomadProof } from "@/lib/zkp/nomadProofClient";
 import { downloadSVG, generateQRCodeSVG } from "@/lib/qr/svgQr";
 import NomadPassportCoin from "./NomadPassportCoin";
+import NomadPassportStampSkeleton from "./NomadPassportStampSkeleton";
 import { PassportAttestationBadge } from "./PassportAttestationBadge";
 
 /**
@@ -228,6 +231,10 @@ export default function NomadPassportGallery({
     "idle" | "success" | "error"
   >("idle");
   const qrCopyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hashCopyStatus, setHashCopyStatus] = useState<
+    "idle" | "success" | "error"
+  >("idle");
+  const hashCopyResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
@@ -259,7 +266,7 @@ export default function NomadPassportGallery({
       const actualStreak = 32;
       const actualHours = 124;
 
-      const payload = await generateClientNomadProof(
+      const _payload = await generateClientNomadProof(
         identitySecret,
         actualStreak,
         actualHours,
@@ -363,12 +370,19 @@ export default function NomadPassportGallery({
       if (qrCopyResetRef.current) {
         clearTimeout(qrCopyResetRef.current);
       }
+      if (hashCopyResetRef.current) {
+        clearTimeout(hashCopyResetRef.current);
+      }
     };
   }, []);
 
   useEffect(() => {
     setQrCopyStatus("idle");
   }, [previewModalStamp?.stampId]);
+
+  useEffect(() => {
+    setHashCopyStatus("idle");
+  }, [activeStamp?.stampId]);
 
   useEffect(() => {
     if (!previewModalStamp) return;
@@ -442,6 +456,50 @@ export default function NomadPassportGallery({
     } catch (error) {
       console.error("Failed to copy Nomad Passport verification URL:", error);
       setQrCopyStatus("error");
+    }
+  };
+
+  const handleCopyVerificationHash = async (hash: string) => {
+    if (!hash || typeof navigator === "undefined") {
+      setHashCopyStatus("error");
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(hash);
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = hash;
+        textArea.setAttribute("readonly", "");
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        let copied = false;
+        try {
+          textArea.select();
+          copied = document.execCommand("copy");
+        } finally {
+          document.body.removeChild(textArea);
+        }
+        if (!copied) {
+          throw new Error("Clipboard fallback was rejected");
+        }
+      }
+
+      setHashCopyStatus("success");
+      if (hashCopyResetRef.current) {
+        clearTimeout(hashCopyResetRef.current);
+      }
+      hashCopyResetRef.current = setTimeout(() => {
+        setHashCopyStatus("idle");
+      }, 2000);
+    } catch (error) {
+      console.error("Failed to copy Nomad Passport verification hash:", error);
+      if (hashCopyResetRef.current) {
+        clearTimeout(hashCopyResetRef.current);
+      }
+      setHashCopyStatus("error");
     }
   };
 
@@ -737,12 +795,74 @@ export default function NomadPassportGallery({
                     {activeStamp.stampId.slice(0, 20)}...
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-400">
-                  <span>Nullifier:</span>
-                  <span className="text-slate-400">
-                    {activeStamp.nullifierHash.slice(0, 14)}...
-                  </span>
+                <div className="flex items-center justify-between gap-2 text-slate-400">
+                  <span className="shrink-0">Nullifier:</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      data-testid="passport-verification-hash"
+                      className="text-slate-400 truncate"
+                      title={activeStamp.nullifierHash}
+                    >
+                      {activeStamp.nullifierHash.slice(0, 14)}...
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="copy-passport-hash-btn"
+                      onClick={() =>
+                        handleCopyVerificationHash(activeStamp.nullifierHash)
+                      }
+                      aria-label={
+                        hashCopyStatus === "success"
+                          ? "Verification hash copied to clipboard"
+                          : "Copy verification hash"
+                      }
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-700/80 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-sans font-medium text-slate-200 transition hover:border-cyan-500/50 hover:bg-slate-700 hover:text-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-1 focus-visible:ring-offset-slate-900"
+                    >
+                      {hashCopyStatus === "success" ? (
+                        <>
+                          <Check
+                            className="h-3 w-3 text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span className="text-emerald-400">Copied!</span>
+                        </>
+                      ) : hashCopyStatus === "error" ? (
+                        <>
+                          <AlertCircle
+                            className="h-3 w-3 text-rose-400"
+                            aria-hidden="true"
+                          />
+                          <span className="text-rose-400">Copy failed</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy
+                            className="h-3 w-3 text-cyan-400"
+                            aria-hidden="true"
+                          />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
+                <span aria-live="polite" className="sr-only">
+                  {hashCopyStatus === "success"
+                    ? "Verification hash copied to clipboard."
+                    : hashCopyStatus === "error"
+                      ? "Unable to copy the verification hash. Please copy it manually."
+                      : ""}
+                </span>
+                {hashCopyStatus === "error" && (
+                  <p
+                    role="alert"
+                    data-testid="copy-passport-hash-error"
+                    className="text-[11px] font-sans text-rose-400"
+                  >
+                    Unable to copy the verification hash. Please check clipboard
+                    permissions and try again.
+                  </p>
+                )}
               </div>
 
               {/* Action Buttons */}

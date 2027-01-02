@@ -1,0 +1,18 @@
+{
+  "file_system": [],
+  "environment": [
+    { "key": "APPDATA", "hash": 1173370851988595447 },
+    { "key": "GOPATH", "hash": -4623619574012993589 },
+    { "key": "HOME", "hash": 5569687020116171735 },
+    { "key": "LOCALAPPDATA", "hash": -411204562672925175 },
+    { "key": "PATH", "hash": -2587917235951948860 },
+    { "key": "PROCESSOR_ARCHITECTURE", "hash": 6560759202586317449 },
+    { "key": "PROGRAMDATA", "hash": -3479985355006727299 },
+    { "key": "SYSTEMDRIVE", "hash": 2892017696301558487 },
+    { "key": "SYSTEMROOT", "hash": 2713241238173206065 },
+    { "key": "TEMP", "hash": -1129599926705885328 },
+    { "key": "TMP", "hash": -1129599926705885328 },
+    { "key": "USERPROFILE", "hash": 5569687020116171735 },
+    { "key": "WINDIR", "hash": 2713241238173206065 }
+  ]
+}

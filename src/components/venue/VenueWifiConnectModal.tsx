@@ -3,18 +3,12 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Wifi,
-  QrCode,
   Copy,
   Check,
   Download,
   X,
-  Zap,
-  ShieldCheck,
   Signal,
-  Laptop,
   Smartphone,
-  Radio,
-  ExternalLink,
   Activity,
 } from "lucide-react";
 import { VenueWifiConfig } from "@/lib/venues/venueWifiService";
@@ -42,10 +36,9 @@ export function VenueWifiConnectModal({
   const [config, setConfig] = useState<VenueWifiConfig | null>(initialConfig || null);
   const [qrSvg, setQrSvg] = useState<string>("");
   const [tableTentSvg, setTableTentSvg] = useState<string>("");
-  const [qrString, setQrString] = useState<string>("");
+  const [, setQrString] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
   const [copiedPass, setCopiedPass] = useState<boolean>(false);
-  const [copiedQr, setCopiedQr] = useState<boolean>(false);
   const [testingPing, setTestingPing] = useState<boolean>(false);
   const [pingResult, setPingResult] = useState<{ latencyMs: number; jitter: number } | null>(null);
 
@@ -107,17 +100,6 @@ export function VenueWifiConnectModal({
       await navigator.clipboard.writeText(config.password);
       setCopiedPass(true);
       setTimeout(() => setCopiedPass(false), 2500);
-    } catch {
-      // Fallback
-    }
-  };
-
-  const handleCopyQrString = async () => {
-    if (!qrString) return;
-    try {
-      await navigator.clipboard.writeText(qrString);
-      setCopiedQr(true);
-      setTimeout(() => setCopiedQr(false), 2500);
     } catch {
       // Fallback
     }

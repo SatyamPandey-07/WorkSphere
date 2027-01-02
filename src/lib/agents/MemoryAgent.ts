@@ -1,7 +1,35 @@
-import { prisma } from "@/lib/prisma";
+﻿import { prisma } from "@/lib/prisma";
 import { Groq } from "groq-sdk";
 import { getRedis } from "@/lib/redis";
 
+interface ConversationMessageRecord {
+  role: string;
+  content: string;
+}
+
+interface UserMemoryContentRecord {
+  content: string;
+}
+
+interface FavoriteVenueRecord {
+  venue: {
+    name: string;
+    category: string;
+  };
+}
+
+interface VenueRatingRecord {
+  wifiQuality: number;
+  noiseLevel: string;
+  hasOutlets: boolean;
+  venue: {
+    name: string;
+  };
+}
+
+interface CohereEmbedResponse {
+  embeddings: number[][];
+}
 let _groq: Groq | null = null;
 
 function getGroqClient(): Groq {
@@ -32,7 +60,7 @@ export async function extractAndStoreMemories(conversationId: string) {
   }
 
   const transcript = conversation.messages
-    .map((m) => `${m.role}: ${m.content}`)
+    .map((m: ConversationMessageRecord) => `${m.role}: ${m.content}`)
     .join("\n");
 
   const systemInstruction = `You are an AI Memory Extraction Agent. Analyze the conversation transcript between a user and an assistant inside the <transcript> tags.
@@ -61,8 +89,7 @@ ${transcript}
     temperature: 0,
   });
 
-  const responseText =
-    completion.choices[0]?.message?.content?.trim() || "";
+  const responseText = completion.choices[0]?.message?.content?.trim() || "";
 
   if (responseText === "NO_PREFERENCES" || responseText === "") {
     return { status: "no_preferences" };
@@ -70,13 +97,8 @@ ${transcript}
 
   const preferences = responseText
     .split("\n")
-    .map((p) => p.replace(/^[-*•\d.]\s*/, "").trim())
-    .filter(
-      (p) =>
-        p.length > 0 &&
-        p !== "NO_PREFERENCES" &&
-        p.length <= 500,
-    );
+    .map((p) => p.replace(/^[-*â€¢\d.]\s*/, "").trim())
+    .filter((p) => p.length > 0 && p !== "NO_PREFERENCES" && p.length <= 500);
 
   const cohereApiKey = process.env.COHERE_API_KEY;
 
@@ -84,7 +106,7 @@ ${transcript}
     throw new Error("COHERE_API_KEY is not configured");
   }
 
-  const storedMemories = [];
+  const storedMemories: string[] = [];
 
   for (const prefClean of preferences) {
     // Generate embedding using Cohere
@@ -105,7 +127,7 @@ ${transcript}
       throw new Error(`Cohere API error: ${embedRes.statusText}`);
     }
 
-    const embedData = await embedRes.json();
+    const embedData = (await embedRes.json()) as CohereEmbedResponse;
     const embedding = embedData.embeddings[0];
     const embeddingString = `[${embedding.join(",")}]`;
 
@@ -186,14 +208,16 @@ export async function updateUserPreferencesSummary(
       return null;
     }
 
-    const memoryText = memories.map((m) => m.content).join(", ");
+    const memoryText = memories
+      .map((m: UserMemoryContentRecord) => m.content)
+      .join(", ");
 
     const favoritesText = favorites
-      .map((f) => `${f.venue.name} (${f.venue.category})`)
+      .map((f: FavoriteVenueRecord) => `${f.venue.name} (${f.venue.category})`)
       .join(", ");
 
     const ratingsText = ratings
-      .map((r) => {
+      .map((r: VenueRatingRecord) => {
         return `${r.venue.name}: rated WiFi ${r.wifiQuality}/5, Noise: ${r.noiseLevel}, Outlets: ${r.hasOutlets ? "yes" : "no"}`;
       })
       .join("\n");
@@ -229,8 +253,7 @@ Summary:`;
       temperature: 0.3,
     });
 
-    const summary =
-      completion.choices[0]?.message?.content?.trim() || "";
+    const summary = completion.choices[0]?.message?.content?.trim() || "";
 
     if (summary) {
       await prisma.user.update({
@@ -290,7 +313,7 @@ export async function getRelevantMemory(
       return memoryContext;
     }
 
-    const embedData = await embedRes.json();
+    const embedData = (await embedRes.json()) as CohereEmbedResponse;
     const embedding = embedData.embeddings[0];
     const embeddingString = `[${embedding.join(",")}]`;
 
@@ -308,7 +331,9 @@ export async function getRelevantMemory(
     if (memories.length > 0) {
       memoryContext +=
         "\n\nRECENT SEMANTIC USER MEMORIES:\n" +
-        memories.map((m) => `- ${m.content}`).join("\n");
+        memories
+          .map((m: { content: string; similarity: number }) => `- ${m.content}`)
+          .join("\n");
     }
   } catch (error) {
     console.error("Error fetching relevant memory:", error);
@@ -317,7 +342,7 @@ export async function getRelevantMemory(
   return memoryContext;
 }
 
-// ─── Episodic Memory Compaction with Semantic Clustering (#3449) ───────────
+// â”€â”€â”€ Episodic Memory Compaction with Semantic Clustering (#3449) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const MEMORY_COMPACTION_THRESHOLD = 40;
 export const MEMORY_SIMILARITY_THRESHOLD = 0.82;
@@ -374,10 +399,16 @@ export function inferClusterTheme(items: MemoryStatement[]): string {
   if (/noise|quiet|sound|loud|acoustic|music|silent|volume/.test(text)) {
     return "Acoustic Preferences";
   }
-  if (/desk|chair|ergonomic|outlet|wifi|monitor|booth|screen|power/.test(text)) {
+  if (
+    /desk|chair|ergonomic|outlet|wifi|monitor|booth|screen|power/.test(text)
+  ) {
     return "Amenities & Ergonomics";
   }
-  if (/milk|coffee|tea|food|vegan|vegetarian|drink|oat|cafe|snack|beverage/.test(text)) {
+  if (
+    /milk|coffee|tea|food|vegan|vegetarian|drink|oat|cafe|snack|beverage/.test(
+      text,
+    )
+  ) {
     return "Nutrition & Beverages";
   }
   if (/lighting|sunlight|window|dark|bright|dim/.test(text)) {
@@ -469,18 +500,25 @@ Do not lose any essential user requirements. Output ONLY the synthesized stateme
       return synthesized;
     }
   } catch (error) {
-    console.error("[MemoryAgent] LLM synthesis failed, falling back to rule-based merge:", error);
+    console.error(
+      "[MemoryAgent] LLM synthesis failed, falling back to rule-based merge:",
+      error,
+    );
   }
 
   // Fallback: deduplicate statements
-  const uniqueContents = Array.from(new Set(items.map((i) => i.content.trim())));
+  const uniqueContents = Array.from(
+    new Set(items.map((i) => i.content.trim())),
+  );
   return uniqueContents.join("; ");
 }
 
 /**
  * Generates an embedding vector using Cohere API if configured.
  */
-export async function generateEmbedding(text: string): Promise<number[] | null> {
+export async function generateEmbedding(
+  text: string,
+): Promise<number[] | null> {
   const cohereApiKey = process.env.COHERE_API_KEY;
   if (!cohereApiKey) {
     return null;
@@ -539,19 +577,26 @@ export async function compactUserMemories(
 
   try {
     const raw = await prisma.$queryRaw<
-      { id: string; content: string; embedding: string | null; createdAt: Date }[]
+      {
+        id: string;
+        content: string;
+        embedding: string | null;
+        createdAt: Date;
+      }[]
     >`
       SELECT id, content, embedding::text, "createdAt"
       FROM "UserMemory"
       WHERE "userId" = ${userId}
       ORDER BY "createdAt" ASC
     `;
-    memories = (raw || []).map((r) => {
+    memories = (raw || []).map((r: VenueRatingRecord) => {
       let emb: number[] | undefined;
       if (r.embedding) {
         try {
           const parsed =
-            typeof r.embedding === "string" ? JSON.parse(r.embedding) : r.embedding;
+            typeof r.embedding === "string"
+              ? JSON.parse(r.embedding)
+              : r.embedding;
           if (Array.isArray(parsed)) emb = parsed;
         } catch {
           // Non-JSON format
@@ -693,7 +738,7 @@ export async function compactUserMemories(
   };
 }
 
-// ─── Redis Session Memory Store with Exponential Decay & LRU Pruning (#6468) ───
+// â”€â”€â”€ Redis Session Memory Store with Exponential Decay & LRU Pruning (#6468) â”€â”€â”€
 
 export const REDIS_MEMORY_LRU_CAP = 50;
 export const MEMORY_DECAY_HALF_LIFE_DAYS = 7;
@@ -741,7 +786,10 @@ export function computeMemoryItemScore(
   if (item.isPinned) {
     return item.baseScore;
   }
-  const deltaHours = Math.max(0, (referenceTime - item.timestamp) / (1000 * 60 * 60));
+  const deltaHours = Math.max(
+    0,
+    (referenceTime - item.timestamp) / (1000 * 60 * 60),
+  );
   return calculateMemoryDecay(item.baseScore, deltaHours, lambda);
 }
 
@@ -753,7 +801,10 @@ export function getRedisSessionMemoryKey(userId: string): string {
 }
 
 // In-memory fallback map for environments or test suites without active Redis connection
-export const inMemorySessionMemoryStore = new Map<string, SessionMemoryItem[]>();
+export const inMemorySessionMemoryStore = new Map<
+  string,
+  SessionMemoryItem[]
+>();
 
 /**
  * Prunes conversation memory items to enforce an LRU pruning cap of 50 active context items per session.
@@ -786,7 +837,10 @@ export function pruneSessionMemoriesLRU(
   // If pinned items alone meet or exceed maxCap, keep the most recently accessed pinned items
   if (pinnedItems.length >= maxCap) {
     return pinnedItems
-      .sort((a, b) => (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp))
+      .sort(
+        (a, b) =>
+          (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp),
+      )
       .slice(0, maxCap);
   }
 
@@ -811,7 +865,9 @@ export function pruneSessionMemoriesLRU(
     }
 
     // LRU tie-breaker: most recently accessed first
-    return (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp);
+    return (
+      (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp)
+    );
   });
 
   const keptUnpinned = sortedUnpinned.slice(0, remainingSlots);
@@ -819,7 +875,8 @@ export function pruneSessionMemoriesLRU(
 
   // Return sorted by most recently accessed
   return finalSet.sort(
-    (a, b) => (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp),
+    (a, b) =>
+      (b.lastAccessedAt ?? b.timestamp) - (a.lastAccessedAt ?? a.timestamp),
   );
 }
 
@@ -843,10 +900,16 @@ export async function getSessionMemories(
     try {
       const data = await redis.get(key);
       if (data) {
-        items = typeof data === "string" ? JSON.parse(data) : (data as SessionMemoryItem[]);
+        items =
+          typeof data === "string"
+            ? JSON.parse(data)
+            : (data as SessionMemoryItem[]);
       }
     } catch (err) {
-      console.error("[MemoryAgent] Redis getSessionMemories failed, falling back to memory:", err);
+      console.error(
+        "[MemoryAgent] Redis getSessionMemories failed, falling back to memory:",
+        err,
+      );
       items = inMemorySessionMemoryStore.get(key) || [];
     }
   } else {
@@ -854,13 +917,23 @@ export async function getSessionMemories(
   }
 
   const refTime = options?.referenceTime ?? Date.now();
-  if (options?.prune || items.length > (options?.maxCap ?? REDIS_MEMORY_LRU_CAP)) {
-    const pruned = pruneSessionMemoriesLRU(items, options?.maxCap ?? REDIS_MEMORY_LRU_CAP, refTime);
+  if (
+    options?.prune ||
+    items.length > (options?.maxCap ?? REDIS_MEMORY_LRU_CAP)
+  ) {
+    const pruned = pruneSessionMemoriesLRU(
+      items,
+      options?.maxCap ?? REDIS_MEMORY_LRU_CAP,
+      refTime,
+    );
     if (redis) {
       try {
         await redis.set(key, JSON.stringify(pruned));
       } catch (err) {
-        console.error("[MemoryAgent] Redis set in getSessionMemories failed:", err);
+        console.error(
+          "[MemoryAgent] Redis set in getSessionMemories failed:",
+          err,
+        );
       }
     }
     inMemorySessionMemoryStore.set(key, pruned);
@@ -893,7 +966,11 @@ export async function addSessionMemory(
     referenceTime?: number;
     redisClient?: any;
   },
-): Promise<{ added: SessionMemoryItem; activeCount: number; memories: SessionMemoryItem[] }> {
+): Promise<{
+  added: SessionMemoryItem;
+  activeCount: number;
+  memories: SessionMemoryItem[];
+}> {
   const redis = options?.redisClient ?? getRedis();
   const key = getRedisSessionMemoryKey(userId);
   const now = options?.referenceTime ?? Date.now();
@@ -1001,5 +1078,3 @@ export async function clearSessionMemories(
   }
   inMemorySessionMemoryStore.delete(key);
 }
-
-

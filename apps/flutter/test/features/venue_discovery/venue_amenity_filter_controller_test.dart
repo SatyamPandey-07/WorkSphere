@@ -43,9 +43,115 @@ void main() {
       _venue('quiet', noise: 40),
       _venue('gigabit', wifi: 1200),
       _venue('outlets', outlets: true),
-      _venue('all', noise: 35, wifi: 1500, outlets: true),
-      _venue('none'),
+      _venue('open', isOpen: true),
+      _venue('all', noise: 35, wifi: 1500, outlets: true, isOpen: true),
+      _venue('none', isOpen: false),
     ];
+
+    test('toggles quiet-zone-only and 24/7 access together', () {
+      final controller = VenueAmenityFilterController();
+      addTearDown(controller.dispose);
+      final candidates = [
+        const VenueSummary(
+          id: 'both',
+          name: 'Both',
+          hasQuietZone: true,
+          open24Hours: true,
+        ),
+        const VenueSummary(
+          id: 'quiet',
+          name: 'Quiet',
+          hasQuietZone: true,
+          open24Hours: false,
+        ),
+        const VenueSummary(id: 'always', name: 'Always', open24Hours: true),
+        const VenueSummary(id: 'unknown', name: 'Unknown', isOpen: true),
+      ];
+
+      controller.toggle(VenueAmenity.quietZoneOnly);
+      expect(controller.quietZoneOnly, isTrue);
+      expect(
+        controller.filterVenues(candidates).map((v) => v.id),
+        ['both', 'quiet'],
+      );
+      controller.toggle(VenueAmenity.open24Hours);
+      expect(controller.open24Hours, isTrue);
+      expect(controller.filterVenues(candidates).map((v) => v.id), ['both']);
+      expect(controller.queryParametersForSelection({})['amenities'],
+          ['quiet-zone', 'open-24-hours']);
+      controller.clear();
+      expect(controller.quietZoneOnly, isFalse);
+      expect(controller.open24Hours, isFalse);
+    });
+
+    test('matches explicit 24-hour metadata and ignores unknown hours', () {
+      final controller = VenueAmenityFilterController(
+        queryParameters: const {
+          'amenities': ['quiet-zone-only,open-24-hours'],
+        },
+      );
+      addTearDown(controller.dispose);
+      expect(controller.quietZoneOnly, isTrue);
+      expect(controller.open24Hours, isTrue);
+      controller.toggle(VenueAmenity.quietZoneOnly);
+      final candidates = [
+        VenueSummary.fromJson({'id': 'hours', 'openingHours': '24/7'}),
+        VenueSummary.fromJson({'id': 'flag', 'open24Hours': true}),
+        const VenueSummary(
+          id: 'label',
+          name: 'Label',
+          amenities: ['24/7 Access'],
+        ),
+        VenueSummary.fromJson({
+          'id': 'closed',
+          'open24Hours': false,
+          'openingHours': '24/7',
+        }),
+        VenueSummary.fromJson({'id': 'partial', 'openingHours': 'Monday 24 hours'}),
+        const VenueSummary(id: 'open', name: 'Open', isOpen: true),
+      ];
+      expect(controller.filterVenues(candidates).map((v) => v.id),
+          ['hours', 'flag', 'label']);
+    });
+
+    test('counts active filters as they are toggled and cleared', () {
+      final controller = VenueAmenityFilterController();
+      addTearDown(controller.dispose);
+      var notifications = 0;
+      controller.addListener(() => notifications += 1);
+
+      expect(controller.activeFilterCount, 0);
+      expect(controller.hasActiveFilters, isFalse);
+      expect(controller.activeFilterCountLabel, isEmpty);
+
+      controller.toggle(VenueAmenity.quietZone);
+      expect(controller.activeFilterCount, 1);
+      expect(controller.activeFilterCountLabel, '1 active amenity filter');
+
+      controller.toggle(VenueAmenity.gigabitWifi);
+      expect(controller.activeFilterCount, 2);
+      expect(controller.hasActiveFilters, isTrue);
+      expect(controller.activeFilterCountLabel, '2 active amenity filters');
+
+      controller.toggle(VenueAmenity.quietZone);
+      expect(controller.activeFilterCount, 1);
+
+      controller.clear();
+      expect(controller.activeFilterCount, 0);
+      expect(controller.hasActiveFilters, isFalse);
+      expect(notifications, 4);
+    });
+
+    test('counts filters restored from query parameters', () {
+      final controller = VenueAmenityFilterController(
+        queryParameters: const {
+          'amenities': ['quiet-zone,power-outlets', 'quiet_zone'],
+        },
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.activeFilterCount, 2);
+    });
 
     test('filters each individual amenity', () {
       final controller = VenueAmenityFilterController();
@@ -55,14 +161,20 @@ void main() {
         VenueAmenity.quietZone: 'quiet',
         VenueAmenity.gigabitWifi: 'gigabit',
         VenueAmenity.powerOutlets: 'outlets',
+        VenueAmenity.openNow: 'open',
       };
       for (final entry in expectedVenueIds.entries) {
         controller.toggle(entry.key);
         expect(
           controller.filterVenues(venues).map((venue) => venue.id),
-          containsAll([entry.value, 'all']),
+          containsAll(<String>[entry.value, 'all']),
+          reason: '${entry.key.name} should include matching venues',
         );
-        expect(controller.filterVenues(venues), hasLength(2));
+        expect(
+          controller.filterVenues(venues),
+          hasLength(2),
+          reason: '${entry.key.name} should filter reactively',
+        );
         controller.clear();
       }
     });
@@ -82,6 +194,27 @@ void main() {
       );
     });
 
+    test('filters open-now venues and combines with power outlets', () {
+      final controller = VenueAmenityFilterController();
+      addTearDown(controller.dispose);
+
+      controller.toggle(VenueAmenity.openNow);
+      expect(
+        controller.filterVenues(venues).map((venue) => venue.id),
+        ['open', 'all'],
+      );
+
+      controller.toggle(VenueAmenity.powerOutlets);
+      expect(
+        controller.filterVenues(venues).map((venue) => venue.id),
+        ['all'],
+      );
+
+      controller.clear();
+      expect(controller.selectedAmenities, isEmpty);
+      expect(controller.filterVenues(venues), venues);
+    });
+
     test('clearing filters restores every venue', () {
       final controller = VenueAmenityFilterController();
       addTearDown(controller.dispose);
@@ -97,14 +230,18 @@ void main() {
     test('restores selected amenities from URL query parameters', () {
       final controller = VenueAmenityFilterController(
         queryParameters: const {
-          'amenities': ['quiet-zone', 'power_outlets'],
+          'amenities': ['quiet-zone', 'power_outlets', 'open-now'],
         },
       );
       addTearDown(controller.dispose);
 
       expect(
         controller.selectedAmenities,
-        {VenueAmenity.quietZone, VenueAmenity.powerOutlets},
+        {
+          VenueAmenity.quietZone,
+          VenueAmenity.powerOutlets,
+          VenueAmenity.openNow,
+        },
       );
     });
 
@@ -127,6 +264,16 @@ void main() {
           'category': ['cafe'],
           'tag': ['study', 'open-late'],
           'amenities': ['quiet-zone', 'power-outlets'],
+        },
+      );
+
+      controller.toggle(VenueAmenity.openNow);
+      expect(
+        controller.queryParametersForSelection(existing),
+        {
+          'category': ['cafe'],
+          'tag': ['study', 'open-late'],
+          'amenities': ['quiet-zone', 'power-outlets', 'open-now'],
         },
       );
 
@@ -182,11 +329,12 @@ void main() {
 
       firstSession
         ..toggle(VenueAmenity.quietZone)
-        ..toggle(VenueAmenity.powerOutlets);
+        ..toggle(VenueAmenity.powerOutlets)
+        ..toggle(VenueAmenity.openNow);
       await firstSession.flushPersistence();
       firstSession.dispose();
 
-      expect(store.storedValues, ['quiet-zone', 'power-outlets']);
+      expect(store.storedValues, ['quiet-zone', 'power-outlets', 'open-now']);
 
       final relaunchedSession = VenueAmenityFilterController(
         preferencesStore: store,
@@ -197,7 +345,11 @@ void main() {
 
       expect(
         relaunchedSession.selectedAmenities,
-        {VenueAmenity.quietZone, VenueAmenity.powerOutlets},
+        {
+          VenueAmenity.quietZone,
+          VenueAmenity.powerOutlets,
+          VenueAmenity.openNow,
+        },
       );
       expect(
         relaunchedSession.filterVenues(venues).map((venue) => venue.id),
@@ -370,6 +522,7 @@ VenueSummary _venue(
   double? noise,
   double? wifi,
   bool? outlets,
+  bool? isOpen,
 }) {
   return VenueSummary(
     id: id,
@@ -377,5 +530,6 @@ VenueSummary _venue(
     avgNoiseLevel: noise,
     avgWifiSpeed: wifi,
     hasPowerOutlets: outlets,
+    isOpen: isOpen,
   );
 }

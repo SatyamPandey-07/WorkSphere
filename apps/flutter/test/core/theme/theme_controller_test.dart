@@ -91,4 +91,26 @@ void main() {
       expect(controller.themeMode, AppThemeMode.dark);
     });
   });
+
+  testWidgets('theme controls have accessible labels and tap targets', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+
+    final controller = WorkSphereThemeController(
+      preferenceStore: _MemoryThemePreferenceStore(),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsScreen(themeController: controller)),
+    );
+
+    for (final label in ['Light', 'Dark', 'High contrast']) {
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    handle.dispose();
+  });
 }

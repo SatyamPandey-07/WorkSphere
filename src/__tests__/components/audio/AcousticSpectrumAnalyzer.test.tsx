@@ -62,15 +62,27 @@ describe("AcousticSpectrumAnalyzer Component", () => {
   it("renders container, canvas, 32-band badge, and 20 dB/s decay badge", () => {
     render(<AcousticSpectrumAnalyzer />);
 
-    expect(screen.getByTestId("acoustic-spectrum-analyzer")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("acoustic-spectrum-analyzer"),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("acoustic-spectrum-canvas")).toBeInTheDocument();
-    expect(screen.getByTestId("spectrum-bars-badge")).toHaveTextContent("32 BANDS");
-    expect(screen.getByTestId("spectrum-decay-badge")).toHaveTextContent("20 dB/s DECAY");
+    expect(screen.getByTestId("spectrum-bars-badge")).toHaveTextContent(
+      "32 BANDS",
+    );
+    expect(screen.getByTestId("spectrum-decay-badge")).toHaveTextContent(
+      "20 dB/s DECAY",
+    );
   });
 
   it("disconnects microphone nodes, stops tracks, closes context, and cancels RAF on unmount", async () => {
-    const originalAudioContext = Object.getOwnPropertyDescriptor(window, "AudioContext");
-    const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+    const originalAudioContext = Object.getOwnPropertyDescriptor(
+      window,
+      "AudioContext",
+    );
+    const originalMediaDevices = Object.getOwnPropertyDescriptor(
+      navigator,
+      "mediaDevices",
+    );
 
     const track = { stop: jest.fn() };
     const stream = { getTracks: () => [track] };
@@ -113,7 +125,9 @@ describe("AcousticSpectrumAnalyzer Component", () => {
 
       expect(getUserMedia).toHaveBeenCalledTimes(1);
       expect(source.connect).toHaveBeenCalledWith(analyser);
-      expect(screen.getByTestId("spectrum-mic-button")).toHaveTextContent("Mic Live");
+      expect(screen.getByTestId("spectrum-mic-button")).toHaveTextContent(
+        "Mic Live",
+      );
 
       unmount();
 
@@ -135,7 +149,6 @@ describe("AcousticSpectrumAnalyzer Component", () => {
       }
     }
   });
-
 
   it("exports 32 frequency bands matching the acoustic specification", () => {
     expect(NUM_FREQUENCY_BARS).toBe(32);
@@ -169,14 +182,18 @@ describe("AcousticSpectrumAnalyzer Component", () => {
 
     expect(onExpandChange).toHaveBeenCalledWith(true);
     expect(screen.getByTestId("spectrum-modal-overlay")).toBeInTheDocument();
-    expect(screen.getByTestId("acoustic-spectrum-modal-canvas")).toBeInTheDocument();
+    expect(
+      screen.getByTestId("acoustic-spectrum-modal-canvas"),
+    ).toBeInTheDocument();
 
     // Dismiss with close button
     const closeBtn = screen.getByTestId("spectrum-modal-close");
     fireEvent.click(closeBtn);
 
     expect(onExpandChange).toHaveBeenCalledWith(false);
-    expect(screen.queryByTestId("spectrum-modal-overlay")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("spectrum-modal-overlay"),
+    ).not.toBeInTheDocument();
   });
 
   it("handles spacebar shortcut to pause and resume", () => {
@@ -197,5 +214,23 @@ describe("AcousticSpectrumAnalyzer Component", () => {
     expect(resetBtn).toBeInTheDocument();
     fireEvent.click(resetBtn);
   });
-});
 
+  it("renders calibration badge when micCalibrationOffsetDb is non-zero", () => {
+    const { rerender } = render(
+      <AcousticSpectrumAnalyzer micCalibrationOffsetDb={6} />,
+    );
+    expect(screen.getByTestId("spectrum-calibration-badge")).toHaveTextContent(
+      "+6 dB CAL",
+    );
+
+    rerender(<AcousticSpectrumAnalyzer micCalibrationOffsetDb={-3} />);
+    expect(screen.getByTestId("spectrum-calibration-badge")).toHaveTextContent(
+      "-3 dB CAL",
+    );
+
+    rerender(<AcousticSpectrumAnalyzer micCalibrationOffsetDb={0} />);
+    expect(
+      screen.queryByTestId("spectrum-calibration-badge"),
+    ).not.toBeInTheDocument();
+  });
+});

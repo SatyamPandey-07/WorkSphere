@@ -418,7 +418,7 @@ export class IPAPolynomialCommitment {
     // Verify final inner product relation:
     // Left-hand side: folded P
     // P_folded = C + sum(b_i * H_i) + v * Q + sum(u^2 * L_k + u^-2 * R_k)
-    let initialB = new Array<bigint>(n);
+    const initialB = new Array<bigint>(n);
     let powerZ = 1n;
     for (let i = 0; i < n; i++) {
       initialB[i] = powerZ;

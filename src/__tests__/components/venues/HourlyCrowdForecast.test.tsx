@@ -1,12 +1,11 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import DefaultHourlyCrowdForecast, {
+import  {
   HourlyCrowdForecast,
   getCrowdGradient,
   getDecibelVibeTag,
   getTooltipAlignment,
-  DecibelThresholdTooltip,
 } from "@/components/venues/HourlyCrowdForecast";
 import { VenueDetailModal } from "@/components/venues/VenueDetailModal";
 

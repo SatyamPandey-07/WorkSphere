@@ -23,23 +23,78 @@ class VenueDiscoveryRepository {
   final Uri baseUri;
   final http.Client _client;
 
+  Future<Set<String>> fetchFavoriteVenueIds() async {
+    final response = await _client.get(
+      baseUri.replace(path: '/api/favorites'),
+      headers: const {'Accept': 'application/json'},
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw VenueDiscoveryException(
+        'Failed to load favorites',
+        statusCode: response.statusCode,
+      );
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic> || decoded['favorites'] is! List) {
+      throw const VenueDiscoveryException('Invalid favorites response');
+    }
+    return {
+      for (final favorite
+          in (decoded['favorites'] as List).whereType<Map<String, dynamic>>())
+        for (final id in [favorite['venueId'], favorite['venuePlaceId']])
+          if (id is String && id.isNotEmpty) id,
+    };
+  }
+
+  Future<void> setVenueFavorite(VenueSummary venue, bool favorite) async {
+    final uri = baseUri.replace(
+      path: '/api/favorites',
+      queryParameters: favorite ? null : {'venueId': venue.id},
+    );
+    final response = favorite
+        ? await _client.post(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'venueId': venue.id,
+              'name': venue.name,
+              'latitude': venue.latitude,
+              'longitude': venue.longitude,
+              'category': venue.category,
+              'address': venue.address,
+            }),
+          )
+        : await _client.delete(uri);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw VenueDiscoveryException(
+        'Failed to update favorite',
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   Future<List<VenueSummary>> fetchVenues({
     String? category,
+    String? query,
     int page = 1,
     int limit = 20,
     VenueViewport? viewport,
   }) async {
-    final query = <String, String>{
+    final queryParams = <String, String>{
       'page': '$page',
       'limit': '$limit',
       if (category != null && category.trim().isNotEmpty)
         'category': category.trim(),
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
       if (viewport != null) ...viewport.toQueryParameters(),
     };
 
     final uri = baseUri.replace(
       path: '/api/venues',
-      queryParameters: query,
+      queryParameters: queryParams,
     );
 
     final response = await _client.get(

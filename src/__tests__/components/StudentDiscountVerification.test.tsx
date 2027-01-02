@@ -1,3 +1,6 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+
 /**
  * Tests for the ZKP proof localStorage cache in StudentDiscountVerification.
  * The actual proof generation is complex — these tests focus on the caching logic.
@@ -83,8 +86,6 @@ describe("ZKP proof localStorage cache", () => {
 
 describe("StudentDiscountVerification worker module resolution (#10544)", () => {
   it("resolves zkpWorker from src/workers/zkpWorker.ts via createZkpWorker without invalid @/worker/zkpWorker path", () => {
-    const fs = require("fs") as typeof import("fs");
-    const path = require("path") as typeof import("path");
 
     const componentPath = path.join(
       process.cwd(),

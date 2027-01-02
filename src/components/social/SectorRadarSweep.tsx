@@ -8,7 +8,7 @@ import React, {
   useMemo,
   memo,
 } from "react";
-import { Users, ZoomIn, ZoomOut, Navigation, Eye, List, Radio } from "lucide-react";
+import { List, Radio } from "lucide-react";
 
 export type RadarRangeMeters = 100 | 500 | 1000 | 5000;
 
@@ -51,7 +51,7 @@ export const SectorRadarSweep: React.FC<SectorRadarSweepProps> = memo(({
   const [currentRange, setCurrentRange] = useState<RadarRangeMeters>(initialRange);
   const [selectedColleague, setSelectedColleague] = useState<RadarColleague | null>(null);
   const [viewMode, setViewMode] = useState<"radar" | "list">("radar");
-  const [hoveredColleague, setHoveredColleague] = useState<RadarColleague | null>(null);
+  const [hoveredColleague] = useState<RadarColleague | null>(null);
 
   // Phosphor persistence tracking: Map<colleagueId, { lastHitTimestamp: number, intensity: number }>
   const blipStateRef = useRef<Map<string, { lastHit: number; intensity: number }>>(new Map());
@@ -221,7 +221,7 @@ export const SectorRadarSweep: React.FC<SectorRadarSweepProps> = memo(({
         // Calculate angular difference relative to current sweep beam
         // Normalize sweep beam angle to 0..2PI relative to -Y (North)
         const sweepBearing = (nextAngle * 180) / Math.PI;
-        let angleDiff = (sweepBearing - colleague.bearingDegrees + 360) % 360;
+        const angleDiff = (sweepBearing - colleague.bearingDegrees + 360) % 360;
 
         let blipState = blipStateRef.current.get(colleague.id);
         if (!blipState) {

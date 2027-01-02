@@ -9,8 +9,11 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 ## System & Infrastructure Diagnostics
 
 - [Admin Redis ping latency diagnostic metric and status thresholds](./admin/REDIS_PING_LATENCY_DIAGNOSTICS.md)
+- [Admin System Dashboard](./admin/ADMIN_SYSTEM_DASHBOARD.md) — required admin roles, Redis/DB health indicators, panels, API routes, exports and moderation actions.
+- [PWA Client Guide](./pwa/PWA_CLIENT_GUIDE.md) — manifest, install flow, `usePWA` hooks, PWA UI components and Chrome DevTools testing steps.
 - [Redis HMR Singleton and Connection Reuse](./REDIS_HMR_SINGLETON.md) — `globalThis` lifecycle during Next.js HMR, development and production client reuse, Upstash configuration, and connection-pooling guidance.
 - [Clerk Webhook Integration Runbook](./auth/CLERK_WEBHOOK_INTEGRATION.md) — signature verification, event handling, secret rotation, local testing, and troubleshooting.
+- [Outgoing Webhooks: Events and Verification](./webhooks/WEBHOOK_EVENTS_AND_VERIFICATION.md) — Event catalog, signature headers, Node.js/TypeScript verification example and failure behavior.
 
 ## Getting Started & Contributor Guides
 
@@ -100,6 +103,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [Voice Search](./features/VOICE_SEARCH.md) — voice search feature documentation.
 - [Seating Occupancy Forecasting](./features/seating-occupancy-forecasting.md) — seating occupancy forecasting functionality.
 - [Nomad Passport](./features/nomad-passport.md) — Nomad Passport feature and product workflow.
+- [Gamification Overview](./gamification/GAMIFICATION_OVERVIEW.md) — How streaks, accurate votes, badges, XP leaderboard scoring and Nomad Passport stamps work in code.
 - [Gamification XP & Badge Verification Guide](./badges/GAMIFICATION_XP_GUIDE.md) — XP earning formulas, Night Owl timezone normalization, and WiFi Scout speed test verification criteria.
 
 ## Audio & Acoustics
@@ -141,6 +145,7 @@ Welcome to the WorkSphere documentation hub. Use the topic-based sections below 
 - [End-to-End Playwright Guide](./testing/e2e-playwright.md) — browser-based end-to-end testing documentation.
 - [Playwright PWA Offline Testing Runbook](./testing/PLAYWRIGHT_OFFLINE_TESTING.md) — network emulation (`context.setOffline`), IndexedDB draft inspection, and Service Worker cache verification.
 - [Core Web Vitals Token-Bucket Reporting Specification](./telemetry/CORE_WEB_VITALS_SPEC.md) — client-side metric collection, cookie consent requirements, deterministic session sampling, payload schema, and 120 req/min token-bucket rate limiting.
+- [Telemetry Components, Batching and Privacy](./telemetry/TELEMETRY_COMPONENTS_AND_PRIVACY.md) — `src/components/telemetry/` props and thresholds, batch vs Web Vitals ingestion, payload schemas, rate limits, privacy model and checklist.
 - [Web Vitals Guide](./telemetry/web-vitals-guide.md) — Core Web Vitals thresholds and performance telemetry.
 - [Vitals Export Pipeline](./telemetry/vitals-export-pipeline.md) — telemetry export and operational pipeline.
 - [Route Latency Heatmap Architecture](./admin/ROUTE_LATENCY_HEATMAP.md) — route telemetry collection, bucket aggregation, percentiles, API contract, and canvas rendering limitations.

@@ -9,12 +9,9 @@ import {
   AlertTriangle,
   Sparkles,
   Eye,
-  ShieldCheck,
   CheckCircle2,
   Clock,
   Layers,
-  Info,
-  Calendar,
 } from "lucide-react";
 import type { DeskSolarExposure, SolarCoordinates } from "@/lib/geo/solarPosition";
 import { cn } from "@/lib/utils";
@@ -29,7 +26,7 @@ export interface SolarDeskSelectorProps {
 
 export function SolarDeskSelector({
   venueId = "venue-sf-01",
-  venueName = "Mission Focus Coworking & Cafe",
+  venueName: _venueName = "Mission Focus Coworking & Cafe",
   onSelectDesk,
   className = "",
   ...props
@@ -41,7 +38,7 @@ export function SolarDeskSelector({
     deskExposures: DeskSolarExposure[];
   } | null>(null);
 
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [selectedDeskId, setSelectedDeskId] = useState<string | null>(null);
 
   const fetchSolarExposure = async (hour: number) => {

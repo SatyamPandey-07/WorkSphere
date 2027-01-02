@@ -10,7 +10,6 @@ import {
   encryptVaultNote,
   decryptVaultNote,
   evaluatePrfAndDeriveVaultKey,
-  DEFAULT_VAULT_PRF_SALT,
 } from "@/lib/auth/passkeyVaultPrf";
 
 describe("WebAuthn PRF Extension Vault Encryption (#6508)", () => {

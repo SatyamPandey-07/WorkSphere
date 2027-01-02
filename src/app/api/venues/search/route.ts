@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { withRequestId } from "@/lib/http/requestId";
 import {
   getLatestVenueTimestamp,
   generateETag,
@@ -151,7 +152,7 @@ function parseSpatialParams(searchParams: URLSearchParams): ParsedSpatial {
   return { lat, lng, radiusMeters };
 }
 
-export async function GET(request: NextRequest) {
+export const GET = withRequestId(async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const q = searchParams.get("q");
@@ -331,7 +332,7 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
-}
+});
 
 // ---------------------------------------------------------------------------
 // POST: semantic search with request cancellation (#7618)
@@ -347,7 +348,7 @@ const SearchRequestSchema = z.object({
   limit: z.number().int().min(1).max(50).default(15),
 });
 
-export async function POST(request: NextRequest) {
+export const POST = withRequestId(async function POST(request: NextRequest) {
   try {
     if (request.signal.aborted) {
       return new NextResponse(null, { status: 499 });
@@ -411,4 +412,4 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
-}
+});

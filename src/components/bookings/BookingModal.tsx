@@ -7,6 +7,8 @@ import {
   type DatePresetKey,
 } from "@/lib/validations/dateFilter";
 
+export type SeatAvailabilityStatus = "available" | "held" | "released";
+
 export interface BookingModalProps {
   venueId?: string;
   venueName?: string;
@@ -18,6 +20,8 @@ export interface BookingModalProps {
   isSubmitting?: boolean;
   loading?: boolean;
   seatLabel?: string;
+  /** Live seat availability/hold status announced to screen readers. */
+  seatAvailabilityStatus?: SeatAvailabilityStatus | null;
   confirmButtonText?: string;
   children?: React.ReactNode;
 }
@@ -33,6 +37,7 @@ export function BookingModal({
   isSubmitting = false,
   loading = false,
   seatLabel = "Desk A-12",
+  seatAvailabilityStatus = null,
   confirmButtonText,
   children,
 }: BookingModalProps) {
@@ -44,6 +49,15 @@ export function BookingModal({
   const effectiveSubmitting = Boolean(isSubmitting || internalSubmitting);
   const isBusy = Boolean(effectiveSubmitting || loading);
   const isPending = isBusy;
+
+  const seatAvailabilityMessage =
+    seatAvailabilityStatus === "held"
+      ? `Seat ${seatLabel} is on hold.`
+      : seatAvailabilityStatus === "released"
+        ? `Seat ${seatLabel} has been released and is available.`
+        : seatAvailabilityStatus === "available"
+          ? `Seat ${seatLabel} is available.`
+          : "";
 
   const handlePresetSelect = (preset: DatePresetKey) => {
     const { startDate } = getDatePreset(preset);
@@ -130,6 +144,16 @@ export function BookingModal({
         data-testid="booking-modal-dialog"
         className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
       >
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          data-testid="booking-seat-availability-live-region"
+          className="sr-only"
+        >
+          {seatAvailabilityMessage}
+        </div>
+
         <div className="flex items-start justify-between gap-4">
           <div className="w-full">
             <h2

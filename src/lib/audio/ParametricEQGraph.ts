@@ -242,21 +242,21 @@ export class ParametricEQGraph {
         if (this.inputNode && typeof this.inputNode.disconnect === 'function') {
             try {
                 this.inputNode.disconnect();
-            } catch (_) {}
+            } catch {}
         }
 
         this.bands.forEach((band) => {
             if (band.node && typeof band.node.disconnect === 'function') {
                 try {
                     band.node.disconnect();
-                } catch (_) {}
+                } catch {}
             }
         });
 
         if (this.analyser && typeof this.analyser.disconnect === 'function') {
             try {
                 this.analyser.disconnect();
-            } catch (_) {}
+            } catch {}
         }
     }
 }

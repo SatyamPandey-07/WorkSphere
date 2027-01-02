@@ -12,10 +12,16 @@ import { analyzeVenueImage } from "@/lib/agents/VisionAgent";
 import { rateLimit, getRateLimitInfo } from "@/lib/rateLimit";
 import { ensureUserExists } from "@/lib/auth";
 import { emitWebhookEvent } from "@/lib/webhooks/deliver";
-import { sanitizeSearchQuery, splitSearchList } from "@/lib/searchSanitizer";
+import {
+  normalizeSearchQuery,
+  sanitizeSearchQuery,
+  splitSearchList,
+} from "@/lib/searchSanitizer";
+import { trackEvent } from "@/lib/analytics";
 import { getFuzzyThreshold, isFuzzyMatch } from "@/lib/search/fuzzySearch";
 import {
   indexVenueSearchEmbedding,
+  scheduleTrendingVenueSearchPrefetch,
   searchVenuesWithRrf,
   labelFuzzySuggestions,
 } from "@/lib/search/hybridVenueSearch";
@@ -28,6 +34,33 @@ import { dataAgent } from "@/lib/ai/chatAgents";
 // burst-tolerant ceiling — generous enough for fast typing, still low enough to stop
 // scripted abuse. See #717.
 const VENUE_SEARCH_RATE_LIMIT = 60;
+
+const VENUE_INCLUDE = {
+  _count: { select: { favorites: true, ratings: true } },
+  foodValidations: true,
+  wifiTelemetry: {
+    select: { timestamp: true },
+    orderBy: { timestamp: "desc" as const },
+    take: 1,
+  },
+};
+
+function attachWifiLastTestedAt<
+  T extends { wifiTelemetry?: Array<{ timestamp?: Date | string | null }> },
+>(venue: T) {
+  const { wifiTelemetry, ...rest } = venue;
+  const latestTimestamp = wifiTelemetry?.[0]?.timestamp ?? null;
+  const wifiLastTestedAt =
+    latestTimestamp instanceof Date
+      ? latestTimestamp.toISOString()
+      : typeof latestTimestamp === "string"
+        ? latestTimestamp
+        : null;
+  return {
+    ...rest,
+    wifiLastTestedAt,
+  };
+}
 
 function suggestVenueQuery(
   query: string,
@@ -53,6 +86,47 @@ function suggestVenueQuery(
   }
 
   return suggestion;
+}
+
+function makeSearchResponse(
+  req: NextRequest,
+  userId: string | null,
+  query: string,
+  body: unknown,
+): NextResponse {
+  const searchParams = req.nextUrl.searchParams;
+  const hasLocationFilter = [
+    "lat",
+    "lng",
+    "radius",
+    "minLat",
+    "maxLat",
+    "minLng",
+    "maxLng",
+  ].some((key) => searchParams.has(key));
+  const isPublicSearch =
+    Boolean(normalizeSearchQuery(query)) &&
+    !userId &&
+    !req.headers.has("authorization") &&
+    !hasLocationFilter &&
+    !req.headers.has("cookie");
+
+  const response = NextResponse.json(body);
+  response.headers.set(
+    "Cache-Control",
+    isPublicSearch
+      ? "public, s-maxage=300"
+      : "private, no-store, max-age=0, must-revalidate",
+  );
+  return response;
+}
+
+function recordVenueSearch(query: string): void {
+  const normalizedQuery = normalizeSearchQuery(query).slice(0, 256);
+  if (!normalizedQuery) return;
+
+  trackEvent("search_performed", { query: normalizedQuery });
+  scheduleTrendingVenueSearchPrefetch();
 }
 
 function isEnabledSearchParam(
@@ -295,10 +369,7 @@ export async function GET(req: NextRequest) {
         const matchingVenues = rankedIds.length
           ? await prisma.venue.findMany({
               where: { ...suggestionWhere, id: { in: rankedIds } },
-              include: {
-                _count: { select: { favorites: true, ratings: true } },
-                foodValidations: true,
-              },
+              include: VENUE_INCLUDE,
             })
           : [];
         const venueMap = new Map(
@@ -310,7 +381,7 @@ export async function GET(req: NextRequest) {
             Boolean(venue),
           );
         const venues = labelFuzzySuggestions(
-          orderedVenues.slice(skip, skip + limit),
+          orderedVenues.slice(skip, skip + limit).map(attachWifiLastTestedAt),
           ranked,
         );
         const total = orderedVenues.length;
@@ -339,17 +410,14 @@ export async function GET(req: NextRequest) {
       const total = hasWhere
         ? await prisma.venue.count({ where })
         : await prisma.venue.count();
-      const venues = await prisma.venue.findMany({
-        ...(hasWhere && { where }),
-        skip,
-        take: limit,
-        include: {
-          _count: {
-            select: { favorites: true, ratings: true },
-          },
-          foodValidations: true,
-        },
-      });
+      const venues = (
+        await prisma.venue.findMany({
+          ...(hasWhere && { where }),
+          skip,
+          take: limit,
+          include: VENUE_INCLUDE,
+        })
+      ).map(attachWifiLastTestedAt);
       const suggestedQuery =
         venues.length === 0 && queryParam && typeof queryParam === "string"
           ? suggestVenueQuery(
@@ -685,10 +753,7 @@ export async function GET(req: NextRequest) {
       const matchingVenues = rankedIds.length
         ? await prisma.venue.findMany({
             where: { AND: [where, { id: { in: rankedIds } }] },
-            include: {
-              _count: { select: { favorites: true, ratings: true } },
-              foodValidations: true,
-            },
+            include: VENUE_INCLUDE,
           })
         : [];
       const venueMap = new Map(
@@ -701,22 +766,19 @@ export async function GET(req: NextRequest) {
         );
       total = orderedVenues.length;
       venues = labelFuzzySuggestions(
-        orderedVenues.slice(skip, skip + limit),
+        orderedVenues.slice(skip, skip + limit).map(attachWifiLastTestedAt),
         ranked,
       );
     } else {
       total = await prisma.venue.count({ where });
-      venues = await prisma.venue.findMany({
-        where,
-        include: {
-          _count: {
-            select: { favorites: true, ratings: true },
-          },
-          foodValidations: true,
-        },
-        skip,
-        take: limit,
-      });
+      venues = (
+        await prisma.venue.findMany({
+          where,
+          include: VENUE_INCLUDE,
+          skip,
+          take: limit,
+        })
+      ).map(attachWifiLastTestedAt);
     }
 
     // ── Fuzzy typo-tolerant search fallback (#3958) ─────────────────────────
@@ -768,18 +830,16 @@ export async function GET(req: NextRequest) {
         if (pageIds.length > 0) {
           const detailedVenues = await prisma.venue.findMany({
             where: { id: { in: pageIds } },
-            include: {
-              _count: {
-                select: { favorites: true, ratings: true },
-              },
-              foodValidations: true,
-            },
+            include: VENUE_INCLUDE,
           });
 
           const venueMap = new Map(detailedVenues.map((v) => [v.id, v]));
           venues = pageIds
             .map((id) => venueMap.get(id))
-            .filter(Boolean) as typeof detailedVenues;
+            .filter(Boolean)
+            .map((v) =>
+              attachWifiLastTestedAt(v as (typeof detailedVenues)[number]),
+            );
         } else {
           venues = [];
         }

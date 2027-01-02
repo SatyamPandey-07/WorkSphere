@@ -58,7 +58,7 @@ export class MemberFieldMath {
 
   public static randomScalar(p: bigint = MEMBERSHIP_PRIME): bigint {
     const b = randomBytes(32);
-    let val = BigInt('0x' + b.toString('hex')) % p;
+    const val = BigInt('0x' + b.toString('hex')) % p;
     return val === 0n ? 1n : val;
   }
 }
@@ -137,8 +137,6 @@ export class MembershipArgumentProver {
     }
 
     const rAcc = MemberFieldMath.randomScalar(this.prime);
-    const setProduct = this.computeSetProduct(witness, set); // Must be 0n
-
     // Accumulator commitment: g^Product * h^rAcc = g^0 * h^rAcc = h^rAcc
     const accumulatorCommitment = MemberFieldMath.exp(this.h, rAcc, this.prime);
 

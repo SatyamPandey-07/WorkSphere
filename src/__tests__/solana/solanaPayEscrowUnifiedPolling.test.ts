@@ -1,8 +1,5 @@
 import {
   SolanaPayEscrowManager,
-  isHttp429Error,
-  type ReserveSeatOptions,
-  type ActiveSubscription,
 } from "@/lib/solana/solanaPayEscrow";
 import type { Connection, SignatureStatus } from "@solana/web3.js";
 

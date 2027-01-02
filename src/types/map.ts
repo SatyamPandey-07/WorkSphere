@@ -12,6 +12,7 @@ export interface MapMarkerAmenities {
   outletDensity?: string;
   powerTypes?: string[];
   wifiSpeed?: number | null;
+  wifiLastTestedAt?: string | Date | null;
 
   singleOriginBeans?: boolean;
   specialtyEspresso?: boolean;
@@ -32,6 +33,7 @@ export interface MapMarker {
   score?: number;
   wifiQuality?: number;
   wifiSpeed?: number | null;
+  wifiLastTestedAt?: string | Date | null;
 
   openingHours?: string;
   hasOutlets?: boolean;
@@ -48,6 +50,9 @@ export interface MapMarker {
   outletLocations?: string[];
   hasNoMusic?: boolean;
   hasQuietZone?: boolean;
+  hasAncHeadsetRental?: boolean;
+  lighting?: string;
+  powerTypes?: string[];
 
   isClaimed?: boolean;
   ownerId?: string | null;

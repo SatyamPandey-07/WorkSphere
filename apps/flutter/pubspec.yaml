@@ -1,11 +1,11 @@
 name: worksphere_app
 description: WorkSphere mobile and cross-platform Flutter client.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.2.0+3
 
 environment:
-  sdk: ">=3.14.0 <4.0.0"
-  flutter: ">=3.50.0 <4.0.0"
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0 <4.0.0"
 
 dependencies:
   flutter:
@@ -18,6 +18,9 @@ dependencies:
   maplibre_gl: ^0.20.0
   path: ^1.9.0
   sqflite: ^2.4.1
+  workmanager: ^0.10.10
+  share_plus: ^12.0.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

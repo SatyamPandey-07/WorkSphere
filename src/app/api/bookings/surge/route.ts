@@ -14,11 +14,6 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'Missing venueId' }, { status: 400 });
         }
 
-        // Mock data retrieval for scaffold
-        const historicalData = Array.from({ length: 48 }, (_, i) => ({
-            timestamp: Date.now() - (47 - i) * 3600000,
-            demand: 5 + Math.sin(i / 4) * 3 + Math.random() * 2
-        }));
 
         const currentContext = {
             basePrice: 15.00,

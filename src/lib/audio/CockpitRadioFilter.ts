@@ -210,13 +210,13 @@ export class CockpitRadioFilter {
     if (this.isDisconnected) return;
     this.isDisconnected = true;
 
-    try { this.inputNode.disconnect(); } catch (_) {}
-    try { this.outputNode.disconnect(); } catch (_) {}
-    try { this.highpassFilter.disconnect(); } catch (_) {}
-    try { this.lowpassFilter.disconnect(); } catch (_) {}
-    try { this.waveshaper.disconnect(); } catch (_) {}
-    try { this.dryGain.disconnect(); } catch (_) {}
-    try { this.wetGain.disconnect(); } catch (_) {}
+    try { this.inputNode.disconnect(); } catch {}
+    try { this.outputNode.disconnect(); } catch {}
+    try { this.highpassFilter.disconnect(); } catch {}
+    try { this.lowpassFilter.disconnect(); } catch {}
+    try { this.waveshaper.disconnect(); } catch {}
+    try { this.dryGain.disconnect(); } catch {}
+    try { this.wetGain.disconnect(); } catch {}
   }
 }
 

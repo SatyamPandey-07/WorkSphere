@@ -2,7 +2,6 @@ import { renderHook, act } from "@testing-library/react";
 import {
   useCrossTabBookingSync,
   BOOKING_SYNC_CHANNEL_NAME,
-  type BookingSyncMessage,
 } from "@/hooks/useCrossTabBookingSync";
 
 // In-memory BroadcastChannel simulator for cross-tab multi-channel testing

@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Star, Bell, BellRing, Check, Sparkles } from "lucide-react";
+import { Star, Bell, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DeskFavorite } from "@/lib/venues/deskFavoritesService";
 
 export interface DeskFavoriteAlertButtonProps {
   venueId: string;

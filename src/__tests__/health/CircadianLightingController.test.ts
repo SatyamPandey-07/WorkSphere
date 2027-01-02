@@ -1,6 +1,5 @@
 import {
   CircadianLightingController,
-  UserChronotype,
 } from '../../core/health/CircadianLightingController';
 
 describe('CircadianLightingController', () => {

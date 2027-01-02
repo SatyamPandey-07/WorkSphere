@@ -59,7 +59,7 @@ export class ADKGFieldMath {
 
   public static randomScalar(p: bigint = ADKG_PRIME): bigint {
     const b = randomBytes(32);
-    let val = BigInt('0x' + b.toString('hex')) % p;
+    const val = BigInt('0x' + b.toString('hex')) % p;
     return val === 0n ? 1n : val;
   }
 }

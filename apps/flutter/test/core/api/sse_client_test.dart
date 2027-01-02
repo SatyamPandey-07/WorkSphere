@@ -7,6 +7,25 @@ import 'package:http/testing.dart';
 import 'package:worksphere_app/core/api/sse_client.dart';
 
 void main() {
+  test('clamps non-positive heartbeat and reconnect durations', () async {
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      client: MockClient((request) async =>
+          http.StreamedResponse(const Stream<List<int>>.empty(), 200)),
+      inactivityTimeout: const Duration(seconds: 5),
+      heartbeatTimeout: Duration.zero,
+      initialReconnectDelay: const Duration(microseconds: -1),
+      maxReconnectDelay: Duration.zero,
+    );
+
+    const minimumPositiveDuration = Duration(microseconds: 1);
+    expect(sse.inactivityTimeout, minimumPositiveDuration);
+    expect(sse.initialReconnectDelay, minimumPositiveDuration);
+    expect(sse.maxReconnectDelay, minimumPositiveDuration);
+
+    await sse.dispose();
+  });
+
   test('parses event, id, and multiline data fields', () async {
     final client = MockClient((request) async {
       final body = Stream<List<int>>.fromIterable(<List<int>>[

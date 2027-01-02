@@ -94,7 +94,7 @@ describe("GraphMemory - Idempotent Entity Insertion & Concurrency (#5359)", () =
   });
 
   it("supports insertion locking with withLock", async () => {
-    let executionOrder: number[] = [];
+    const executionOrder: number[] = [];
 
     const task1 = graphMemory.withLock("VENUE:coffee", async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));

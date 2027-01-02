@@ -68,8 +68,38 @@ describe("VenueDetailModal (Zero-CLS Reserved Hero Gallery)", () => {
 
     expect(screen.getByTestId("venue-hero-fallback")).toBeInTheDocument();
     expect(
+      screen.getByRole("img", { name: "Venue photo preview unavailable" }),
+    ).toBeInTheDocument();
+    expect(
       screen.getByTestId("venue-hero-gallery-container").className,
     ).toContain("aspect-video");
+  });
+
+  test("labels each gallery thumbnail and selects its photo", () => {
+    render(
+      <VenueDetailModal
+        venue={{
+          ...sampleVenue,
+          photos: ["https://example.com/second.jpg"],
+        }}
+        isOpen={true}
+        onClose={jest.fn()}
+      />,
+    );
+
+    const first = screen.getByRole("button", {
+      name: `Photo 1 of ${sampleVenue.name}`,
+    });
+    const second = screen.getByRole("button", {
+      name: `Photo 2 of ${sampleVenue.name}`,
+    });
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(second);
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(first).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByAltText(`${sampleVenue.name} workspace preview`),
+    ).toHaveAttribute("src", "https://example.com/second.jpg");
   });
 
   describe("venue link copying", () => {

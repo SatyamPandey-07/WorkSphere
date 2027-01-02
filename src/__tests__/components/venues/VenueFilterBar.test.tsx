@@ -11,6 +11,45 @@ describe("VenueFilterBar", () => {
     jest.useRealTimers();
   });
 
+  it("advertises shortcuts, focuses search and clears the query", () => {
+    const onSearch = jest.fn();
+    render(<VenueFilterBar onSearch={onSearch} searchQuery="Downtown" />);
+    const input = screen.getByRole("searchbox", { name: "Search venues" });
+    const clear = screen.getByRole("button", { name: "Clear venue search" });
+    expect(input).toHaveAttribute("aria-keyshortcuts", "/");
+    expect(clear).toHaveAttribute("aria-keyshortcuts", "Escape");
+    expect(screen.getByText("/")).toBeVisible();
+    expect(screen.getByText("Esc")).toBeVisible();
+    fireEvent.keyDown(document, { key: "/" });
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveValue("");
+    expect(onSearch).toHaveBeenCalledWith("");
+    fireEvent.change(input, { target: { value: " Market Street " } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(onSearch).toHaveBeenLastCalledWith("Market Street");
+    fireEvent.click(clear);
+    expect(onSearch).toHaveBeenLastCalledWith("");
+    expect(input).toHaveFocus();
+  });
+
+  it("leaves editing, modified shortcuts and composition alone", () => {
+    const { unmount } = render(
+      <>
+        <textarea />
+        <VenueFilterBar onSearch={jest.fn()} />
+      </>,
+    );
+    const editor = screen.getByRole("textbox");
+    editor.focus();
+    fireEvent.keyDown(editor, { key: "/" });
+    fireEvent.keyDown(document, { key: "/", ctrlKey: true });
+    fireEvent.keyDown(document, { key: "/", isComposing: true });
+    expect(editor).toHaveFocus();
+    unmount();
+    expect(fireEvent.keyDown(document, { key: "/" })).toBe(true);
+  });
+
   it("switches between all supported venue categories", () => {
     const onSelectCategory = jest.fn();
     const onQueryParamsChange = jest.fn();
@@ -360,5 +399,52 @@ describe("VenueFilterBar", () => {
 
     const monitorButtons = screen.getAllByText(/External Monitor/i);
     expect(monitorButtons).toHaveLength(1);
+  });
+
+  it("preserves existing or unsynced search query when toggling filter chips before searchQuery prop catches up (#9961)", () => {
+    const onQueryParamsChange = jest.fn();
+    render(
+      <VenueFilterBar
+        searchQuery=""
+        existingSearchParams="q=Third+Wave"
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("venue-filter-chip-dogFriendly"));
+
+    const paramsAfterChip = new URLSearchParams(
+      onQueryParamsChange.mock.lastCall?.[0],
+    );
+    expect(paramsAfterChip.get("q")).toBe("Third Wave");
+    expect(paramsAfterChip.get("amenities")).toBe("dogFriendly");
+    expect(paramsAfterChip.get("dogFriendly")).toBe("true");
+  });
+
+  it("preserves typed search input before debounce finishes and composes rapid chip toggles (#9961)", () => {
+    const onQueryParamsChange = jest.fn();
+    render(
+      <VenueFilterBar
+        searchQuery=""
+        onSearch={jest.fn()}
+        onQueryParamsChange={onQueryParamsChange}
+        showRadiusFilter={false}
+      />,
+    );
+
+    const searchInput = screen.getByRole("searchbox", {
+      name: "Search venues",
+    }) as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: "Third Wave" } });
+
+    fireEvent.click(screen.getByTestId("venue-filter-chip-dogFriendly"));
+    fireEvent.click(screen.getByTestId("venue-category-chip-cafe"));
+
+    const params = new URLSearchParams(onQueryParamsChange.mock.lastCall?.[0]);
+    expect(params.get("q")).toBe("Third Wave");
+    expect(params.get("category")).toBe("cafe");
+    expect(params.get("amenities")).toBe("dogFriendly");
+    expect(params.get("dogFriendly")).toBe("true");
   });
 });

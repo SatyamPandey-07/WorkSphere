@@ -16,7 +16,7 @@ describe('WebRTCMesh Lifecycle, Automated ICE Restart & Cleanup', () => {
       this.label = label;
     }
 
-    send(data: any) {}
+    send(_data: any) {}
     close() {
       this.readyState = 'closed';
     }
@@ -40,7 +40,7 @@ describe('WebRTCMesh Lifecycle, Automated ICE Restart & Cleanup', () => {
 
     constructor(public config?: any) {}
 
-    createDataChannel(label: string, options?: any) {
+    createDataChannel(label: string, _options?: any) {
       return new MockRTCDataChannel(label);
     }
 
@@ -53,7 +53,7 @@ describe('WebRTCMesh Lifecycle, Automated ICE Restart & Cleanup', () => {
       return { type: 'offer', sdp: 'mock-offer-sdp' };
     }
 
-    async createAnswer(options?: any) {
+    async createAnswer(_options?: any) {
       return { type: 'answer', sdp: 'mock-answer-sdp' };
     }
 
@@ -65,7 +65,7 @@ describe('WebRTCMesh Lifecycle, Automated ICE Restart & Cleanup', () => {
       this.remoteDescription = desc;
     }
 
-    async addIceCandidate(candidate: any) {}
+    async addIceCandidate(_candidate: any) {}
 
     close() {
       this.connectionState = 'closed';

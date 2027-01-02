@@ -1,3 +1,4 @@
+
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -133,6 +134,7 @@ describe('release validation script', () => {
           : failedCommand === 'tsc'
             ? 'Typecheck'
             : 'Build';
+
       expect(
         report.results.find(({ name }) => name === failedName),
       ).toMatchObject({
@@ -211,4 +213,35 @@ describe('release validation script', () => {
 
     expect(report.exitCode).toBe(1);
   });
+
+  test.each([
+    ['modified tracked file', ' M src/example.js\r\n'],
+    ['untracked file', '?? src/new-file.js\r\n'],
+    [
+      'multiple dirty files with Windows CRLF',
+      ' M src/example.js\r\n?? src/new-file.js\r\n',
+    ],
+  ])(
+    'returns a nonzero exit status for a %s',
+    (description, gitOutput) => {
+      const rootDir = makePackageDirectory();
+
+      const report = runReleaseCheck({
+        rootDir,
+        runCommand: (command) =>
+          command === 'git'
+            ? {
+                status: 0,
+                stdout: gitOutput,
+                stderr: '',
+              }
+            : successfulCommand(command),
+      });
+
+      expect(report.exitCode).toBe(1);
+      expect(report.cleanTreeFailure).toContain(
+        'Release check requires a clean working tree.',
+      );
+    },
+  );
 });

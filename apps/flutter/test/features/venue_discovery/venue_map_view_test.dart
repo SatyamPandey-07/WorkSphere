@@ -56,4 +56,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+  group('VenueMapView preview', () {
+    testWidgets('does not show a preview before a marker is selected',
+        (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((_) async => http.Response('{"venues":[]}', 200)),
+      );
+      final amenityFilterController = VenueAmenityFilterController();
+      addTearDown(amenityFilterController.dispose);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: VenueMapView(
+            repository: repository,
+            amenityFilterController: amenityFilterController,
+            styleUrl: '',
+          ),
+        ),
+      ));
+
+      expect(find.byKey(const Key('venue_map_preview')), findsNothing);
+      expect(find.text('View Details'), findsNothing);
+      expect(find.text('Reserve'), findsNothing);
+    });
+  });
+
 }

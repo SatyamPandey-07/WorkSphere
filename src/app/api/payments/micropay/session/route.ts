@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   MicroPaymentEngine,
+  MicroBillingSession,
   PaymentRail,
   LIVE_EXCHANGE_RATES,
   MicroPaymentConfigError,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/payments/microBillingPersistence";
 import { auth } from "@clerk/nextjs/server";
 
-/** Safe responses for the USDC invoice errors; null for anything else. */
+/** Safe responses for the invoice errors; null for anything else. */
 function usdcInvoiceErrorResponse(error: unknown) {
   if (error instanceof InvalidPaymentAmountError) {
     return NextResponse.json({ error: error.message }, { status: 400 });
@@ -36,6 +37,29 @@ function usdcInvoiceErrorResponse(error: unknown) {
     );
   }
   return null;
+}
+
+function createSettlementInvoice(
+  session: MicroBillingSession,
+  customSats?: number,
+) {
+  const satsToInvoice = customSats ?? session.totalAccruedSats;
+  if (session.paymentRail === "lightning") {
+    const val = MicroPaymentEngine.validateSatoshiAmount(satsToInvoice);
+    if (!val.isValid) {
+      // Answered with 400 by usdcInvoiceErrorResponse
+      throw new InvalidPaymentAmountError(
+        val.error ||
+          "Invalid satoshi amount: value must be strictly positive (> 0)",
+      );
+    }
+  }
+  return MicroPaymentEngine.createMicroInvoice(
+    session.sessionId,
+    session.totalAccruedUsd,
+    session.paymentRail,
+    satsToInvoice,
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -164,18 +188,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const session = await MicroBillingPersistenceService.createSession({
-        sessionId,
-        deskId,
-        deskName,
-        venueName,
-        paymentRail,
-        hourlyRateUsd,
-        userId,
-        depositHoldUsd: 10.0,
-        idempotencyKey,
-      });
-
+      // Create the invoice before saving, so a failure leaves no session behind
       let invoice;
       if (body.generateInvoice) {
         if (
@@ -198,6 +211,18 @@ export async function POST(req: NextRequest) {
           rawSats !== undefined ? Number(rawSats) : undefined,
         );
       }
+
+      const session = await MicroBillingPersistenceService.createSession({
+        sessionId,
+        deskId,
+        deskName,
+        venueName,
+        paymentRail,
+        hourlyRateUsd,
+        userId,
+        depositHoldUsd: 10.0,
+        idempotencyKey,
+      });
 
       return NextResponse.json({
         success: true,
@@ -222,6 +247,13 @@ export async function POST(req: NextRequest) {
           {
             requestingUserId: currentUserId,
             customSats: rawSats !== undefined ? Number(rawSats) : undefined,
+            createInvoice: body.generateInvoice
+              ? (session) =>
+                  createSettlementInvoice(
+                    session,
+                    rawSats !== undefined ? Number(rawSats) : undefined,
+                  )
+              : undefined,
           },
         );
       } catch (err: unknown) {
@@ -244,32 +276,7 @@ export async function POST(req: NextRequest) {
         throw err;
       }
 
-      const { session: updated, receipt } = settleResult;
-
-      let invoice;
-      if (body.generateInvoice) {
-        const satsToInvoice =
-          rawSats !== undefined ? Number(rawSats) : updated.totalAccruedSats;
-        if (updated.paymentRail === "lightning") {
-          const val = MicroPaymentEngine.validateSatoshiAmount(satsToInvoice);
-          if (!val.isValid) {
-            return NextResponse.json(
-              {
-                error:
-                  val.error ||
-                  "Invalid satoshi amount: value must be strictly positive (> 0)",
-              },
-              { status: 400 },
-            );
-          }
-        }
-        invoice = MicroPaymentEngine.createMicroInvoice(
-          sessionId,
-          updated.totalAccruedUsd,
-          updated.paymentRail,
-          satsToInvoice,
-        );
-      }
+      const { session: updated, receipt, invoice } = settleResult;
 
       return NextResponse.json({
         success: true,

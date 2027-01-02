@@ -19,7 +19,11 @@ import {
 } from "@/lib/payments/microBillingPersistence";
 import { prisma } from "@/lib/prisma";
 import { MicroBillingSessionStatus, Prisma } from "@prisma/client";
-import { LIVE_EXCHANGE_RATES } from "@/lib/payments/microPaymentEngine";
+import {
+  LIVE_EXCHANGE_RATES,
+  MicroBillingSession,
+  MicroPaymentEngine,
+} from "@/lib/payments/microPaymentEngine";
 
 jest.mock("@/lib/prisma", () => {
   const store = new Map<string, any>();
@@ -446,6 +450,45 @@ describe("MicroBillingPersistenceService (#8436)", () => {
       expect(res1.receipt.proofHash).toBe(res2.receipt.proofHash);
       const finalRecord = mockPrismaStore.get(sessionId);
       expect(finalRecord.status).toBe(MicroBillingSessionStatus.SETTLED);
+    });
+
+    it("invoices the committed amount when a concurrent settlement wins", async () => {
+      const sessionId = "session-race-invoice";
+      await MicroBillingPersistenceService.createSession({
+        sessionId,
+        deskId: "desk-race",
+        deskName: "Desk Race",
+        venueName: "Venue Race",
+        paymentRail: "lightning",
+        hourlyRateUsd: 6.0,
+      });
+
+      const startMs = mockPrismaStore.get(sessionId).startTime.getTime();
+      const createInvoice = (session: MicroBillingSession) =>
+        MicroPaymentEngine.createMicroInvoice(
+          session.sessionId,
+          session.totalAccruedUsd,
+          session.paymentRail,
+          session.totalAccruedSats,
+        );
+      // Different timestamps: the two calls compute different amounts
+      const results = await Promise.all(
+        [300, 600].map((seconds) =>
+          MicroBillingPersistenceService.settleSessionAtomic(sessionId, {
+            settleTimestamp: startMs + seconds * 1000,
+            createInvoice,
+          }),
+        ),
+      );
+
+      const committedSats = Number(
+        mockPrismaStore.get(sessionId).totalAccruedSats,
+      );
+      for (const { invoice } of results) {
+        expect(invoice?.amountCrypto).toBe(
+          `${committedSats.toLocaleString()} Sats`,
+        );
+      }
     });
   });
 

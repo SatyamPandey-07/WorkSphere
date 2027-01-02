@@ -15,6 +15,7 @@ import {
   PaymentRail,
   LIVE_EXCHANGE_RATES,
   MicroPaymentEngine,
+  PaymentInvoice,
 } from "./microPaymentEngine";
 import {
   MicroBillingSessionRecord,
@@ -117,6 +118,7 @@ export interface SettleSessionResult {
   session: MicroBillingSession;
   receipt: SettlementReceipt;
   alreadySettled: boolean;
+  invoice?: PaymentInvoice;
 }
 
 export class MicroBillingPersistenceService {
@@ -300,6 +302,8 @@ export class MicroBillingPersistenceService {
    *    If multiple concurrent settlement requests arrive, exactly ONE will update count = 1.
    * 3. Settlement amount is frozen to the final tick calculation at transition time.
    * 4. The receipt proof hash is persisted durably and returned deterministically on all calls.
+   * 5. createInvoice runs on the final amount before anything is written: if it
+   *    throws, the session is left untouched.
    */
   public static async settleSessionAtomic(
     sessionId: string,
@@ -307,6 +311,7 @@ export class MicroBillingPersistenceService {
       requestingUserId?: string;
       customSats?: number;
       settleTimestamp?: number;
+      createInvoice?: (session: MicroBillingSession) => PaymentInvoice;
     } = {},
   ): Promise<SettleSessionResult> {
     const existing = await prisma.microBillingSessionRecord.findUnique({
@@ -345,6 +350,7 @@ export class MicroBillingPersistenceService {
           settledAt: settledAtStr,
         },
         alreadySettled: true,
+        invoice: options.createInvoice?.(session),
       };
     }
 
@@ -380,22 +386,29 @@ export class MicroBillingPersistenceService {
 
     const settledAt = new Date(effectiveTime);
 
+    const settlement = {
+      status: MicroBillingSessionStatus.SETTLED,
+      lastHeartbeatTime: settledAt,
+      elapsedSeconds,
+      totalAccruedUsd: new Prisma.Decimal(finalAccruedUsd.toFixed(4)),
+      totalAccruedSats: BigInt(finalAccruedSats),
+      totalAccruedUsdc: new Prisma.Decimal(finalAccruedUsdc.toFixed(4)),
+      paymentProofHash,
+      settledAt,
+    };
+
+    // Build the invoice first, so a failure leaves the session unsettled
+    const preparedInvoice = options.createInvoice?.(
+      mapRecordToSession({ ...existing, ...settlement }),
+    );
+
     // Atomic conditional update: only transitions if status is currently ACTIVE
     const result = await prisma.microBillingSessionRecord.updateMany({
       where: {
         sessionId,
         status: MicroBillingSessionStatus.ACTIVE,
       },
-      data: {
-        status: MicroBillingSessionStatus.SETTLED,
-        lastHeartbeatTime: settledAt,
-        elapsedSeconds,
-        totalAccruedUsd: new Prisma.Decimal(finalAccruedUsd.toFixed(4)),
-        totalAccruedSats: BigInt(finalAccruedSats),
-        totalAccruedUsdc: new Prisma.Decimal(finalAccruedUsdc.toFixed(4)),
-        paymentProofHash,
-        settledAt,
-      },
+      data: settlement,
     });
 
     // Re-fetch the definitive committed record
@@ -429,6 +442,9 @@ export class MicroBillingPersistenceService {
       alreadySettled:
         result.count === 0 &&
         updated.status === MicroBillingSessionStatus.SETTLED,
+      // If our update lost a race, invoice the amount that was actually committed
+      invoice:
+        result.count === 0 ? options.createInvoice?.(session) : preparedInvoice,
     };
   }
 }

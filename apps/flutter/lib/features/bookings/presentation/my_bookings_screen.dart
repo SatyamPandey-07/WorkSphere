@@ -58,12 +58,14 @@ class MyBookingsScreen extends StatefulWidget {
     this.onCancelBooking,
     this.nowProvider,
     this.connectivity,
+    this.onFindWorkspace,
   });
 
   final List<BookingRecord> bookings;
   final Future<void> Function(String bookingId)? onCancelBooking;
   final DateTime Function()? nowProvider;
   final BookingConnectivity? connectivity;
+  final VoidCallback? onFindWorkspace;
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
@@ -136,6 +138,37 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   Widget _buildList(BookingStatus status, String emptyMessage) {
     final items = _byStatus(status);
     if (items.isEmpty) {
+      if (_bookings.isEmpty && status == BookingStatus.upcoming) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.event_available_outlined, size: 48),
+                const SizedBox(height: 12),
+                Text(
+                  'No bookings yet',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Discover a workspace and reserve a desk to get started.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('find-workspace'),
+                  onPressed: widget.onFindWorkspace ??
+                      () => Navigator.of(context).pushNamed('/discover'),
+                  icon: const Icon(Icons.search),
+                  label: const Text('Find a Workspace'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

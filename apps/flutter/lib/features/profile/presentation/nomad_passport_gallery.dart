@@ -8,6 +8,7 @@ class NomadPassportGallery extends StatelessWidget {
     this.streaks = const [],
     this.badges = const [],
     this.isLoading = false,
+    this.onRefresh,
   });
 
   final List<CountryStamp> stamps;
@@ -15,7 +16,15 @@ class NomadPassportGallery extends StatelessWidget {
   final List<AchievementBadge> badges;
   final bool isLoading;
 
+  /// Reloads stamps, streaks, and badges from the parent data source.
+  final Future<void> Function()? onRefresh;
+
   bool get _isEmpty => stamps.isEmpty && streaks.isEmpty && badges.isEmpty;
+
+  Widget _withRefresh(Widget child) {
+    final refresh = onRefresh;
+    return refresh == null ? child : RefreshIndicator(onRefresh: refresh, child: child);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +33,13 @@ class NomadPassportGallery extends StatelessWidget {
     }
 
     if (_isEmpty) {
-      return Center(
+      return _withRefresh(LayoutBuilder(
+        builder: (context, constraints) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(
+              height: constraints.maxHeight,
+              child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -45,10 +60,15 @@ class NomadPassportGallery extends StatelessWidget {
             ],
           ),
         ),
-      );
+              ),
+            ),
+          ],
+        ),
+      ));
     }
 
-    return ListView(
+    return _withRefresh(ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
         Text(
@@ -124,7 +144,7 @@ class NomadPassportGallery extends StatelessWidget {
             ),
           ),
       ],
-    );
+    ));
   }
 }
 

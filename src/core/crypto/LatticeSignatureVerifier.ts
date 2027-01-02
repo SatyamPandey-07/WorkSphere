@@ -305,7 +305,7 @@ export class LatticeSignatureVerifier {
   ): VerificationTelemetry {
     const verifiedAt = Date.now();
     const params = signature.params || publicKey.params || this.defaultParams;
-    const { k, l, gamma1, gamma2, beta } = params;
+    const { k, l, gamma1, gamma2, beta, omega } = params;
 
     // 1. Validate response vector dimension and infinity norm: ||z||_inf < gamma1 - beta
     const bound = gamma1 - beta;
@@ -473,7 +473,7 @@ export class LatticeSignatureVerifier {
     params: DilithiumParams = this.defaultParams,
   ): { publicKey: DilithiumPublicKey; signature: DilithiumSignature } {
     const seedRho = randomBytes(32).toString("hex");
-    const { k, l, gamma1, gamma2, beta } = params;
+    const { k, l, gamma1, gamma2, beta, omega } = params;
 
     // Set t1 to zeros for synthetic test pair so w' = A*z is independent of c
     const t1: number[][] = [];

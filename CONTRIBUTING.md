@@ -959,42 +959,13 @@ Once all eight steps pass:
 
 ## Architecture Documentation
 
-feature/nomad-break-buffers
-feature/nomad-break-buffers
-
-feature/booking-concurrency-lock
-
-feature/logarithmic-volume-curve
-
-docs/git-worktree-guide
-main
-main
-main
-main
-
 For details on multi-agent scoring and consensus workflows, see [docs/architecture/multi-agent-consensus.md](docs/architecture/multi-agent-consensus.md).
 
 ## Concurrent Development & Worktrees
 
-feature/nomad-break-buffers
 For guidelines on working on multiple issues concurrently using Git worktrees, see [docs/WORKTREE_GUIDE.md](docs/WORKTREE_GUIDE.md).
-feature/nomad-break-buffers
-
-feature/booking-concurrency-lock
-
-feature/logarithmic-volume-curve
-
-For details on multi-agent scoring and consensus workflows, see [docs/architecture/multi-agent-consensus.md](docs/architecture/multi-agent-consensus.md).
 
 For guidelines on working on multiple issues concurrently using Git worktrees, see [docs/contributing/WORKTREE_GUIDE.md](docs/contributing/WORKTREE_GUIDE.md).
-main
-main
-main
-main
-main
-main
-main
-main
 
 ## Releases
 

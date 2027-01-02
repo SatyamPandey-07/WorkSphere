@@ -195,4 +195,4 @@ as questions for a maintainer, not as confirmed faults.
 - **`quality-gate-apps-flutter` does not gate anything.** No job lists it in `needs`, so a failure there does not stop the build or the publish.
 - **No tag-to-version check.** See step 3 of the dry run.
 - **Signing secrets are not read by the workflow.** [Flutter Release Signing](../FLUTTER_RELEASE_SIGNING.md) names `ANDROID_KEYSTORE_BASE64` and `KEY_PROPERTIES`, but `release-flutter.yml` does not reference any secret.
-- **`docs/RELEASE_GUIDE.md` is garbled.** It joins several documents, has stray branch names between them, and its rollback runbook stops after the first `gh` command. Section 6 above is complete on its own.
+- **The rollback runbook in `docs/RELEASE_GUIDE.md` is incomplete.** It stops after the first `gh` command. Section 6 above is complete on its own.

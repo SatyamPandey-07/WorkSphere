@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { VenueShareModal } from "@/components/venue/VenueShareModal";
 import * as svgQrModule from "@/lib/qr/svgQr";
 
@@ -134,7 +134,7 @@ describe("VenueShareModal Component (#4402)", () => {
     expect(screen.getByDisplayValue(/\/venues\/venue-123/)).toBeInTheDocument();
   });
 
-  it("allows copying shortlink to clipboard and shows animated tooltip confirmation", async () => {
+  it("allows copying shortlink to clipboard and shows confirmation", async () => {
     // @ts-expect-error - intentional test simulation
     delete (navigator as any).share;
 
@@ -144,27 +144,18 @@ describe("VenueShareModal Component (#4402)", () => {
       screen.getByRole("button", { name: /share cafe artisan/i }),
     );
 
-    const copyBtn = screen.getByRole("button", { name: /copy/i });
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-        expect.stringContaining("/venues/venue-123"),
-      );
-      expect(screen.getByText("Copied")).toBeInTheDocument();
-      expect(screen.getByTestId("copy-check-icon")).toBeInTheDocument();
-      expect(screen.getByTestId("copy-clipboard-tooltip")).toHaveTextContent(
-        "Link copied to clipboard! 🚀",
-      );
-      expect(screen.getByTestId("copy-live-region")).toHaveAttribute(
-        "aria-live",
-        "polite",
-      );
-      expect(screen.getByTestId("copy-live-region")).toHaveTextContent(
-        "Link copied to clipboard! 🚀",
-      );
-      expect(mockToast).toHaveBeenCalledWith("Copied to clipboard!", "success");
+    const copyBtn = screen.getByRole("button", { name: "Copy share link" });
+    await act(async () => {
+      fireEvent.click(copyBtn);
     });
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      expect.stringContaining("/venues/venue-123"),
+    );
+    expect(copyBtn).toHaveAccessibleName("Share link copied");
+    expect(copyBtn).toHaveAttribute("title", "Share link copied");
+    expect(copyBtn).toHaveTextContent("Copied");
+    expect(mockToast).toHaveBeenCalledWith("Copied to clipboard!", "success");
   });
 
   it("renders an accessible copy button and copies the exact displayed URL", async () => {
@@ -181,14 +172,26 @@ describe("VenueShareModal Component (#4402)", () => {
     ) as HTMLInputElement;
     const copyBtn = screen.getByRole("button", { name: "Copy share link" });
 
+    let resolveClipboard!: () => void;
+    const clipboardWrite = new Promise<void>((resolve) => {
+      resolveClipboard = resolve;
+    });
+    jest.mocked(navigator.clipboard.writeText).mockReturnValueOnce(clipboardWrite);
+
     expect(copyBtn).toHaveAttribute("title", "Copy share link");
     fireEvent.click(copyBtn);
 
-    await waitFor(() => {
-      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-        urlInput.value,
-      );
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(urlInput.value);
+    expect(copyBtn).toHaveAccessibleName("Copy share link");
+    expect(mockToast).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveClipboard();
+      await clipboardWrite;
     });
+
+    expect(copyBtn).toHaveAccessibleName("Share link copied");
+    expect(mockToast).toHaveBeenCalledWith("Copied to clipboard!", "success");
   });
 
   it("falls back to execCommand when clipboard access is unavailable", async () => {
@@ -223,14 +226,17 @@ describe("VenueShareModal Component (#4402)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /share cafe artisan/i }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Copy share link" }));
-
-    await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith(
-        "Unable to copy to clipboard",
-        "error",
-      );
+    const copyBtn = screen.getByRole("button", { name: "Copy share link" });
+    await act(async () => {
+      fireEvent.click(copyBtn);
     });
+
+    expect(document.execCommand).toHaveBeenCalledWith("copy");
+    expect(copyBtn).toHaveAccessibleName("Copy share link");
+    expect(mockToast).toHaveBeenCalledWith(
+      "Unable to copy to clipboard",
+      "error",
+    );
   });
 
   it("allows downloading the SVG QR code", async () => {

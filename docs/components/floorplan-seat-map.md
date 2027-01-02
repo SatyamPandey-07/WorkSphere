@@ -98,10 +98,11 @@ A seat is **held by someone else** when it has an entry in `activeHolds` with
 
 - Holds do not change the color of a 3D seat, although the legend has a "Held"
   swatch. They appear in the hover text and in the button list.
-- Choosing a held seat calls `onHeldSeatClick` instead of `onSelectSeat`. On the
-  canvas this only happens if the seat's `available` is still `true`.
-- A canvas click on empty floor or on an unavailable seat calls
-  `onSelectSeat(null)`. The reservation page then releases the current hold.
+- Choosing a held seat calls `onHeldSeatClick` instead of `onSelectSeat`, on the
+  canvas and in the button list, whether or not the seat is `available`.
+- A canvas click on an unavailable seat that nobody else holds does nothing, so
+  the current selection and hold stay. A click on empty floor calls
+  `onSelectSeat(null)`, and the reservation page then releases the current hold.
 
 ## Keyboard navigation
 

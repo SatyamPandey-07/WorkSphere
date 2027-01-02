@@ -53,8 +53,8 @@ export interface FloorPlanViewer3DProps {
   /** Id of the selected seat, or `null`. */
   selectedSeat: string | null;
   /**
-   * Called with a seat id, or `null` to clear. A canvas click on empty floor or
-   * on an unavailable seat also sends `null`.
+   * Called with a seat id, or `null` to clear. A canvas click on empty floor
+   * also sends `null`; one on a taken seat leaves the selection as it is.
    */
   onSelectSeat: (id: string | null) => void;
   /** Holds keyed by seat id. Default `{}`. They are not painted on the 3D seats. */

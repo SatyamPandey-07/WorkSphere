@@ -16,6 +16,10 @@ import type { NavigationRoute } from "@/lib/floorplan/accessibleNavigation";
 type ShaderMaterials = ReturnType<typeof createFloorplanShaderMaterials>;
 
 export interface FloorplanRendererCallbacks {
+  /**
+   * A click reports the seat under the pointer, available or not, and `null`
+   * only when it hits no seat. The receiver decides what a taken seat does.
+   */
   onSelectSeat: (id: string | null) => void;
   onHoverSeat: (id: string | null) => void;
 }
@@ -538,7 +542,7 @@ export class FloorplanRenderer {
       : [];
     const instanceId = intersections[0]?.instanceId;
     const seat = instanceId === undefined ? undefined : this.seatsByInstance[instanceId];
-    this.callbacks.onSelectSeat(seat?.available ? seat.id : null);
+    this.callbacks.onSelectSeat(seat?.id ?? null);
   }
 
   private setHoveredSeat(seatId: string | null) {

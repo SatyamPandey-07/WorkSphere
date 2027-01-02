@@ -97,7 +97,7 @@ Before creating a release tag, run:
 npm run release:check
 ```
 
-This command verifies that the Git working tree is clean, runs ESLint, checks TypeScript types with `tsc --noEmit`, and builds the application with `next build --webpack`, in that order. It stops at the first failed step. A failure blocks release preparation; resolve the reported issue and rerun the command before tagging.
+This command verifies that the Git working tree is clean, runs ESLint, checks TypeScript types with `tsc --noEmit`, builds the application with `next build --webpack`, and checks that the `package.json` and `package-lock.json` versions match, in that order. A failed step does not stop the later ones; all failures are reported at the end. A failure blocks release preparation; resolve the reported issues and rerun the command before tagging. See [How Releases Are Verified and Tagged](./runbooks/RELEASE_VERIFICATION_AND_TAGGING.md) for the release workflows.
 
 ## 2. Semantic Versioning (`vMAJOR.MINOR.PATCH`) & `v`-Prefixed Git Tags
 

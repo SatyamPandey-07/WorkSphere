@@ -9,6 +9,16 @@ permissions:
   statuses: write
 
 jobs:
+  merge-leftovers:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for merge leftovers
+        run: node scripts/check-merge-leftovers.cjs
+
   check-pr:
     runs-on: ubuntu-latest
     steps:

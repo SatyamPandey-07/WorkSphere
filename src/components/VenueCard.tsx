@@ -24,6 +24,7 @@ import {
   BatteryCharging,
   Car,
   CircleDollarSign,
+  Copy,
   Bike,
   Shield,
   PawPrint,
@@ -270,6 +271,7 @@ export function VenueCard({
   const [photoIndex, setPhotoIndex] = useState(0);
   const [photoError, setPhotoError] = useState(false);
   const [showFolderModal, setShowFolderModal] = useState(false);
+  const [copiedAddress, setCopiedAddress] = useState(false);
   const [enableTransition, setEnableTransition] = useState(false);
   const [showGenreDropdown, setShowGenreDropdown] = useState(false);
   const [userLocation, setUserLocation] = useState<{
@@ -791,6 +793,23 @@ export function VenueCard({
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {venue.address || "Address not available"}
             </p>
+            {venue.address && (
+              <button
+                type="button"
+                aria-label={copiedAddress ? "Address copied" : "Copy address"}
+                title={copiedAddress ? "Address copied" : "Copy address"}
+                onClick={() => {
+                  void navigator.clipboard.writeText(venue.address!).then(() => {
+                    setCopiedAddress(true);
+                    setTimeout(() => setCopiedAddress(false), 2000);
+                  });
+                }}
+                className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
+              >
+                <Copy className="w-3 h-3" />
+                {copiedAddress ? "Copied!" : "Copy address"}
+              </button>
+            )}
             {distanceKm !== null && (
               <div className="mt-1.5 mb-1 flex items-center">
                 <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-100 dark:border-blue-800/50">

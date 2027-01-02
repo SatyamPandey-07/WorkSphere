@@ -261,6 +261,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
 
   void _toggleAmenity(VenueAmenity amenity) {
     _amenityFilterController.toggle(amenity);
+    unawaited(_loadVenues());
     widget.onAmenityFiltersChanged?.call(
       VenueAmenity.values
           .where(_amenityFilterController.isSelected)
@@ -269,8 +270,9 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     );
   }
 
-  void _clearAmenityFilters() {
+  void _clearAmenityFilters({bool reload = true}) {
     _amenityFilterController.clear();
+    if (reload) unawaited(_loadVenues());
     widget.onAmenityFiltersChanged?.call(const []);
   }
 
@@ -338,6 +340,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   }
 
   void _onSearchChanged(String value) {
+    // Invalidate the old response immediately, including during the debounce.
+    _loadGeneration++;
     setState(() {});
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
@@ -362,9 +366,10 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     _searchDebounce = null;
     _searchController.clear();
     _selectedCategory = null;
-    _clearAmenityFilters();
+    final hadAmenities = _amenityFilterController.hasActiveFilters;
+    _clearAmenityFilters(reload: false);
     setState(() {});
-    if (hadSearch || hadCategory) unawaited(_loadVenues());
+    if (hadSearch || hadCategory || hadAmenities) unawaited(_loadVenues());
   }
 
   @override
@@ -581,7 +586,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                     ActionChip(
                       key: const Key('venue_amenity_clear'),
                       label: const Text('Clear filters'),
-                      onPressed: _clearAmenityFilters,
+                      onPressed: () => _clearAmenityFilters(),
                     ),
                 ],
               ),

@@ -4,11 +4,38 @@
  */
 
 export * from './ThresholdSignatureScheme';
-export * from './SchnorrThresholdAggregator';
+export {
+  SECP256K1_P,
+  SECP256K1_ORDER as SCHNORR_SECP256K1_ORDER,
+  G_X,
+  G_Y,
+  POINT_AT_INFINITY,
+  SchnorrThresholdAggregator,
+} from './SchnorrThresholdAggregator';
+export type {
+  ECPoint,
+  ParticipantInfo,
+  KeyPair,
+  PublicNoncePair,
+  SecretNoncePair,
+  SessionState,
+  AggregationSession,
+  BatchVerificationResult,
+} from './SchnorrThresholdAggregator';
 export * from './LatticeSignatureVerifier';
 export * from './SPDZEngine';
 export * from './CrystalsKyberKEM';
-export * from './ThresholdElGamalDecryption';
+export {
+  THRESHOLD_PRIME,
+  ThresholdFieldMath,
+  ThresholdElGamalDecryption,
+} from './ThresholdElGamalDecryption';
+export type {
+  ThresholdCiphertext,
+  KeyShare as ElGamalKeyShare,
+  DLEQProof,
+  DecryptionShare,
+} from './ThresholdElGamalDecryption';
 export * from './ThresholdPedersenVSS';
 export * from './AsynchronousDKG';
 export * from './ThresholdVerifiableEncryption';

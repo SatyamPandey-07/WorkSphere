@@ -1,5 +1,6 @@
 export * from './AcousticEchoCanceller';
-export * from './AECSessionManager';
+export { AECSessionManager } from './AECSessionManager';
+export type { AECConfig as AECSessionConfig } from './AECSessionManager';
 export * from './BinauralSpatializer';
 export * from './SpatialAudioConvolver';
 export * from './HRTFFilterEngine';

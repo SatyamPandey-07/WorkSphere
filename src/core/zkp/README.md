@@ -101,3 +101,19 @@ Generates an aggregated proof over a selected subvector of committed claims or a
 - Always validate that scalar inputs are canonical (in $[0, q - 1]$) and group points are on-curve and in the prime-order subgroup.
 - Never reuse randomness/nonces across distinct proofs or transcript sessions.
 - Use constant-time comparisons when comparing derived digests or serialized proof elements on sensitive paths.
+
+---
+
+## TypeScript Verification Status
+
+Checked against `upstream/main`:
+
+- `npx --quiet tsc --noEmit` reports **0 type errors** in `src/core/zkp/`, `src/lib/zkp/`, and `src/core/index.ts`.
+
+### Local Type Check
+
+To verify these directories locally without full build output, run:
+
+    npx --quiet tsc --noEmit | grep -E "src/(core|lib)/zkp/|src/core/index\.ts"
+
+Expected output: no error lines.

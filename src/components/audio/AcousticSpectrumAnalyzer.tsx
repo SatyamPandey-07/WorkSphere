@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, {
   useRef,
@@ -17,8 +17,6 @@ import {
   RotateCcw,
   X,
   Activity,
-  Volume2,
-  Sliders,
 } from "lucide-react";
 
 export const NUM_FREQUENCY_BARS = 32;
@@ -26,8 +24,8 @@ export const NUM_FREQUENCY_BARS = 32;
 // Standard 32 acoustic frequency bands (Hz) spanning audible spectrum (20 Hz - 20 kHz)
 export const FREQUENCY_BANDS_32 = [
   20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
-  800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000,
-  12500, 16000, 18000, 20000,
+  800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500,
+  16000, 18000, 20000,
 ];
 
 // Display labels for key anchor frequency bands
@@ -60,6 +58,7 @@ export interface AcousticSpectrumAnalyzerProps {
   showGrid?: boolean;
   showDbScale?: boolean;
   enableMicInput?: boolean;
+  micCalibrationOffsetDb?: number;
   className?: string;
   onPauseChange?: (isPaused: boolean) => void;
   onExpandChange?: (isExpanded: boolean) => void;
@@ -72,13 +71,14 @@ export function AcousticSpectrumAnalyzer({
   minDecibels = -70,
   maxDecibels = 0,
   peakDecayRateDbPerSec = 20, // 20 dB/sec decay
-  width,
+  _width,
   height = 240,
   title = "Acoustic Spectrum Analyzer",
   showLabels = true,
   showGrid = true,
   showDbScale = true,
   enableMicInput = true,
+  micCalibrationOffsetDb = 0,
   className = "",
   onPauseChange,
   onExpandChange,
@@ -140,8 +140,12 @@ export function AcousticSpectrumAnalyzer({
   }, []);
 
   // Peak hold state for 32 bands in decibels (initialized to minDecibels)
-  const peakDbValuesRef = useRef<Float32Array>(new Float32Array(NUM_FREQUENCY_BARS).fill(minDecibels));
-  const currentDbValuesRef = useRef<Float32Array>(new Float32Array(NUM_FREQUENCY_BARS).fill(minDecibels));
+  const peakDbValuesRef = useRef<Float32Array>(
+    new Float32Array(NUM_FREQUENCY_BARS).fill(minDecibels),
+  );
+  const currentDbValuesRef = useRef<Float32Array>(
+    new Float32Array(NUM_FREQUENCY_BARS).fill(minDecibels),
+  );
   const lastFrameTimeRef = useRef<number>(performance.now());
   const animationFrameIdRef = useRef<number | null>(null);
 
@@ -238,7 +242,10 @@ export function AcousticSpectrumAnalyzer({
   // Keyboard shortcut listener (Space = pause/resume, F = fullscreen, Esc = close modal)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
         return;
       }
       if (e.code === "Space") {
@@ -275,31 +282,44 @@ export function AcousticSpectrumAnalyzer({
    */
   const renderFrame = useCallback(
     (now: number) => {
-      const activeCanvas = isExpanded ? modalCanvasRef.current : canvasRef.current;
+      const activeCanvas = isExpanded
+        ? modalCanvasRef.current
+        : canvasRef.current;
       if (!activeCanvas) {
-        animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
+        animationFrameIdRef.current = requestAnimationFrame((timestamp) =>
+          renderFrameRef.current(timestamp),
+        );
         return;
       }
 
       const ctx = activeCanvas.getContext("2d");
       if (!ctx) {
-        animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
+        animationFrameIdRef.current = requestAnimationFrame((timestamp) =>
+          renderFrameRef.current(timestamp),
+        );
         return;
       }
 
       // Compute elapsed delta time in seconds
-      const deltaSec = Math.min(0.1, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
+      const deltaSec = Math.min(
+        0.1,
+        Math.max(0.001, (now - lastFrameTimeRef.current) / 1000),
+      );
       lastFrameTimeRef.current = now;
 
       // Handle retina / high-DPI scaling
-      const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+      const dpr =
+        typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
       const displayWidth = activeCanvas.clientWidth || 600;
       const displayHeight = activeCanvas.clientHeight || height;
 
       const physicalWidth = Math.floor(displayWidth * dpr);
       const physicalHeight = Math.floor(displayHeight * dpr);
 
-      if (activeCanvas.width !== physicalWidth || activeCanvas.height !== physicalHeight) {
+      if (
+        activeCanvas.width !== physicalWidth ||
+        activeCanvas.height !== physicalHeight
+      ) {
         activeCanvas.width = physicalWidth;
         activeCanvas.height = physicalHeight;
       }
@@ -320,19 +340,27 @@ export function AcousticSpectrumAnalyzer({
           const frequencyData = new Float32Array(bufferLength);
           activeAnalyser.getFloatFrequencyData(frequencyData);
 
-          const sampleRate = (audioContext || internalAudioCtxRef.current)?.sampleRate || 44100;
+          const sampleRate =
+            (audioContext || internalAudioCtxRef.current)?.sampleRate || 44100;
           const nyquist = sampleRate / 2;
 
           for (let i = 0; i < NUM_FREQUENCY_BARS; i++) {
             const centerFreq = FREQUENCY_BANDS_32[i];
-            const lowerFreq = i === 0 ? 20 : (FREQUENCY_BANDS_32[i - 1] + centerFreq) / 2;
+            const lowerFreq =
+              i === 0 ? 20 : (FREQUENCY_BANDS_32[i - 1] + centerFreq) / 2;
             const upperFreq =
               i === NUM_FREQUENCY_BARS - 1
                 ? 20000
                 : (centerFreq + FREQUENCY_BANDS_32[i + 1]) / 2;
 
-            const startBin = Math.max(0, Math.floor((lowerFreq / nyquist) * bufferLength));
-            const endBin = Math.min(bufferLength - 1, Math.ceil((upperFreq / nyquist) * bufferLength));
+            const startBin = Math.max(
+              0,
+              Math.floor((lowerFreq / nyquist) * bufferLength),
+            );
+            const endBin = Math.min(
+              bufferLength - 1,
+              Math.ceil((upperFreq / nyquist) * bufferLength),
+            );
 
             let maxVal = -160;
             for (let bin = startBin; bin <= endBin; bin++) {
@@ -341,10 +369,19 @@ export function AcousticSpectrumAnalyzer({
               }
             }
 
-            instantaneousDb[i] = Number.isFinite(maxVal) ? Math.max(minDecibels, maxVal) : minDecibels;
+            const calibrated = Number.isFinite(maxVal)
+              ? maxVal + micCalibrationOffsetDb
+              : minDecibels;
+            instantaneousDb[i] = Math.max(
+              minDecibels,
+              Math.min(maxDecibels, calibrated),
+            );
           }
         } else if (fftData && fftData.length > 0) {
-          const step = Math.max(1, Math.floor(fftData.length / NUM_FREQUENCY_BARS));
+          const step = Math.max(
+            1,
+            Math.floor(fftData.length / NUM_FREQUENCY_BARS),
+          );
           for (let i = 0; i < NUM_FREQUENCY_BARS; i++) {
             const rawVal = fftData[Math.min(fftData.length - 1, i * step)];
             // Map 0-255 uint8 to minDecibels - maxDecibels
@@ -370,8 +407,12 @@ export function AcousticSpectrumAnalyzer({
             // Voice frequency emphasis around 500Hz - 2.5kHz
             const voiceBoost = freq >= 250 && freq <= 3000 ? 12 : 0;
 
-            const simDb = -35 + tilt + wave1 + wave2 + wave3 + randomNoise + voiceBoost;
-            instantaneousDb[i] = Math.max(minDecibels, Math.min(maxDecibels - 2, simDb));
+            const simDb =
+              -35 + tilt + wave1 + wave2 + wave3 + randomNoise + voiceBoost;
+            instantaneousDb[i] = Math.max(
+              minDecibels,
+              Math.min(maxDecibels - 2, simDb),
+            );
           }
         }
 
@@ -450,25 +491,42 @@ export function AcousticSpectrumAnalyzer({
 
       // --- DRAW 32 FREQUENCY BARS & FLOATING PEAK DECAY INDICATORS ---
       const totalBarSpace = chartWidth;
-      const gap = Math.max(1.5, Math.floor(totalBarSpace / (NUM_FREQUENCY_BARS * 6)));
-      const barWidth = Math.max(2, (totalBarSpace - gap * (NUM_FREQUENCY_BARS - 1)) / NUM_FREQUENCY_BARS);
+      const gap = Math.max(
+        1.5,
+        Math.floor(totalBarSpace / (NUM_FREQUENCY_BARS * 6)),
+      );
+      const barWidth = Math.max(
+        2,
+        (totalBarSpace - gap * (NUM_FREQUENCY_BARS - 1)) / NUM_FREQUENCY_BARS,
+      );
 
       for (let i = 0; i < NUM_FREQUENCY_BARS; i++) {
         const barX = chartX + i * (barWidth + gap);
 
         // Normalize bar height (0 at minDecibels, 1 at maxDecibels)
         const currentDb = currentDbValuesRef.current[i];
-        const barNorm = Math.max(0, Math.min(1, (currentDb - minDecibels) / dynamicRange));
+        const barNorm = Math.max(
+          0,
+          Math.min(1, (currentDb - minDecibels) / dynamicRange),
+        );
         const barHeight = Math.max(2, barNorm * chartHeight);
         const barY = chartY + chartHeight - barHeight;
 
         // Peak normalization
         const peakDb = peakDbValuesRef.current[i];
-        const peakNorm = Math.max(0, Math.min(1, (peakDb - minDecibels) / dynamicRange));
+        const peakNorm = Math.max(
+          0,
+          Math.min(1, (peakDb - minDecibels) / dynamicRange),
+        );
         const peakY = chartY + chartHeight - peakNorm * chartHeight;
 
         // 1. NEON GREEN-TO-CYAN GRADIENT SHADING
-        const barGradient = ctx.createLinearGradient(0, chartY + chartHeight, 0, chartY);
+        const barGradient = ctx.createLinearGradient(
+          0,
+          chartY + chartHeight,
+          0,
+          chartY,
+        );
         // Base: Neon Green
         barGradient.addColorStop(0, "rgba(16, 185, 129, 0.85)"); // emerald-500
         barGradient.addColorStop(0.3, "rgba(0, 240, 160, 0.9)"); // vibrant neon green
@@ -482,7 +540,12 @@ export function AcousticSpectrumAnalyzer({
         const cornerRadius = Math.min(3, barWidth / 2);
         if (typeof ctx.roundRect === "function") {
           ctx.beginPath();
-          ctx.roundRect(barX, barY, barWidth, barHeight, [cornerRadius, cornerRadius, 0, 0]);
+          ctx.roundRect(barX, barY, barWidth, barHeight, [
+            cornerRadius,
+            cornerRadius,
+            0,
+            0,
+          ]);
           ctx.fill();
         } else {
           ctx.fillRect(barX, barY, barWidth, barHeight);
@@ -498,7 +561,10 @@ export function AcousticSpectrumAnalyzer({
         // 2. FLOATING PEAK HOLD DECAY INDICATORS (Neon Cyan / Overdrive White Cap)
         if (peakNorm > 0.02) {
           const capHeight = 2.5;
-          const capY = Math.max(chartY, Math.min(chartY + chartHeight - capHeight, peakY - capHeight));
+          const capY = Math.max(
+            chartY,
+            Math.min(chartY + chartHeight - capHeight, peakY - capHeight),
+          );
 
           // Neon glowing cyan peak cap
           ctx.shadowColor = "#00f0ff";
@@ -518,7 +584,11 @@ export function AcousticSpectrumAnalyzer({
             ctx.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
             ctx.textAlign = "center";
             ctx.textBaseline = "top";
-            ctx.fillText(anchorText, barX + barWidth / 2, chartY + chartHeight + 6);
+            ctx.fillText(
+              anchorText,
+              barX + barWidth / 2,
+              chartY + chartHeight + 6,
+            );
           }
         }
       }
@@ -532,12 +602,18 @@ export function AcousticSpectrumAnalyzer({
         ctx.font = "bold 13px ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("PAUSED", chartX + chartWidth / 2, chartY + chartHeight / 2);
+        ctx.fillText(
+          "PAUSED",
+          chartX + chartWidth / 2,
+          chartY + chartHeight / 2,
+        );
       }
 
       ctx.restore();
 
-      animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
+      animationFrameIdRef.current = requestAnimationFrame((timestamp) =>
+        renderFrameRef.current(timestamp),
+      );
     },
     [
       isExpanded,
@@ -545,6 +621,7 @@ export function AcousticSpectrumAnalyzer({
       minDecibels,
       maxDecibels,
       peakDecayRateDbPerSec,
+      micCalibrationOffsetDb,
       dynamicRange,
       analyserNode,
       fftData,
@@ -562,7 +639,9 @@ export function AcousticSpectrumAnalyzer({
   // Start / maintain RAF loop
   useEffect(() => {
     lastFrameTimeRef.current = performance.now();
-    animationFrameIdRef.current = requestAnimationFrame((timestamp) => renderFrameRef.current(timestamp));
+    animationFrameIdRef.current = requestAnimationFrame((timestamp) =>
+      renderFrameRef.current(timestamp),
+    );
 
     return () => {
       if (animationFrameIdRef.current !== null) {
@@ -607,6 +686,19 @@ export function AcousticSpectrumAnalyzer({
             32 BANDS
           </span>
 
+          {micCalibrationOffsetDb !== 0 && (
+            <span
+              data-testid="spectrum-calibration-badge"
+              title="Microphone Calibration Offset"
+              className="hidden sm:inline-flex rounded-full border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-mono text-[10px] text-violet-300 font-medium"
+            >
+              {micCalibrationOffsetDb > 0
+                ? "+" + micCalibrationOffsetDb
+                : micCalibrationOffsetDb}{" "}
+              dB CAL
+            </span>
+          )}
+
           <span
             data-testid="spectrum-decay-badge"
             title="Floating Peak Hold Decay Rate"
@@ -621,9 +713,13 @@ export function AcousticSpectrumAnalyzer({
           {/* Active Peak Readout */}
           <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/5 bg-white/[0.03] text-xs font-mono text-zinc-300">
             <span className="text-zinc-500">PEAK:</span>
-            <span className="text-cyan-300 font-semibold">{activePeakFrequency}Hz</span>
+            <span className="text-cyan-300 font-semibold">
+              {activePeakFrequency}Hz
+            </span>
             <span className="text-zinc-500">|</span>
-            <span className="text-emerald-300 font-semibold">{activePeakDb} dB</span>
+            <span className="text-emerald-300 font-semibold">
+              {activePeakDb} dB
+            </span>
           </div>
 
           {/* Microphone Live Toggle */}
@@ -632,15 +728,25 @@ export function AcousticSpectrumAnalyzer({
               type="button"
               data-testid="spectrum-mic-button"
               onClick={toggleMicrophone}
-              title={isMicActive ? "Mute Microphone Input" : "Capture Live Microphone Audio"}
+              title={
+                isMicActive
+                  ? "Mute Microphone Input"
+                  : "Capture Live Microphone Audio"
+              }
               className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all ${
                 isMicActive
                   ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
                   : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
               }`}
             >
-              {isMicActive ? <Mic className="h-3.5 w-3.5 text-emerald-400" /> : <MicOff className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{isMicActive ? "Mic Live" : "Mic"}</span>
+              {isMicActive ? (
+                <Mic className="h-3.5 w-3.5 text-emerald-400" />
+              ) : (
+                <MicOff className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {isMicActive ? "Mic Live" : "Mic"}
+              </span>
             </button>
           )}
 
@@ -660,14 +766,22 @@ export function AcousticSpectrumAnalyzer({
             type="button"
             data-testid="spectrum-pause-button"
             onClick={togglePause}
-            title={isPaused ? "Resume visualizer (Space)" : "Pause visualizer (Space)"}
+            title={
+              isPaused
+                ? "Resume visualizer (Space)"
+                : "Pause visualizer (Space)"
+            }
             className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all ${
               isPaused
                 ? "border-amber-500/40 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
                 : "border-cyan-500/40 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30"
             }`}
           >
-            {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+            {isPaused ? (
+              <Play className="h-3.5 w-3.5" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" />
+            )}
             <span>{isPaused ? "Resume" : "Pause"}</span>
           </button>
 
@@ -687,7 +801,11 @@ export function AcousticSpectrumAnalyzer({
       {micError && (
         <div className="bg-rose-500/10 border-b border-rose-500/20 px-4 py-1.5 text-xs text-rose-300 flex items-center justify-between">
           <span>Microphone notice: {micError}</span>
-          <button type="button" onClick={() => setMicError(null)} className="text-rose-400 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setMicError(null)}
+            className="text-rose-400 hover:text-white"
+          >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -711,7 +829,9 @@ export function AcousticSpectrumAnalyzer({
           <span className="inline-block h-2 w-2 rounded-full bg-[#10b981] ml-2" />
           <span>Neon Green Base</span>
         </span>
-        <span className="hidden sm:inline">20 Hz – 20 kHz • 20 dB/s Smooth Decay</span>
+        <span className="hidden sm:inline">
+          20 Hz â€“ 20 kHz â€¢ 20 dB/s Smooth Decay
+        </span>
       </div>
 
       {/* FULL-SCREEN EXPANSION MODAL */}
@@ -740,10 +860,11 @@ export function AcousticSpectrumAnalyzer({
               <div>
                 <h2 className="text-lg md:text-xl font-bold tracking-tight text-white flex items-center gap-2">
                   <Activity className="h-5 w-5 text-cyan-400" />
-                  {title} — Full Screen View
+                  {title} â€” Full Screen View
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  High-fidelity 32-band acoustic spectrum with 20 dB/sec floating peak decay
+                  High-fidelity 32-band acoustic spectrum with 20 dB/sec
+                  floating peak decay
                 </p>
               </div>
             </div>
@@ -752,9 +873,13 @@ export function AcousticSpectrumAnalyzer({
               {/* Modal Peak Readout */}
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-sm font-mono text-zinc-200">
                 <span className="text-zinc-500">DOMINANT:</span>
-                <span className="text-cyan-400 font-bold">{activePeakFrequency} Hz</span>
+                <span className="text-cyan-400 font-bold">
+                  {activePeakFrequency} Hz
+                </span>
                 <span className="text-zinc-500">@</span>
-                <span className="text-emerald-400 font-bold">{activePeakDb} dB</span>
+                <span className="text-emerald-400 font-bold">
+                  {activePeakDb} dB
+                </span>
               </div>
 
               {/* Pause in Modal */}
@@ -768,7 +893,11 @@ export function AcousticSpectrumAnalyzer({
                     : "border-cyan-500/40 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30"
                 }`}
               >
-                {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                {isPaused ? (
+                  <Play className="h-4 w-4" />
+                ) : (
+                  <Pause className="h-4 w-4" />
+                )}
                 <span>{isPaused ? "Resume" : "Pause"}</span>
               </button>
 
@@ -784,13 +913,18 @@ export function AcousticSpectrumAnalyzer({
                 className="flex items-center gap-1 rounded-xl border border-white/20 bg-white/10 p-2 text-zinc-200 hover:bg-white/20 active:scale-95 transition-all"
               >
                 <Minimize2 className="h-4 w-4" />
-                <span className="text-xs font-medium hidden sm:inline">Exit</span>
+                <span className="text-xs font-medium hidden sm:inline">
+                  Exit
+                </span>
               </button>
             </div>
           </div>
 
           {/* Expanded Modal Canvas */}
-          <div ref={modalContainerRef} className="relative flex-1 w-full min-h-[350px]">
+          <div
+            ref={modalContainerRef}
+            className="relative flex-1 w-full min-h-[350px]"
+          >
             <canvas
               ref={modalCanvasRef}
               data-testid="acoustic-spectrum-modal-canvas"
@@ -802,7 +936,9 @@ export function AcousticSpectrumAnalyzer({
           {/* Modal Footer Controls & Keybindings */}
           <div className="flex flex-wrap items-center justify-between border-t border-white/10 pt-4 mt-4 text-xs font-mono text-zinc-400">
             <div className="flex items-center gap-4">
-              <span>Dynamic Range: {minDecibels} dB to {maxDecibels} dB</span>
+              <span>
+                Dynamic Range: {minDecibels} dB to {maxDecibels} dB
+              </span>
               <span>Decay: {peakDecayRateDbPerSec} dB/sec</span>
               <span>Bands: 32 vertical log-spaced</span>
             </div>
@@ -818,4 +954,3 @@ export function AcousticSpectrumAnalyzer({
 }
 
 export default AcousticSpectrumAnalyzer;
-

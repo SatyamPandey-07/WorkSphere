@@ -734,10 +734,10 @@ packages:
     source: hosted
     version: "1.4.0"
   url_launcher:
-    dependency: direct main
+    dependency: "direct main"
     description:
       name: url_launcher
-      sha256: "e8cc955c97e06df9879140a1fe301f3d493f01b7c62dec7f46834be31d7e9fda"
+      sha256: e8cc955c97e06df9879140a1fe301f3d493f01b7c62dec7f46834be31d7e9fda
       url: "https://pub.dev"
     source: hosted
     version: "6.3.3"

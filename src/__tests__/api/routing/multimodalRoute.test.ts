@@ -215,6 +215,18 @@ describe("POST /api/routing/multimodal - walking figures", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it("reports the walking leg's own time and no fare", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
+
+    const res = await POST(createRequest(trip));
+    const json = await res.json();
+
+    expect(json.route.totalCost).toBe(0);
+    expect(json.route.totalDurationSeconds).toBe(
+      json.routeCards[0].durationSeconds,
+    );
+  });
+
   it("marks straight-line walking figures as estimated and says why", async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503 });
 

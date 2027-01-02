@@ -23,6 +23,18 @@ class BookingSyncDeferredException implements Exception {
   const BookingSyncDeferredException();
 }
 
+/// Thrown when a booking reservation payload fails client-side validation.
+///
+/// Extends [ArgumentError] for API callers while allowing [BookingSyncWorker]
+/// to classify invalid payloads as permanent (non-retryable) failures.
+class BookingValidationException extends ArgumentError implements Exception {
+  BookingValidationException.value(
+    dynamic value,
+    String name,
+    String message,
+  ) : super.value(value, name, message);
+}
+
 abstract interface class BookingReservationApi {
   Future<void> createReservation({
     required Map<String, dynamic> payload,
@@ -50,6 +62,7 @@ class HttpBookingReservationApi implements BookingReservationApi {
     required Map<String, dynamic> payload,
     required String idempotencyKey,
   }) async {
+    _validateReservationPayload(payload);
     if (deferWithoutBiometricUnlock && unlockGuard == null) {
       throw const BookingSyncDeferredException();
     }
@@ -78,6 +91,35 @@ class HttpBookingReservationApi implements BookingReservationApi {
         isTransient: transient,
         serverDetails: decodedBody,
       );
+    }
+  }
+
+  void _validateReservationPayload(Map<String, dynamic> payload) {
+    final venueId = payload['venueId'];
+    if (venueId is! String || venueId.trim().isEmpty) {
+      throw BookingValidationException.value(
+        venueId,
+        'venueId',
+        'Venue ID must be a non-empty string.',
+      );
+    }
+
+    if (payload.containsKey('amount')) {
+      final amount = payload['amount'];
+      if (amount is! num || !amount.isFinite) {
+        throw BookingValidationException.value(
+          amount,
+          'amount',
+          'Booking amount must be a finite number.',
+        );
+      }
+      if (amount < 0) {
+        throw BookingValidationException.value(
+          amount,
+          'amount',
+          'Booking amount must be non-negative.',
+        );
+      }
     }
   }
 

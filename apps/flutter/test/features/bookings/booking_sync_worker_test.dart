@@ -362,6 +362,44 @@ void main() {
     expect(failed.lastError, contains('HTTP 400'));
   });
 
+  test('marks booking validation errors failed immediately without retrying',
+      () async {
+    final store = await openStore();
+    final connectivity = makeConnectivity();
+    final api = FakeReservationApi(
+      outcomes: [
+        BookingValidationException.value(
+          -10,
+          'amount',
+          'Booking amount must be non-negative.',
+        ),
+      ],
+    );
+    final worker = makeWorker(
+      store: store,
+      api: api,
+      connectivity: connectivity.stream,
+      maxAttempts: 3,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    final draft = await worker.enqueueReservation(
+      const {'venueId': 'venue-invalid', 'amount': -10},
+    );
+    connectivity.add(true);
+
+    final failed = await waitForStatus(
+      store,
+      draft.idempotencyKey,
+      BookingDraftStatus.failed,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(api.keys, [draft.idempotencyKey]);
+    expect(failed.attemptCount, 1);
+    expect(failed.lastError, 'Booking amount must be non-negative.');
+    expect(failed.lastError, isNot(contains('Network request failed')));
+  });
+
   test('dead-letters a draft once transient retries hit maxAttempts', () async {
     final store = await openStore();
     final connectivity = makeConnectivity();

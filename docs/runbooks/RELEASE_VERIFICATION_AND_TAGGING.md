@@ -118,7 +118,7 @@ upload fails the job.
 
 ## Flutter release (`release-flutter.yml`)
 
-Triggers: push of a `v*.*.*` tag, or a manual run. Flutter 3.24.5 (stable).
+Triggers: push of a `v*.*.*` tag, or a manual run. Flutter 3.50.4 (stable).
 
 | Job | Directory | Steps | Blocks publishing |
 | :--- | :--- | :--- | :--- |
@@ -128,9 +128,7 @@ Triggers: push of a `v*.*.*` tag, or a manual run. Flutter 3.24.5 (stable).
 | `publish-release` | | Attach the APKs and AAB to the release | |
 
 The released app is the one in `mobile/`. A failure in `apps/flutter` marks the
-run as failed but does not stop the build or the release. As configured, that
-job is expected to fail at `flutter pub get`: `apps/flutter/pubspec.yaml`
-requires Flutter 3.47.0 or newer and the workflow installs 3.24.5.
+run as failed but does not stop the build or the release.
 
 Things to know before relying on the output:
 
@@ -139,8 +137,10 @@ Things to know before relying on the output:
 - **Signing:** the workflow configures no release keystore. `mobile/android` is
   not committed and is generated with `flutter create` during the run, and a
   freshly generated Flutter project signs release builds with the debug key.
-- **Release settings:** it sets `make_latest: true` for every `v` tag, including
-  pre-release tags, and does not set the pre-release flag.
+- **Release settings:** a tag with a SemVer pre-release part (`v1.2.3-rc.1`) is
+  published as a pre-release and not marked latest. Any other tag is marked
+  latest. Build metadata is ignored, so `v1.2.3+build-5` counts as stable here,
+  while `release-web.yml` marks it as a pre-release because it contains `-`.
 - **No checksums** are published for the Android files, and there is no iOS
   build.
 

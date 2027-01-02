@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_VERSION: '3.50.4'
   FLUTTER_CHANNEL: 'stable'
 
 jobs:
@@ -121,12 +121,26 @@ jobs:
           name: worksphere-android-release
           path: dist/android
 
+      - name: Decide release type from the tag
+        id: release_type
+        shell: bash
+        run: |
+          # A SemVer pre-release is a "-" part before any "+" build metadata.
+          if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release with release binaries
         uses: softprops/action-gh-release@v3
         with:
           name: "🏢 WorkSphere ${{ github.ref_name }} — Flutter Production Release (WoC 2027)"
           draft: false
-          make_latest: true
+          prerelease: ${{ steps.release_type.outputs.prerelease }}
+          make_latest: ${{ steps.release_type.outputs.make_latest }}
           generate_release_notes: true
           body: |
             ## 🏢 WorkSphere — Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine 🚀

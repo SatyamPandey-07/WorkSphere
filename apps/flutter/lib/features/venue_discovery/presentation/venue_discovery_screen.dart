@@ -561,6 +561,10 @@ class _VenueCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 12),
+              if (venue.avgRating != null) ...[
+                const SizedBox(height: 4),
+                _StarRatingBadge(rating: venue.avgRating!),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -641,6 +645,49 @@ class _MetricBadge extends StatelessWidget {
       avatar: Icon(icon, size: 16),
       label: Text(label),
       visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
+/// Compact star rating + numeric badge shown on each venue card.
+/// Renders nothing when [rating] is zero or negative.
+class _StarRatingBadge extends StatelessWidget {
+  const _StarRatingBadge({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rating <= 0) return const SizedBox.shrink();
+    final clamped = rating.clamp(0.0, 5.0);
+    final fullStars = clamped.floor();
+    final hasHalf = (clamped - fullStars) >= 0.5;
+    final starColor = Theme.of(context).colorScheme.primary;
+
+    return Semantics(
+      label: 'Rating: ${clamped.toStringAsFixed(1)} out of 5',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < 5; i++)
+            Icon(
+              i < fullStars
+                  ? Icons.star
+                  : (i == fullStars && hasHalf)
+                      ? Icons.star_half
+                      : Icons.star_border,
+              size: 14,
+              color: starColor,
+            ),
+          const SizedBox(width: 4),
+          Text(
+            clamped.toStringAsFixed(1),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }

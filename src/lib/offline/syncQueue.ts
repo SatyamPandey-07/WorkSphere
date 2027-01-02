@@ -1,3 +1,388 @@
+export const SYNC_TAG = "nomad-checkin-sync";
+export const CHECKIN_STORE_NAME = "pendingCheckins";
+export const CHECKIN_SYNC_BROADCAST_CHANNEL = "nomad-checkin-sync-channel";
+export const DEFAULT_OFFLINE_DB_NAME = "worksphere-offline";
+export const DEFAULT_OFFLINE_DB_VERSION = 9;
+
+export * from "./deviceAttestation";
+import { openDatabaseWithMigration } from "./migrationCoordinator";
+import { worksphereOfflineRegistry } from "./migrations/migrationRegistry";
+
+export interface CheckinPayload {
+  seatId: string;
+  venueId?: string;
+  userId?: string;
+  timestamp?: number;
+  clientNonce?: string;
+  signedTimestamp?: string;
+  idempotencyKey?: string;
+  status?: "pending" | "processing" | "synced" | "failed";
+  retryCount?: number;
+  createdAt?: number;
+  metadata?: Record<string, unknown>;
+  deviceId?: string;
+  protocolVersion?: number;
+  signature?: string;
+}
+
+export interface StoredCheckin {
+  id: string;
+  seatId: string;
+  venueId?: string;
+  userId?: string;
+  timestamp: number;
+  clientNonce: string;
+  signedTimestamp: string;
+  idempotencyKey: string;
+  status: "pending" | "processing" | "synced" | "failed";
+  retryCount: number;
+  createdAt: number;
+  metadata?: Record<string, unknown>;
+  deviceId?: string;
+  protocolVersion?: number;
+  signature?: string;
+}
+
+export interface ReplayResult {
+  synced: StoredCheckin[];
+  failed: StoredCheckin[];
+  totalProcessed: number;
+}
+
+export interface ReplayOptions {
+  endpoint?: string;
+  fetchFn?: typeof fetch;
+  dbName?: string;
+}
+
+/**
+ * Generates a unique client-side nonce for replay attack prevention.
+ */
+export function generateClientNonce(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  return (
+    Math.random().toString(36).substring(2, 15) + "_" + Date.now().toString(36)
+  );
+}
+
+/**
+ * Generates a deterministic idempotency key for preventing duplicate server check-ins.
+ */
+export function generateIdempotencyKey(
+  seatId: string,
+  timestamp: number,
+  nonce: string,
+): string {
+  return `checkin_${seatId}_${timestamp}_${nonce}`;
+}
+
+/**
+ * Registers a Background Sync tag with the ServiceWorker SyncManager.
+ */
+export async function registerBackgroundSync(
+  tag: string = SYNC_TAG,
+): Promise<boolean> {
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      if (registration && "sync" in registration) {
+        await (
+          registration as ServiceWorkerRegistration & {
+            sync: { register: (syncTag: string) => Promise<void> };
+          }
+        ).sync.register(tag);
+        return true;
+      }
+    } catch (err) {
+      console.warn("[SyncQueue] SyncManager tag registration failed:", err);
+    }
+  }
+  return false;
+}
+
+/**
+ * Opens or upgrades the IndexedDB instance ensuring the 'pendingCheckins' object store exists.
+ */
+export async function openCheckinDB(
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+  version: number = DEFAULT_OFFLINE_DB_VERSION,
+): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    throw new Error("IndexedDB is not available in this environment.");
+  }
+
+  if (dbName === DEFAULT_OFFLINE_DB_NAME) {
+    return openDatabaseWithMigration(dbName, {
+      targetVersion: version,
+    });
+  }
+
+  return openDatabaseWithMigration(
+    {
+      ...worksphereOfflineRegistry,
+      dbName,
+      currentVersion: version,
+    },
+    {
+      targetVersion: version,
+    },
+  );
+}
+
+/**
+ * Enqueues a check-in payload into IndexedDB and triggers SyncManager registration.
+ */
+export async function enqueueCheckin(
+  payload: CheckinPayload,
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+): Promise<StoredCheckin> {
+  if (!payload.seatId) {
+    throw new Error("seatId is required for check-in");
+  }
+
+  const timestamp = payload.timestamp ?? Date.now();
+  const clientNonce = payload.clientNonce ?? generateClientNonce();
+  const signedTimestamp =
+    payload.signedTimestamp ??
+    signCheckinTimestamp(payload.seatId, timestamp, clientNonce);
+  const idempotencyKey =
+    payload.idempotencyKey ??
+    generateIdempotencyKey(payload.seatId, timestamp, clientNonce);
+  const id = payload.idempotencyKey ?? idempotencyKey;
+
+  const storedItem: StoredCheckin = {
+    id,
+    seatId: payload.seatId,
+    venueId: payload.venueId,
+    userId: payload.userId,
+    timestamp,
+    clientNonce,
+    signedTimestamp,
+    idempotencyKey,
+    status: payload.status ?? "pending",
+    retryCount: payload.retryCount ?? 0,
+    createdAt: payload.createdAt ?? Date.now(),
+    metadata: payload.metadata,
+    deviceId: payload.deviceId ?? "device_default",
+    protocolVersion: payload.protocolVersion ?? 2,
+    signature: payload.signature ?? signedTimestamp,
+  };
+
+  const db = await openCheckinDB(dbName);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(CHECKIN_STORE_NAME, "readwrite");
+    const store = tx.objectStore(CHECKIN_STORE_NAME);
+    const putReq = store.put(storedItem);
+
+    putReq.onsuccess = () => resolve();
+    putReq.onerror = () => reject(putReq.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+
+  await registerBackgroundSync(SYNC_TAG);
+
+  return storedItem;
+}
+
+/**
+ * Retrieves all stored check-ins from IndexedDB.
+ */
+export async function getPendingCheckins(
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+): Promise<StoredCheckin[]> {
+  const db = await openCheckinDB(dbName);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CHECKIN_STORE_NAME, "readonly");
+    const store = tx.objectStore(CHECKIN_STORE_NAME);
+    const getReq = store.getAll();
+
+    getReq.onsuccess = () => {
+      db.close();
+      resolve(getReq.result || []);
+    };
+    getReq.onerror = () => {
+      db.close();
+      reject(getReq.error);
+    };
+  });
+}
+
+/**
+ * Removes a synced check-in from the IndexedDB queue by ID.
+ */
+export async function deletePendingCheckin(
+  id: string,
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+): Promise<void> {
+  const db = await openCheckinDB(dbName);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CHECKIN_STORE_NAME, "readwrite");
+    const store = tx.objectStore(CHECKIN_STORE_NAME);
+    const delReq = store.delete(id);
+
+    delReq.onsuccess = () => resolve();
+    delReq.onerror = () => reject(delReq.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+/**
+ * Updates a check-in in IndexedDB (e.g. after retry attempt).
+ */
+export async function updatePendingCheckin(
+  item: StoredCheckin,
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+): Promise<void> {
+  const db = await openCheckinDB(dbName);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CHECKIN_STORE_NAME, "readwrite");
+    const store = tx.objectStore(CHECKIN_STORE_NAME);
+    const putReq = store.put(item);
+
+    putReq.onsuccess = () => resolve();
+    putReq.onerror = () => reject(putReq.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+/**
+ * Clears all pending check-ins from IndexedDB.
+ */
+export async function clearPendingCheckins(
+  dbName: string = DEFAULT_OFFLINE_DB_NAME,
+): Promise<void> {
+  const db = await openCheckinDB(dbName);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CHECKIN_STORE_NAME, "readwrite");
+    const store = tx.objectStore(CHECKIN_STORE_NAME);
+    const clearReq = store.clear();
+
+    clearReq.onsuccess = () => resolve();
+    clearReq.onerror = () => reject(clearReq.error);
+    tx.oncomplete = () => db.close();
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+/**
+ * Drains the background sync queue by sending queued requests to the server with
+ * idempotency keys, updating IndexedDB, and broadcasting notifications to the client UI.
+ */
+export async function replayCheckinQueue(
+  options: ReplayOptions = {},
+): Promise<ReplayResult> {
+  const dbName = options.dbName ?? DEFAULT_OFFLINE_DB_NAME;
+  const endpoint = options.endpoint ?? "/api/checkin";
+  const fetchFn =
+    options.fetchFn ?? (typeof fetch !== "undefined" ? fetch : undefined);
+
+  const pending = await getPendingCheckins(dbName);
+  const synced: StoredCheckin[] = [];
+  const failed: StoredCheckin[] = [];
+
+  for (const item of pending) {
+    if (!fetchFn) {
+      failed.push(item);
+      continue;
+    }
+
+    try {
+      const response = await fetchFn(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": item.idempotencyKey,
+          "X-Client-Nonce": item.clientNonce,
+          "X-Signed-Timestamp": item.signedTimestamp,
+          "X-Device-Id": item.deviceId || "device_default",
+          "X-Protocol-Version": String(item.protocolVersion || 2),
+        },
+        body: JSON.stringify({
+          seatId: item.seatId,
+          venueId: item.venueId,
+          userId: item.userId,
+          timestamp: item.timestamp,
+          clientNonce: item.clientNonce,
+          signedTimestamp: item.signedTimestamp,
+          idempotencyKey: item.idempotencyKey,
+          deviceId: item.deviceId || "device_default",
+          protocolVersion: item.protocolVersion || 2,
+          signature: item.signature ?? item.signedTimestamp,
+        }),
+      });
+
+      if (response.ok || response.status === 409) {
+        await deletePendingCheckin(item.id, dbName);
+        synced.push({ ...item, status: "synced" });
+      } else if (
+        response.status >= 400 &&
+        response.status < 500 &&
+        response.status !== 408 &&
+        response.status !== 429
+      ) {
+        await deletePendingCheckin(item.id, dbName);
+        failed.push({ ...item, status: "failed" });
+      } else {
+        item.retryCount = (item.retryCount || 0) + 1;
+        item.status = "pending";
+        await updatePendingCheckin(item, dbName);
+        failed.push(item);
+      }
+    } catch {
+      item.retryCount = (item.retryCount || 0) + 1;
+      item.status = "pending";
+      await updatePendingCheckin(item, dbName);
+      failed.push(item);
+    }
+  }
+
+  const broadcastNotification = {
+    type: "NOMAD_CHECKIN_SYNC_COMPLETE",
+    tag: SYNC_TAG,
+    syncedCount: synced.length,
+    failedCount: failed.length,
+    totalProcessed: pending.length,
+    synced,
+    timestamp: Date.now(),
+  };
+
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel(CHECKIN_SYNC_BROADCAST_CHANNEL);
+      channel.postMessage(broadcastNotification);
+      channel.close();
+    } catch (err) {
+      console.warn("[SyncQueue] BroadcastChannel notification error:", err);
+    }
+  }
+
+  return {
+    synced,
+    failed,
+    totalProcessed: pending.length,
+  };
+}
+
 export interface HybridLogicalClock {
   /** Physical wall-clock milliseconds */
   wallTimeMs: number;
@@ -260,7 +645,7 @@ export function signCheckinTimestamp(
   seatId: string,
   timestamp: number,
   nonce: string,
-  secretKey: string,
+  secretKey: string = 'worksphere-nomad-secret-v1',
 ): string {
   return createHmac('sha256', secretKey)
     .update(`${seatId}:${timestamp}:${nonce}`)

@@ -40,6 +40,22 @@ void main() {
     expect(find.text('Booking ID copied'), findsOneWidget);
   });
 
+  testWidgets('offers workspace discovery when there are no bookings',
+      (tester) async {
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyBookingsScreen(
+          bookings: const [],
+          onFindWorkspace: () => opened = true,
+        ),
+      ),
+    );
+    expect(find.text('No bookings yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('find-workspace')));
+    expect(opened, isTrue);
+  });
+
   final fixedNow = DateTime(2027, 1, 1, 10, 0, 0);
 
   List<BookingRecord> sampleBookings() => [

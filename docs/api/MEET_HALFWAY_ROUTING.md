@@ -135,7 +135,7 @@ The route validates incoming payloads using Zod schemas (`MeetHalfwayRequestSche
    - Unsupported strings (e.g. `"subway"`, `"car"`, `"fly"`) are rejected.
 5. **Search Radius:**
    - `searchRadiusKm` must be a finite number strictly greater than `0` and less than or equal to `100`.
-   - The maximum limit (`100` km) corresponds to `MAX_SEARCH_RADIUS_METERS = 100000` defined in [`src/lib/search/spatialVenueSearch.ts`](../../src/lib/search/spatialVenueSearch.ts) and exported as `MAX_SEARCH_RADIUS_KM` in [`src/app/api/routing/meet-halfway/route.ts`](../../src/app/api/routing/meet-halfway/route.ts).
+   - The maximum limit (`100` km) is `MAX_SEARCH_RADIUS_KM`, defined in [`src/app/api/routing/meet-halfway/route.ts`](../../src/app/api/routing/meet-halfway/route.ts). It is separate from the 50 km limit of the PostGIS venue search in [`src/lib/search/spatialVenueSearch.ts`](../../src/lib/search/spatialVenueSearch.ts).
 6. **Capacity Requirement:**
    - `minSeats` must be an integer $\ge 1$. Floating-point numbers, zero, or negative numbers fail validation.
 7. **Wi-Fi Speed:**

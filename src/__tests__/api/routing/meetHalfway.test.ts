@@ -418,6 +418,56 @@ describe("POST /api/routing/meet-halfway - Request Validation", () => {
       expect(mockFindMany).toHaveBeenCalledTimes(1);
     });
 
+    test("includes a venue about 75 km away at 100 km but not at 50 km", async () => {
+      // About 75 km due north of the two members.
+      const farVenue = {
+        id: "venue-far",
+        name: "Far Venue",
+        latitude: 38.454,
+        longitude: -122.418,
+        category: "coworking",
+        address: "1 North Rd",
+        rating: 4.5,
+        wifiSpeed: 100,
+        wifiQuality: 90,
+        hasOutlets: true,
+        maxCapacity: 10,
+        currentOccupancy: 0,
+        imageUrl: null,
+        seats: [],
+      };
+      // Apply the route's bounding box the way the database would.
+      mockFindMany.mockImplementation(async ({ where }) =>
+        [farVenue].filter(
+          (v) =>
+            v.latitude >= where.latitude.gte &&
+            v.latitude <= where.latitude.lte &&
+            v.longitude >= where.longitude.gte &&
+            v.longitude <= where.longitude.lte,
+        ),
+      );
+
+      const search = async (searchRadiusKm: number) => {
+        const res = await POST(
+          createRequest({
+            members: [validMember, validMember2],
+            searchRadiusKm,
+          }),
+        );
+        expect(res.status).toBe(200);
+        return res.json();
+      };
+
+      const wide = await search(100);
+      expect(wide.teamSummary.searchRadiusKm).toBe(100);
+      expect(wide.recommendations.map((r: any) => r.venue.id)).toEqual([
+        "venue-far",
+      ]);
+
+      const narrow = await search(50);
+      expect(narrow.recommendations).toEqual([]);
+    });
+
     test("uses existing 25 km default when searchRadiusKm is omitted", async () => {
       const req = createRequest({
         members: [validMember, validMember2],

@@ -40,6 +40,10 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   final TextEditingController _searchController = TextEditingController();
   Timer? _searchDebounce;
   int _loadGeneration = 0;
+  final Set<String> _favoriteIds = {};
+  final Set<String> _favoriteUpdates = {};
+  bool _favoritesLoading = false;
+  bool _favoritesLoaded = false;
   late final VenueAmenityFilterController _amenityFilterController;
   final ScrollController _amenityScrollController = ScrollController();
 
@@ -53,6 +57,68 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     )..addListener(_onAmenityFiltersChanged);
     unawaited(_amenityFilterController.restorePersistedFilters());
     _loadVenues();
+    unawaited(_loadFavorites());
+  }
+
+  Future<bool> _loadFavorites() async {
+    if (_favoritesLoading) return false;
+    setState(() => _favoritesLoading = true);
+    try {
+      final ids = await widget.repository.fetchFavoriteVenueIds();
+      if (!mounted) return false;
+      setState(() {
+        _favoriteIds
+          ..clear()
+          ..addAll(ids);
+        _favoritesLoaded = true;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (mounted) setState(() => _favoritesLoading = false);
+    }
+  }
+
+  Future<void> _toggleFavorite(VenueSummary venue) async {
+    if (_favoritesLoading || _favoriteUpdates.contains(venue.id)) return;
+    if (!_favoritesLoaded && !await _loadFavorites()) {
+      if (mounted) _showFavoriteError();
+      return;
+    }
+    if (!mounted) return;
+    final wasFavorite = _favoriteIds.contains(venue.id);
+    setState(() {
+      _favoriteUpdates.add(venue.id);
+      if (wasFavorite) {
+        _favoriteIds.remove(venue.id);
+      } else {
+        _favoriteIds.add(venue.id);
+      }
+    });
+    try {
+      await widget.repository.setVenueFavorite(venue, !wasFavorite);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (wasFavorite) {
+          _favoriteIds.add(venue.id);
+        } else {
+          _favoriteIds.remove(venue.id);
+        }
+      });
+      _showFavoriteError();
+    } finally {
+      if (mounted) setState(() => _favoriteUpdates.remove(venue.id));
+    }
+  }
+
+  void _showFavoriteError() {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(content: Text('Unable to update favorites. Try again.')),
+      );
   }
 
   @override
@@ -365,6 +431,11 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
                 final venue = filteredVenues[index];
                 return _VenueCard(
                   venue: venue,
+                  isFavorite: _favoriteIds.contains(venue.id),
+                  favoriteEnabled: !_favoritesLoading &&
+                      !_favoriteUpdates.contains(venue.id) &&
+                      venue.id.isNotEmpty,
+                  onFavoritePressed: () => unawaited(_toggleFavorite(venue)),
                   onTap: widget.onVenueTap == null
                       ? null
                       : () => widget.onVenueTap!(venue),
@@ -431,10 +502,16 @@ class _VenueEmptyState extends StatelessWidget {
 class _VenueCard extends StatelessWidget {
   const _VenueCard({
     required this.venue,
+    required this.isFavorite,
+    required this.favoriteEnabled,
+    required this.onFavoritePressed,
     this.onTap,
   });
 
   final VenueSummary venue;
+  final bool isFavorite;
+  final bool favoriteEnabled;
+  final VoidCallback onFavoritePressed;
   final VoidCallback? onTap;
 
   @override
@@ -465,6 +542,14 @@ class _VenueCard extends StatelessWidget {
                   _StatusChip(
                     label: venue.openStatusLabel,
                     color: openColor,
+                  ),
+                  IconButton(
+                    key: Key('venue_favorite_${venue.id}'),
+                    tooltip: isFavorite ? 'Remove from favorites' : 'Add to favorites',
+                    isSelected: isFavorite,
+                    onPressed: favoriteEnabled ? onFavoritePressed : null,
+                    icon: const Icon(Icons.bookmark_border),
+                    selectedIcon: const Icon(Icons.bookmark),
                   ),
                 ],
               ),

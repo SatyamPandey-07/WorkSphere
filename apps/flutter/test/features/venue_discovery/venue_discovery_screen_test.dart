@@ -11,11 +11,98 @@ import 'package:worksphere_app/features/venue_discovery/presentation/venue_disco
 
 void main() {
   group('VenueDiscoveryScreen', () {
+    testWidgets('optimistically toggles a venue favorite and persists it',
+        (tester) async {
+      final saveResponse = Completer<http.Response>();
+      final methods = <String>[];
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          if (request.url.path == '/api/venues') {
+            return http.Response(
+              '{"venues":[{"id":"v1","name":"Library"}]}',
+              200,
+            );
+          }
+          methods.add(request.method);
+          if (request.method == 'GET') {
+            return http.Response('{"favorites":[]}', 200);
+          }
+          if (request.method == 'POST') return saveResponse.future;
+          expect(request.url.queryParameters['venueId'], 'v1');
+          return http.Response('{"success":true}', 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byKey(const Key('venue_favorite_v1'));
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+      await tester.tap(button);
+      await tester.pump();
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+
+      saveResponse.complete(http.Response('{"favorite":{}}', 201));
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+      expect(methods, ['GET', 'POST', 'DELETE']);
+    });
+
+    testWidgets('restores favorite state when saving fails', (tester) async {
+      final saveResponse = Completer<http.Response>();
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          if (request.url.path == '/api/venues') {
+            return http.Response(
+              '{"venues":[{"id":"v1","name":"Library"}]}',
+              200,
+            );
+          }
+          if (request.method == 'GET') {
+            return http.Response('{"favorites":[]}', 200);
+          }
+          return saveResponse.future;
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('venue_favorite_v1')));
+      await tester.pump();
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+      saveResponse.complete(http.Response('', 500));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.bookmark_border), findsOneWidget);
+      expect(find.text('Unable to update favorites. Try again.'), findsOneWidget);
+    });
+
+    testWidgets('starts with the saved favorite state', (tester) async {
+      final repository = VenueDiscoveryRepository(
+        baseUri: Uri.parse('https://worksphere.app'),
+        client: MockClient((request) async {
+          return request.url.path == '/api/venues'
+              ? http.Response('{"venues":[{"id":"v1","name":"Library"}]}', 200)
+              : http.Response('{"favorites":[{"venueId":"v1"}]}', 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: VenueDiscoveryScreen(repository: repository)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.bookmark), findsOneWidget);
+    });
+
     testWidgets('clears amenity filters from the empty state', (tester) async {
       final changes = <List<String>>[];
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((_) async => http.Response(
+        client: _venueMockClient((_) async => http.Response(
               '{"venues":[{"id":"v1","name":"Library",'
               '"hasQuietZone":false}]}',
               200,
@@ -54,7 +141,7 @@ void main() {
       final queries = <String?>[];
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((request) async {
+        client: _venueMockClient((request) async {
           final query = request.url.queryParameters['q'];
           queries.add(query);
           return http.Response(
@@ -89,7 +176,7 @@ void main() {
         (tester) async {
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((_) async => http.Response('{"venues":[]}', 200)),
+        client: _venueMockClient((_) async => http.Response('{"venues":[]}', 200)),
       );
 
       await tester.pumpWidget(
@@ -126,7 +213,7 @@ void main() {
       final changes = <List<String>>[];
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((_) async => http.Response(
+        client: _venueMockClient((_) async => http.Response(
               jsonEncode({
                 'venues': [
                   {
@@ -202,7 +289,7 @@ void main() {
       final queries = <String?>[];
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((request) async {
+        client: _venueMockClient((request) async {
           final query = request.url.queryParameters['q'];
           queries.add(query);
           final venueName = query == null ? 'All Venues' : 'Coffee Corner';
@@ -253,7 +340,7 @@ void main() {
     testWidgets('renders loading state then venue cards with badges',
         (tester) async {
       final completer = Completer<http.Response>();
-      final client = MockClient((_) => completer.future);
+      final client = _venueMockClient((_) => completer.future);
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
         client: client,
@@ -321,7 +408,7 @@ void main() {
         (tester) async {
       final repository = VenueDiscoveryRepository(
         baseUri: Uri.parse('https://worksphere.app'),
-        client: MockClient((_) async => http.Response(
+        client: _venueMockClient((_) async => http.Response(
               jsonEncode({
                 'venues': [
                   {
@@ -371,7 +458,7 @@ void main() {
 
     testWidgets('shows error state and retries on button tap', (tester) async {
       var attempt = 0;
-      final client = MockClient((_) async {
+      final client = _venueMockClient((_) async {
         attempt += 1;
         if (attempt == 1) {
           return http.Response('{"error":"upstream"}', 503);
@@ -414,7 +501,7 @@ void main() {
 
     testWidgets('supports pull-to-refresh to reload venues', (tester) async {
       var calls = 0;
-      final client = MockClient((_) async {
+      final client = _venueMockClient((_) async {
         calls += 1;
         return http.Response(
           jsonEncode({
@@ -455,7 +542,7 @@ void main() {
 
     testWidgets('shows a snackbar when pull-to-refresh fails', (tester) async {
       var calls = 0;
-      final client = MockClient((_) async {
+      final client = _venueMockClient((_) async {
         calls++;
         if (calls == 1) {
           return http.Response(
@@ -502,7 +589,7 @@ void main() {
     testWidgets('retries loading venues when snackbar Retry action is tapped',
         (tester) async {
       var calls = 0;
-      final client = MockClient((_) async {
+      final client = _venueMockClient((_) async {
         calls++;
         if (calls == 1) {
           return http.Response(
@@ -565,7 +652,7 @@ void main() {
     testWidgets('does not stack duplicate snackbars on rapid refresh retries',
         (tester) async {
       var calls = 0;
-      final client = MockClient((_) async {
+      final client = _venueMockClient((_) async {
         calls++;
         if (calls == 1) {
           return http.Response(
@@ -609,5 +696,15 @@ void main() {
       );
     });
 
+  });
+}
+
+// Keep venue-only fixtures independent of the favorites endpoint.
+MockClient _venueMockClient(Future<http.Response> Function(http.Request) handler) {
+  return MockClient((request) async {
+    if (request.url.path == '/api/favorites') {
+      return http.Response('{"favorites":[]}', 200);
+    }
+    return handler(request);
   });
 }

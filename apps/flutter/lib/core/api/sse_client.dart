@@ -8,6 +8,21 @@ const _minimumPositiveDuration = Duration(microseconds: 1);
 Duration _positiveDuration(Duration duration) =>
     duration > Duration.zero ? duration : _minimumPositiveDuration;
 
+/// The lifecycle states of an [SseClient] connection.
+enum SseConnectionState {
+  /// The initial HTTP request, or a reconnect attempt, is in flight.
+  connecting,
+
+  /// A 2xx response arrived and the body subscription is active.
+  connected,
+
+  /// The connection dropped; a backoff delay is running before the next attempt.
+  reconnecting,
+
+  /// [SseClient.dispose] ran; no further connections will be made.
+  closed,
+}
+
 /// A parsed Server-Sent Event frame emitted by [SseClient.events].
 class SseEvent {
   /// Creates an [SseEvent] with its [event] type, joined [data] payload, and optional [id].
@@ -66,6 +81,8 @@ class SseClient {
   final http.Client _httpClient;
   final StreamController<SseEvent> _events =
       StreamController<SseEvent>.broadcast();
+  final StreamController<SseConnectionState> _stateController =
+      StreamController<SseConnectionState>.broadcast();
 
   StreamSubscription<SseEvent>? _bodySubscription;
   Timer? _inactivityTimer;
@@ -77,15 +94,45 @@ class SseClient {
   Future<void>? _disposeFuture;
   Future<void>? _reconnectFuture;
   int _connectionGeneration = 0;
+  SseConnectionState _state = SseConnectionState.connecting;
 
   /// Broadcast stream of parsed events and connection/watchdog errors.
   Stream<SseEvent> get events => _events.stream;
+
+  /// Broadcast stream of connection lifecycle state changes.
+  ///
+  /// Each new listener first receives the state that is current at subscription
+  /// time, so callers attaching after construction still observe `connecting`
+  /// before later transitions such as `connected` or `closed`.
+  Stream<SseConnectionState> get connectionState =>
+      Stream<SseConnectionState>.multi((controller) {
+        StreamSubscription<SseConnectionState>? subscription;
+        controller.onCancel = () async {
+          await subscription?.cancel();
+        };
+        controller.add(_state);
+        if (_stateController.isClosed) {
+          controller.close();
+          return;
+        }
+        subscription = _stateController.stream.listen(
+          controller.add,
+          onError: controller.addError,
+          onDone: controller.close,
+        );
+      }, isBroadcast: true);
 
   /// Most recent non-empty event identifier received, sent as `Last-Event-ID` on reconnect.
   String? get lastEventId => _lastEventId;
 
   /// Whether [dispose] has been called on this client.
   bool get isDisposed => _disposed;
+
+  void _setState(SseConnectionState next) {
+    if (_state == next) return;
+    _state = next;
+    if (!_stateController.isClosed) _stateController.add(next);
+  }
 
   /// Opens the SSE connection if not already connected, connecting, scheduled to reconnect, or disposed.
   ///
@@ -99,6 +146,7 @@ class SseClient {
       return;
     }
     _connecting = true;
+    _setState(SseConnectionState.connecting);
     unawaited(_openConnection(_connectionGeneration));
   }
 
@@ -154,6 +202,7 @@ class SseClient {
       }
 
       _reconnectAttempt = 0;
+      _setState(SseConnectionState.connected);
       _bodySubscription =
           _parse(
             response.stream,
@@ -295,6 +344,7 @@ class SseClient {
 
   void _scheduleReconnect() {
     if (_disposed || _reconnectTimer != null) return;
+    _setState(SseConnectionState.reconnecting);
     final exponent = _reconnectAttempt.clamp(0, 30).toInt();
     final delay = Duration(
       microseconds: (initialReconnectDelay.inMicroseconds * (1 << exponent))
@@ -326,10 +376,12 @@ class SseClient {
     _cancelInactivityWatchdog();
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    _setState(SseConnectionState.closed);
     await _bodySubscription?.cancel();
     _bodySubscription = null;
     _connecting = false;
     _httpClient.close();
     await _events.close();
+    await _stateController.close();
   }
 }

@@ -1,7 +1,7 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../../../lib/features/bookings/data/booking_draft_store.dart';
-import '../../../lib/features/bookings/presentation/pending_draft_badge.dart';
+import 'package:worksphere_app/features/bookings/data/booking_draft_store.dart';
+import 'package:worksphere_app/features/bookings/presentation/pending_draft_badge.dart';
 
 void main() {
   testWidgets('hides badge when pending count is 0 and updates reactively',

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:worksphere_app/core/widgets/network_status_pill.dart';
 import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
@@ -43,6 +45,12 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   String? _errorMessage;
   bool _showMap = false;
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  List<String> _recentSearches = const [];
+  int _historyRevision = 0;
+  Future<void> _historyWrite = Future<void>.value();
+  static const _historyKey = 'venue_discovery.recent_searches';
+  static const _storage = FlutterSecureStorage();
   Timer? _searchDebounce;
   int _loadGeneration = 0;
   final Set<String> _favoriteIds = {};
@@ -55,6 +63,8 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(_onSearchFocusChanged);
+    unawaited(_restoreSearchHistory());
     _selectedCategory = _normalizeCategory(widget.category);
     _amenityFilterController = VenueAmenityFilterController(
       queryParameters: widget.queryParameters,
@@ -161,8 +171,75 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       ..dispose();
     _amenityScrollController.dispose();
     _searchDebounce?.cancel();
+    _searchFocus
+      ..removeListener(_onSearchFocusChanged)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onSearchFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _restoreSearchHistory() async {
+    final revision = _historyRevision;
+    try {
+      final raw = await _storage.read(key: _historyKey);
+      if (!mounted || revision != _historyRevision || raw == null) return;
+      final values = jsonDecode(raw);
+      if (values is List) {
+        setState(() {
+          _recentSearches = values.whereType<String>().take(5).toList();
+        });
+      }
+    } catch (_) {
+      // History is optional when local storage is unavailable.
+    }
+  }
+
+  void _setSearchHistory(List<String> values) {
+    _historyRevision++;
+    setState(() => _recentSearches = values);
+    _historyWrite = _historyWrite.then((_) async {
+      try {
+        if (values.isEmpty) {
+          await _storage.delete(key: _historyKey);
+        } else {
+          await _storage.write(key: _historyKey, value: jsonEncode(values));
+        }
+      } catch (_) {
+        // Keep in-memory history usable if persistence fails.
+      }
+    });
+  }
+
+  void _rememberSearch(String value) {
+    final term = value.trim();
+    if (term.isEmpty) return;
+    _setSearchHistory([
+      term,
+      ..._recentSearches.where((item) => item.toLowerCase() != term.toLowerCase()),
+    ].take(5).toList());
+  }
+
+  void _selectSearch(String term) {
+    _searchDebounce?.cancel();
+    _searchDebounce = null;
+    _searchController.text = term;
+    _searchController.selection = TextSelection.collapsed(offset: term.length);
+    _rememberSearch(term);
+    _searchFocus.unfocus();
+    unawaited(_loadVenues());
+  }
+
+  void _clearSearchHistory() {
+    if (_searchDebounce != null) {
+      _searchDebounce!.cancel();
+      _searchDebounce = null;
+      unawaited(_loadVenues());
+    }
+    _setSearchHistory(const []);
   }
 
   void _onAmenityFiltersChanged() {
@@ -254,6 +331,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       _searchDebounce = null;
+      _rememberSearch(value);
       unawaited(_loadVenues());
     });
   }
@@ -299,6 +377,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
             child: TextField(
               key: const Key('venue_discovery_search'),
               controller: _searchController,
+              focusNode: _searchFocus,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 labelText: 'Search venues',
@@ -316,6 +395,29 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
               ),
             ),
           ),
+          if (_searchFocus.hasFocus && _recentSearches.isNotEmpty)
+            TextFieldTapRegion(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final term in _recentSearches)
+                      ActionChip(
+                        key: ValueKey('venue_search_history_$term'),
+                        label: Text(term),
+                        onPressed: () => _selectSearch(term),
+                      ),
+                    TextButton(
+                      key: const Key('venue_search_history_clear'),
+                      onPressed: _clearSearchHistory,
+                      child: const Text('Clear history'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           _buildCategoryFilters(),
           _buildAmenityFilters(),
           Expanded(

@@ -1,9 +1,67 @@
 ﻿import 'package:flutter/material.dart';
+import 'dart:ui' show SemanticsAction, SemanticsFlag;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 import 'package:worksphere_app/features/bookings/presentation/booking_reservation_screen.dart';
 
 void main() {
+  testWidgets('exposes duration and submit labels, hints, and actions',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final connectivity = StaticBookingConnectivity();
+    addTearDown(connectivity.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: BookingReservationScreen(connectivity: connectivity)),
+    );
+
+    final duration = find.byKey(const Key('booking-duration-2'));
+    var data = tester.getSemantics(duration).getSemanticsData();
+    expect(data.label, contains('2 hours'));
+    expect(data.hint, 'Select this booking duration');
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    await tester.tap(duration);
+    await tester.pumpAndSettle();
+    data = tester.getSemantics(duration).getSemanticsData();
+    expect(data.hasFlag(SemanticsFlag.isSelected), isTrue);
+
+    final submit = find.byKey(const Key('booking-submit-button'));
+    data = tester.getSemantics(submit).getSemanticsData();
+    expect(data.label, contains('Confirm Reservation'));
+    expect(data.hint, 'Confirm this desk reservation');
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+    connectivity.setOnline(false);
+    await tester.pumpAndSettle();
+    data = tester.getSemantics(submit).getSemanticsData();
+    expect(data.label, contains('Queue Offline Draft'));
+    expect(data.hint, 'Save this reservation as an offline draft');
+  });
+
+  testWidgets('explains why an expired hold cannot be submitted',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+    final connectivity = StaticBookingConnectivity();
+    addTearDown(connectivity.dispose);
+    final now = DateTime(2027, 1, 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BookingReservationScreen(
+          connectivity: connectivity,
+          holdExpiresAt: now,
+          nowProvider: () => now,
+        ),
+      ),
+    );
+    final data = tester
+        .getSemantics(find.byKey(const Key('booking-submit-button')))
+        .getSemanticsData();
+    expect(data.hint, 'Select the seat again before continuing');
+    expect(data.hasAction(SemanticsAction.tap), isFalse);
+  });
+
   testWidgets('duration presets update the end time and cost preview',
       (tester) async {
     final connectivity = StaticBookingConnectivity();

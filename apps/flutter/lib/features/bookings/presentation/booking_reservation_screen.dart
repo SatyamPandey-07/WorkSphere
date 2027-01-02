@@ -114,26 +114,50 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Booking duration', style: Theme.of(context).textTheme.titleMedium),
+        Semantics(
+          header: true,
+          child: Text(
+            'Booking duration',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: [
             for (final hours in _presets)
-              ChoiceChip(
-                key: Key('booking-duration-$hours'),
-                label: Text(hours == 8 ? 'Full Day (8h)' : '${hours}h'),
-                selected: _durationHours == hours,
-                onSelected: (_) => _selectDuration(hours),
+              MergeSemantics(
+                child: Semantics(
+                  hint: 'Select this booking duration',
+                  child: ChoiceChip(
+                    key: Key('booking-duration-$hours'),
+                    label: Text(
+                      hours == 8 ? 'Full Day (8h)' : '${hours}h',
+                      semanticsLabel: hours == 1
+                          ? '1 hour'
+                          : hours == 8
+                              ? 'Full day, 8 hours'
+                              : '$hours hours',
+                    ),
+                    selected: _durationHours == hours,
+                    onSelected: (_) => _selectDuration(hours),
+                  ),
+                ),
               ),
           ],
         ),
         const SizedBox(height: 12),
-        Text('Ends: $endLabel', key: const Key('booking-end-time')),
+        Semantics(
+          liveRegion: true,
+          child: Text('Ends: $endLabel', key: const Key('booking-end-time')),
+        ),
         if (rate != null)
-          Text(
-            'Estimated total: ${widget.currencySymbol}${(rate * _durationHours).toStringAsFixed(2)}',
-            key: const Key('booking-total-cost'),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Estimated total: ${widget.currencySymbol}${(rate * _durationHours).toStringAsFixed(2)}',
+              key: const Key('booking-total-cost'),
+            ),
           ),
       ],
     );
@@ -154,26 +178,29 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_isOnline)
-              Container(
-                key: const Key('offline-booking-banner'),
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade100,
-                  border: Border.all(color: Colors.amber.shade700),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.wifi_off, color: Colors.black87),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'You are offline. Your reservation will be queued as a draft and synced once you reconnect.',
-                        style: TextStyle(color: Colors.black87),
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: const Key('offline-booking-banner'),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade100,
+                    border: Border.all(color: Colors.amber.shade700),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.wifi_off, color: Colors.black87),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'You are offline. Your reservation will be queued as a draft and synced once you reconnect.',
+                          style: TextStyle(color: Colors.black87),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             if (holdExpiresAt != null) ...[
@@ -196,10 +223,19 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
             const SizedBox(height: 16),
             _buildDurationPicker(context),
             const SizedBox(height: 24),
-            ElevatedButton(
-              key: const Key('booking-submit-button'),
-              onPressed: _isHoldExpired ? null : _handleSubmit,
-              child: Text(buttonLabel),
+            MergeSemantics(
+              child: Semantics(
+                hint: _isHoldExpired
+                    ? 'Select the seat again before continuing'
+                    : _isOnline
+                        ? 'Confirm this desk reservation'
+                        : 'Save this reservation as an offline draft',
+                child: ElevatedButton(
+                  key: const Key('booking-submit-button'),
+                  onPressed: _isHoldExpired ? null : _handleSubmit,
+                  child: Text(buttonLabel),
+                ),
+              ),
             ),
           ],
         ),

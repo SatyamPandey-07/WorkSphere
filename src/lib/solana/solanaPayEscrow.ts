@@ -22,11 +22,92 @@ import {
   ProofOfWorkValidator,
   type PoWSubmission,
 } from "@/core/ledger/ProofOfWorkValidator";
+import { fetchLatestBlockhashWithBackoff } from "./escrowClient";
 
 export const DEFAULT_CONFIRMATION_TIMEOUT_MS = 60_000; // 60 seconds
 export const DEFAULT_POLL_INTERVAL_MS = 2_000; // 2 seconds
 export const DEFAULT_CONSECUTIVE_429_THRESHOLD = 3;
 export const DEFAULT_CIRCUIT_COOLDOWN_MS = 30_000; // 30 seconds
+
+export const DEFAULT_ESCROW_COMPUTE_UNIT_LIMIT = 250_000;
+export const DEFAULT_ESCROW_MAX_RETRIES = 3;
+export const DEFAULT_ESCROW_BASE_BACKOFF_MS = 1_000;
+export const DEFAULT_ESCROW_MAX_BACKOFF_MS = 8_000;
+export const DEFAULT_ESCROW_FEE_BUMP_MULTIPLIER = 1.5;
+
+export const DEFAULT_RPC_POLL_TIMEOUT_MS = 5_000; // 5 seconds strict abort timeout (#9448)
+export const STATUS_TIMEOUT = "timeout" as const;
+
+export class SolanaRpcPollTimeoutError extends Error {
+  constructor(message = "Solana RPC status poll timed out after 5000ms") {
+    super(message);
+    this.name = "SolanaRpcPollTimeoutError";
+  }
+}
+
+interface EscrowRetryConfig {
+  maxRetries?: number;
+  baseBackoffMs?: number;
+  maxBackoffMs?: number;
+  feeBumpMultiplier?: number;
+  priorityFeeMicroLamports?: number;
+}
+
+export type ResubmitTransactionFn = (
+  blockhash: string,
+  lastValidBlockHeight: number,
+  priorityFeeMicroLamports: number,
+) => Promise<string>;
+
+export type OnRetryAttemptFn = (
+  attempt: number,
+  error: Error,
+  backoffDelayMs: number,
+) => void;
+
+function isBlockhashExpiredError(err: unknown): boolean {
+  if (!err) return false;
+  const msg =
+    typeof err === "string"
+      ? err
+      : typeof (err as { message?: unknown }).message === "string"
+        ? (err as { message: string }).message
+        : JSON.stringify(err);
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes("blockhash not found") ||
+    lower.includes("block height exceeded") ||
+    lower.includes("blockhash expired") ||
+    lower.includes("transaction expired")
+  );
+}
+
+async function verifyBlockheightExpiration(
+  connection: Connection,
+  lastValidBlockHeight: number,
+): Promise<{ expired: boolean; currentBlockHeight?: number }> {
+  try {
+    const currentBlockHeight = await connection.getBlockHeight?.("confirmed");
+    if (typeof currentBlockHeight === "number") {
+      return {
+        expired: currentBlockHeight > lastValidBlockHeight,
+        currentBlockHeight,
+      };
+    }
+  } catch {
+    // If blockheight lookup fails, fall back to treating timeout as expired
+  }
+  return { expired: true };
+}
+
+function calculatePriorityFeeForAttempt(
+  baseFeeMicroLamports: number,
+  attempt: number,
+  multiplier: number = DEFAULT_ESCROW_FEE_BUMP_MULTIPLIER,
+): number {
+  const safeAttempt = Math.max(1, attempt);
+  return Math.round(baseFeeMicroLamports * Math.pow(multiplier, safeAttempt - 1));
+}
 
 export type SeatConfirmationMode = "websocket" | "polling";
 
@@ -75,6 +156,11 @@ export interface SeatReservationCallbacks {
     state: CircuitBreakerState,
     activeEndpoint: "primary" | "fallback",
   ) => void;
+  onRetry?: (
+    attempt: number,
+    reason: string,
+    state: SeatReservationState,
+  ) => void;
 }
 
 /**
@@ -112,6 +198,14 @@ export interface ReserveSeatOptions {
   pollIntervalMs?: number;
   /** Circuit breaker and failover configuration */
   circuitBreaker?: CircuitBreakerConfig;
+  lastValidBlockHeight?: number;
+  recentBlockhash?: string;
+  fallbackConnection?: Connection;
+  secondaryConnection?: Connection;
+  signal?: AbortSignal;
+  retryConfig?: EscrowRetryConfig;
+  resubmitTransaction?: ResubmitTransactionFn;
+  onRetryAttempt?: OnRetryAttemptFn;
 }
 
 export interface ActiveSubscription {
@@ -129,6 +223,24 @@ export interface ActiveSubscription {
   activeEndpoint: "primary" | "fallback";
   activeConnectionIsFallback: boolean;
   callbacks?: SeatReservationCallbacks;
+
+  // Optional retry / lifecycle metadata
+  connection: Connection;
+  timeoutMs: number;
+  pollIntervalMs: number;
+  pollSignatureStatus?: PollSignatureStatusFn;
+  confirmationMode?: SeatConfirmationMode;
+  lastValidBlockHeight?: number;
+  recentBlockhash?: string;
+  retryConfig?: EscrowRetryConfig;
+  resubmitTransaction?: ResubmitTransactionFn;
+  onRetryAttempt?: OnRetryAttemptFn;
+  attempt: number;
+  isRetrying?: boolean;
+  stateRemovers?: Array<() => void>;
+  parentSignal?: AbortSignal;
+  parentAbortHandler?: () => void;
+  activeAbortController?: AbortController;
 
   // Circuit breaker state tracking
   circuitState: CircuitBreakerState;
@@ -278,6 +390,9 @@ export class SolanaPayEscrowManager {
       pollSignatureStatus,
       pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
       circuitBreaker,
+      fallbackConnection,
+      secondaryConnection,
+      signal,
     } = options;
 
     if (!seatId || typeof seatId !== "string" || !seatId.trim()) {
@@ -414,6 +529,11 @@ export class SolanaPayEscrowManager {
     pollIntervalMs: number = DEFAULT_POLL_INTERVAL_MS,
     pollSignatureStatus?: PollSignatureStatusFn,
     circuitBreaker?: CircuitBreakerConfig,
+    lastValidBlockHeight?: number,
+    recentBlockhash?: string,
+    retryConfig?: EscrowRetryConfig,
+    resubmitTransaction?: ResubmitTransactionFn,
+    onRetryAttempt?: OnRetryAttemptFn,
   ): void {
     const now = Date.now();
     const timeoutEndMs = now + timeoutMs;
@@ -422,6 +542,17 @@ export class SolanaPayEscrowManager {
       seatId,
       signature,
       timeoutEndMs,
+      connection,
+      timeoutMs,
+      pollIntervalMs,
+      pollSignatureStatus,
+      confirmationMode: "websocket",
+      lastValidBlockHeight,
+      recentBlockhash,
+      retryConfig,
+      resubmitTransaction,
+      onRetryAttempt,
+      attempt: 0,
       primaryConnection: connection,
       fallbackConnection: circuitBreaker?.fallbackConnection,
       activeConnection: connection,
@@ -600,6 +731,12 @@ export class SolanaPayEscrowManager {
     pollSignatureStatus?: PollSignatureStatusFn,
     callbacks?: SeatReservationCallbacks,
     circuitBreaker?: CircuitBreakerConfig,
+    lastValidBlockHeight?: number,
+    recentBlockhash?: string,
+    retryConfig?: EscrowRetryConfig,
+    resubmitTransaction?: ResubmitTransactionFn,
+    onRetryAttempt?: OnRetryAttemptFn,
+    signal?: AbortSignal,
   ): void {
     const now = Date.now();
     const timeoutEndMs = now + timeoutMs;
@@ -608,6 +745,17 @@ export class SolanaPayEscrowManager {
       seatId,
       signature,
       timeoutEndMs,
+      connection,
+      timeoutMs,
+      pollIntervalMs,
+      pollSignatureStatus,
+      confirmationMode: "polling",
+      lastValidBlockHeight,
+      recentBlockhash,
+      retryConfig,
+      resubmitTransaction,
+      onRetryAttempt,
+      attempt: 0,
       primaryConnection: connection,
       fallbackConnection: circuitBreaker?.fallbackConnection,
       activeConnection: connection,
@@ -781,6 +929,7 @@ export class SolanaPayEscrowManager {
             pollIntervalMs,
             pollSignatureStatus,
             callbacks,
+            undefined,
             fresh.lastValidBlockHeight,
             fresh.blockhash,
             retryConfig,
@@ -796,6 +945,7 @@ export class SolanaPayEscrowManager {
             callbacks,
             pollIntervalMs,
             pollSignatureStatus,
+            undefined,
             fresh.lastValidBlockHeight,
             fresh.blockhash,
             retryConfig,
@@ -875,15 +1025,14 @@ export class SolanaPayEscrowManager {
     pollSignatureStatus?: PollSignatureStatusFn,
   ): void {
     if (subRecord.pollAborted) return;
-    const intervalToUse = normalPollIntervalMs ?? delayMs;
     subRecord.pollTimer = setTimeout(() => {
       void this.pollSignatureStatusOnce(
         subRecord,
         signature,
-        intervalToUse,
+        pollIntervalMs,
         pollSignatureStatus,
       );
-    }, delayMs);
+    }, pollIntervalMs);
     subRecord.pollTimer.unref?.();
   }
 
@@ -1042,7 +1191,7 @@ export class SolanaPayEscrowManager {
       if (typeof subRecord.lastValidBlockHeight === "number") {
         try {
           const currentBlockHeight =
-            await connection.getBlockHeight?.("confirmed");
+            await queryConnection.getBlockHeight?.("confirmed");
           if (
             typeof currentBlockHeight === "number" &&
             currentBlockHeight > subRecord.lastValidBlockHeight
@@ -1221,6 +1370,13 @@ export class SolanaPayEscrowManager {
     }
 
     if (sub.activeAbortController) {
+      try {
+        sub.activeAbortController.abort();
+      } catch {}
+      sub.activeAbortController = undefined;
+    }
+
+    if (sub.confirmedSubId !== undefined) {
       try {
         Promise.resolve(
           sub.primaryConnection.removeSignatureListener(sub.confirmedSubId),

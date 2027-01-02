@@ -247,7 +247,7 @@ export function getDeviceCredential(deviceId: string): DeviceRecord | undefined 
  * Clears in-memory device registrations and nonces (used in tests).
  */
 export function clearAttestationRegistries(): void {
-  registeredDevices.clear(consumedNonces.clear(), consumedNonces.clear());
+  registeredDevices.clear();
   consumedNonces.clear();
 }
 

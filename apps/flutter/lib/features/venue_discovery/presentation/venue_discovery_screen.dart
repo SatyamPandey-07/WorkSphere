@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:worksphere_app/core/widgets/network_status_pill.dart';
+import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_amenity_filter_controller.dart';
@@ -18,6 +20,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
     this.queryParameters = const {},
     this.onAmenityFiltersChanged,
     this.amenityPreferencesStore,
+    this.connectivity,
   });
 
   final VenueDiscoveryRepository repository;
@@ -27,6 +30,7 @@ class VenueDiscoveryScreen extends StatefulWidget {
   final Map<String, List<String>> queryParameters;
   final ValueChanged<List<String>>? onAmenityFiltersChanged;
   final AmenityFilterPreferencesStore? amenityPreferencesStore;
+  final BookingConnectivity? connectivity;
 
   @override
   State<VenueDiscoveryScreen> createState() => _VenueDiscoveryScreenState();
@@ -280,6 +284,7 @@ class _VenueDiscoveryScreenState extends State<VenueDiscoveryScreen> {
       appBar: AppBar(
         title: const Text('Discover Venues'),
         actions: [
+          NetworkStatusPill(connectivity: widget.connectivity),
           IconButton(
             tooltip: _showMap ? 'Show venue list' : 'Show venue map',
             onPressed: () => setState(() => _showMap = !_showMap),

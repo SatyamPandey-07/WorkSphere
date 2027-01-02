@@ -6,6 +6,66 @@ import 'package:http/http.dart' as http;
 import 'package:worksphere_app/core/api/sse_client.dart';
 
 void main() {
+  test('decodes an emoji split across SSE chunks', () async {
+    final client = _StreamingClient();
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+    );
+    final received = Completer<SseEvent>();
+    final subscription = sse.events.listen(
+      received.complete,
+      onError: received.completeError,
+    );
+    sse.connect();
+    final bytes = utf8.encode('data: hello 😀 world\n\n');
+    final split = bytes.indexOf(0xf0) + 2;
+    client.body
+      ..add(bytes.sublist(0, split))
+      ..add(bytes.sublist(split));
+
+    final event = await received.future.timeout(const Duration(seconds: 1));
+    expect(event.data, 'hello 😀 world');
+    await subscription.cancel();
+    await sse.dispose();
+    await client.body.close();
+  });
+
+  test('replaces malformed bytes and tolerates a truncated final sequence',
+      () async {
+    final client = _StreamingClient();
+    final sse = SseClient(
+      uri: Uri.parse('https://example.test/events'),
+      httpClient: client,
+      initialReconnectDelay: const Duration(minutes: 1),
+      maxReconnectDelay: const Duration(minutes: 1),
+    );
+    final received = Completer<SseEvent>();
+    final closed = Completer<void>();
+    final errors = <Object>[];
+    final events = sse.events.listen(
+      received.complete,
+      onError: (Object error) => errors.add(error),
+    );
+    final states = sse.connectionState.listen((state) {
+      if (state == SseConnectionState.reconnecting && !closed.isCompleted) {
+        closed.complete();
+      }
+    });
+    sse.connect();
+    client.body
+      ..add([...utf8.encode('data: a'), 0xff, ...utf8.encode('b\n\n')])
+      ..add([0xe2, 0x82]);
+    await client.body.close();
+
+    expect((await received.future.timeout(const Duration(seconds: 1))).data, 'a\uFFFDb');
+    await closed.future.timeout(const Duration(seconds: 1));
+    expect(errors, isEmpty);
+    await events.cancel();
+    await states.cancel();
+    await sse.dispose();
+  });
+
   testWidgets('heartbeat comments reset timeout until the stream goes stale',
       (tester) async {
     var requests = 0;

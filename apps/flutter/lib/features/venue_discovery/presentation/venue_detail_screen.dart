@@ -11,6 +11,7 @@ class VenueDetailData {
     this.ambientNoiseDb,
     this.hasQuietZone = false,
     this.hasPhoneBooth = false,
+    this.isPetFriendly = false,
     this.lighting,
     this.openingHours,
     this.photoUrls = const [],
@@ -25,6 +26,7 @@ class VenueDetailData {
   final double? ambientNoiseDb;
   final bool hasQuietZone;
   final bool hasPhoneBooth;
+  final bool isPetFriendly;
   final String? lighting;
   final String? openingHours;
   final List<String> photoUrls;
@@ -164,10 +166,25 @@ class _VenueDetailScreenState extends State<VenueDetailScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  if (venue.wifiMbps != null || venue.wifiQuality != null)
+                    const Chip(
+                      avatar: Icon(Icons.wifi, size: 18),
+                      label: Text('WiFi'),
+                    ),
+                  if (venue.powerOutlets.isNotEmpty)
+                    const Chip(
+                      avatar: Icon(Icons.power, size: 18),
+                      label: Text('Outlets'),
+                    ),
                   if (venue.hasQuietZone)
                     const Chip(
                       avatar: Icon(Icons.volume_off, size: 18),
                       label: Text('Quiet Zone'),
+                    ),
+                  if (venue.isPetFriendly)
+                    const Chip(
+                      avatar: Icon(Icons.pets, size: 18),
+                      label: Text('Pets'),
                     ),
                   if (venue.hasPhoneBooth)
                     const Chip(

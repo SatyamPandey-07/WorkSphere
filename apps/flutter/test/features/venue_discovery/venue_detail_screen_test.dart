@@ -5,6 +5,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:worksphere_app/features/venue_discovery/presentation/venue_detail_screen.dart';
 
 void main() {
+  for (final scenario in [
+    (
+      name: 'all amenities',
+      venue: const VenueDetailData(
+        id: 'v1',
+        name: 'Hub',
+        wifiMbps: 100,
+        powerOutlets: ['AC'],
+        hasQuietZone: true,
+        isPetFriendly: true,
+      ),
+      icons: [Icons.wifi, Icons.power, Icons.volume_off, Icons.pets],
+    ),
+    (
+      name: 'no reported amenities',
+      venue: const VenueDetailData(id: 'v1', name: 'Hub'),
+      icons: <IconData>[],
+    ),
+    (
+      name: 'partial amenities',
+      venue: const VenueDetailData(
+        id: 'v1',
+        name: 'Hub',
+        wifiQuality: 'Good',
+        isPetFriendly: true,
+      ),
+      icons: [Icons.wifi, Icons.pets],
+    ),
+  ]) {
+    testWidgets('shows amenity chips for ${scenario.name}', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VenueDetailScreen(
+            venueId: 'v1',
+            initialVenue: scenario.venue,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Chip), findsNWidgets(scenario.icons.length));
+      const labels = {
+        Icons.wifi: 'WiFi',
+        Icons.power: 'Outlets',
+        Icons.volume_off: 'Quiet Zone',
+        Icons.pets: 'Pets',
+      };
+      for (final entry in labels.entries) {
+        expect(
+          find.descendant(
+            of: find.byType(Chip),
+            matching: find.byIcon(entry.key),
+          ),
+          scenario.icons.contains(entry.key) ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Chip),
+            matching: find.text(entry.value),
+          ),
+          scenario.icons.contains(entry.key) ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+  }
+
   testWidgets('shows loading indicator while fetching', (tester) async {
     final completer = Completer<VenueDetailData?>();
     await tester.pumpWidget(

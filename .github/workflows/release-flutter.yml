@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.24.5'
+  FLUTTER_VERSION: '3.50.4'
   FLUTTER_CHANNEL: 'stable'
 
 jobs:
@@ -149,27 +149,41 @@ jobs:
           name: worksphere-android-release
           path: dist/android
 
+      - name: Decide release type from the tag
+        id: release_type
+        shell: bash
+        run: |
+          # A SemVer pre-release is a "-" part before any "+" build metadata.
+          if [[ "${GITHUB_REF_NAME%%+*}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release with release binaries
         uses: softprops/action-gh-release@v2
         with:
-          name: "ðŸ¢ WorkSphere ${{ github.ref_name }} â€” Flutter Production Release (WoC 2027)"
+          name: "🏢 WorkSphere ${{ github.ref_name }} — Flutter Production Release (WoC 2027)"
           draft: false
-          make_latest: true
+          prerelease: ${{ steps.release_type.outputs.prerelease }}
+          make_latest: ${{ steps.release_type.outputs.make_latest }}
           generate_release_notes: true
           body: |
-            ## ðŸ¢ WorkSphere â€” Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine ðŸš€
+            ## 🏢 WorkSphere — Intelligent Workspace Discovery, Real-Time Acoustics & Booking Engine 🚀
 
-            **Elite Coders Winter of Code 2027 â€” Flutter Multi-Platform Release**
+            **Elite Coders Winter of Code 2027 — Flutter Multi-Platform Release**
 
-            ### ðŸ“± Download Android APK
+            ### 📱 Download Android APK
 
             Tap an `.apk` asset below to install directly on your Android device (`.aab` bundle is also attached for Play Store distribution).
 
-            ### âš¡ Core Platform Highlights
+            ### ⚡ Core Platform Highlights
 
-            - **ðŸ¤– Multi-Agent AI Workspace Finder:** Sub-second conversational discovery across cafes, coworking spaces, and quiet libraries.
-            - **ðŸ—ºï¸ Live Map & Eco-Routing:** Real-time walking isochrones, bicycle parking/bike-share overlays, and OpenStreetMap fallback.
-            - **ðŸ“¶ Wi-Fi & Acoustic Telemetry:** Interactive RSSI signal-strength heat indicator, jitter metrics, and ambient noise scoring.
-            - **ðŸŽ« NomadDeskPass & Offline Sync:** Cryptographic QR desk passcards with replay-nonce protection and offline booking drafts.
-            - **âš¡ Real-Time Seat Availability & Solana Escrow:** Replayable SSE seat-hold updates and Solana escrow transaction status polling.
+            - **🤖 Multi-Agent AI Workspace Finder:** Sub-second conversational discovery across cafes, coworking spaces, and quiet libraries.
+            - **🗺️ Live Map & Eco-Routing:** Real-time walking isochrones, bicycle parking/bike-share overlays, and OpenStreetMap fallback.
+            - **📶 Wi-Fi & Acoustic Telemetry:** Interactive RSSI signal-strength heat indicator, jitter metrics, and ambient noise scoring.
+            - **🎫 NomadDeskPass & Offline Sync:** Cryptographic QR desk passcards with replay-nonce protection and offline booking drafts.
+            - **⚡ Real-Time Seat Availability & Solana Escrow:** Replayable SSE seat-hold updates and Solana escrow transaction status polling.
           files: dist/android/**/*

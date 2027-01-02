@@ -13,7 +13,7 @@ for commands for both packages.
   `bin` directory to your PATH. Flutter includes Dart. This package requires
   Dart `>=3.3.0 <4.0.0`, and the
   [release workflow](../.github/workflows/release-flutter.yml) uses Flutter
-  `3.24.5` for `mobile/`.
+  `3.50.4` for `mobile/`.
 - For APK builds, install Android Studio with the Android SDK, command-line
   tools, and build tools. Use JDK 17 to match the release workflow. Accept the
   SDK licenses with `flutter doctor --android-licenses` and check the Android

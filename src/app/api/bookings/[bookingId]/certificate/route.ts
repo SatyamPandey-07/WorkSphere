@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { generateNomadAttendanceCertificate } from "@/lib/pdf/generateCertificate";
+import { certificateStayTimes } from "@/lib/certificates/stayTimes";
 
 export const dynamic = "force-dynamic";
 
@@ -45,16 +46,13 @@ export async function GET(
     }
 
     // Determine check-in and check-out
-    const checkInDate = new Date(`${booking.date}T${booking.time}`);
-    if (isNaN(checkInDate.getTime())) {
+    const stay = certificateStayTimes(booking);
+    if (!stay) {
       return NextResponse.json(
         { error: "Booking has invalid check-in date/time." },
         { status: 400 },
       );
     }
-
-    const durationMinutes = booking.duration || 120;
-    const checkOutDate = new Date(checkInDate.getTime() + durationMinutes * 60000);
 
     const nomadName = booking.user
       ? `${booking.user.firstName || ""} ${booking.user.lastName || ""}`.trim() || booking.user.email || "WorkSphere Nomad"
@@ -73,8 +71,8 @@ export async function GET(
         venueName: booking.venue?.name || "WorkSphere Coworking Space",
         venueAddress: booking.venue?.address || "Address verified on check-in",
         venueCategory: booking.venue?.category || "Coworking Space",
-        checkInTime: checkInDate,
-        checkOutTime: checkOutDate,
+        checkInTime: stay.checkIn,
+        checkOutTime: stay.checkOut,
         timeZone: booking.timeZone || "UTC",
         status: booking.status,
         seatNumber: booking.seatNumber,

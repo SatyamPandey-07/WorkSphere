@@ -1,6 +1,8 @@
 ﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:worksphere_app/core/widgets/network_status_pill.dart';
+import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 
 enum BookingStatus { upcoming, activeHold, past, cancelled }
 
@@ -55,11 +57,13 @@ class MyBookingsScreen extends StatefulWidget {
     required this.bookings,
     this.onCancelBooking,
     this.nowProvider,
+    this.connectivity,
   });
 
   final List<BookingRecord> bookings;
   final Future<void> Function(String bookingId)? onCancelBooking;
   final DateTime Function()? nowProvider;
+  final BookingConnectivity? connectivity;
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
@@ -205,6 +209,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('My Bookings'),
+          actions: [NetworkStatusPill(connectivity: widget.connectivity)],
           bottom: const TabBar(
             isScrollable: true,
             tabs: [

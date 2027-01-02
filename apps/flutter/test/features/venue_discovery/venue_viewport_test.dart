@@ -147,7 +147,7 @@ void main() {
         north: 30,
         east: 40,
       );
-      const equivalent = VenueViewport(
+      final equivalent = VenueViewport(
         south: 10,
         west: 20,
         north: 30,

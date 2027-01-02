@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:worksphere_app/core/widgets/network_status_pill.dart';
 import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 
@@ -133,6 +134,20 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     return _bookings.where((b) => b.status == status).toList();
   }
 
+  Future<void> _copyBookingId(String id) async {
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: id));
+      message = 'Booking ID copied';
+    } catch (_) {
+      message = 'Unable to copy booking ID';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Widget _buildList(BookingStatus status, String emptyMessage) {
     final items = _byStatus(status);
     if (items.isEmpty) {
@@ -165,6 +180,17 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 Text(
                   booking.venueName,
                   style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Row(
+                  children: [
+                    Expanded(child: Text('Booking ID: ${booking.id}')),
+                    IconButton(
+                      key: ValueKey('copy-booking-id-${booking.id}'),
+                      tooltip: 'Copy booking ID',
+                      onPressed: () => _copyBookingId(booking.id),
+                      icon: const Icon(Icons.copy_outlined),
+                    ),
+                  ],
                 ),
                 if (booking.seatLabel != null) ...[
                   const SizedBox(height: 4),

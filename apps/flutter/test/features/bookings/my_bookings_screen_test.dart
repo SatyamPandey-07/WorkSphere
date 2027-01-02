@@ -1,8 +1,45 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:worksphere_app/features/bookings/presentation/my_bookings_screen.dart';
 
 void main() {
+  testWidgets('copies the booking reference and confirms it', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MyBookingsScreen(
+          bookings: [
+            BookingRecord(
+              id: 'booking-123',
+              venueName: 'Workspace',
+              startTime: DateTime(2027, 1, 1, 10),
+              endTime: DateTime(2027, 1, 1, 11),
+              status: BookingStatus.upcoming,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('copy-booking-id-booking-123')));
+    await tester.pumpAndSettle();
+    expect(copied, 'booking-123');
+    expect(find.text('Booking ID copied'), findsOneWidget);
+  });
+
   testWidgets('offers workspace discovery when there are no bookings',
       (tester) async {
     var opened = false;

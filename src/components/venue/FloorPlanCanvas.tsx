@@ -827,7 +827,7 @@ export function FloorPlanCanvas({
                     type="button"
                     role="gridcell"
                     tabIndex={isFocused ? 0 : -1}
-                    aria-label={`Seat ${seat.label}, Row ${seat.row + 1}, Column ${seat.col + 1}, ${seat.status}, $${seat.price || 15}/hr${isNaturalLight ? ", Best Natural Light" : ""}`}
+                    aria-label={`Seat ${seat.label}, Row ${seat.row + 1}, Column ${seat.col + 1}, ${seat.status}, $${seat.price ?? 15}/hr${isNaturalLight ? ", Best Natural Light" : ""}`}
                     aria-selected={isSelected}
                     aria-disabled={isReserved}
                     data-seat-id={seat.id}
@@ -901,7 +901,7 @@ export function FloorPlanCanvas({
                       </span>
                     )}
 
-                    {seat.price && lod !== "high" && (
+                    {seat.price != null && lod !== "high" && (
                       <span className="text-[10px] opacity-80 font-mono font-normal">
                         ${seat.price}
                       </span>
@@ -931,7 +931,7 @@ export function FloorPlanCanvas({
               {" • "}
               Price:{" "}
               <span className="font-mono">
-                ${activeFocusedSeat.price || 15}/hr
+                ${activeFocusedSeat.price ?? 15}/hr
               </span>
             </div>
 

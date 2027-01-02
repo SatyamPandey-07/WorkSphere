@@ -45,7 +45,7 @@ message WorkSphereEnvelope {
 }
 `;
 
-const root = protobuf.parse(protoDefinition).root;
+export const root = protobuf.parse(protoDefinition).root;
 const WorkSphereEnvelope = root.lookupType("worksphere.telemetry.WorkSphereEnvelope");
 
 export interface RawEnvelope {

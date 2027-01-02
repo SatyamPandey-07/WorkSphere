@@ -13,7 +13,7 @@ enum VenueAmenity {
   ///
   /// Matches venues with `hasQuietZone == true`, `avgNoiseLevel < 50`, or the
   /// `quiet-zone` amenity label.
-  quietZone('quiet-zone', 'Quiet Zone'),
+  quietZone('quiet-zone', 'Quiet Zone Only'),
 
   /// High-speed internet (`gigabit-wifi`).
   ///
@@ -30,7 +30,13 @@ enum VenueAmenity {
   /// Venues currently open (`open-now`).
   ///
   /// Matches venues where `isOpen == true`.
-  openNow('open-now', 'Open Now');
+  openNow('open-now', 'Open Now'),
+
+  /// Venues with confirmed round-the-clock access.
+  open24Hours('open-24-hours', '24/7 Access');
+
+  /// The quiet-zone filter, also available under its UI name.
+  static const VenueAmenity quietZoneOnly = quietZone;
 
   const VenueAmenity(this.queryValue, this.label);
 
@@ -101,6 +107,7 @@ class SecureStorageAmenityFilterPreferencesStore
 /// - [VenueAmenity.gigabitWifi] (`gigabit-wifi`)
 /// - [VenueAmenity.powerOutlets] (`power-outlets`)
 /// - [VenueAmenity.openNow] (`open-now`)
+/// - [VenueAmenity.open24Hours] (`open-24-hours`)
 ///
 /// Calling [clear] resets all active selections to an empty set, cancels any
 /// in-flight filter queries, notifies listeners, and clears saved preferences
@@ -190,6 +197,12 @@ class VenueAmenityFilterController extends ChangeNotifier {
   /// Returns `true` if [amenity] is currently active.
   bool isSelected(VenueAmenity amenity) =>
       _selectedAmenities.contains(amenity);
+
+  /// Whether the quiet-zone-only chip is active.
+  bool get quietZoneOnly => isSelected(VenueAmenity.quietZoneOnly);
+
+  /// Whether the round-the-clock access chip is active.
+  bool get open24Hours => isSelected(VenueAmenity.open24Hours);
 
   /// Advances the monotonic request ID and cancels any in-flight filter query
   /// so slower responses from superseded filter selections are discarded.
@@ -434,7 +447,8 @@ class VenueAmenityFilterController extends ChangeNotifier {
     final selected = <VenueAmenity>{};
     for (final rawValue in values) {
       for (final value in rawValue.split(',')) {
-        final normalized = value.trim().toLowerCase().replaceAll('_', '-');
+        final token = value.trim().toLowerCase().replaceAll('_', '-');
+        final normalized = token == 'quiet-zone-only' ? 'quiet-zone' : token;
         for (final amenity in VenueAmenity.values) {
           if (normalized == amenity.queryValue) {
             selected.add(amenity);
@@ -460,6 +474,10 @@ class VenueAmenityFilterController extends ChangeNotifier {
             venue.hasAmenityLabel('power-outlets');
       case VenueAmenity.openNow:
         return venue.isOpen == true;
+      case VenueAmenity.open24Hours:
+        return venue.open24Hours ??
+            (venue.hasAmenityLabel('open-24-hours') ||
+                venue.hasAmenityLabel('24/7 Access'));
     }
   }
 }

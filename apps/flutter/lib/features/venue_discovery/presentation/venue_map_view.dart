@@ -1,8 +1,9 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
 import 'package:worksphere_app/features/venue_discovery/data/venue_discovery_repository.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_summary.dart';
 import 'package:worksphere_app/features/venue_discovery/domain/venue_viewport.dart';
@@ -25,6 +26,7 @@ class VenueMapView extends StatefulWidget {
       defaultValue: _defaultMapStyle,
     ),
     this.debounceDuration = const Duration(milliseconds: 350),
+    this.connectivity,
   });
 
   final VenueDiscoveryRepository repository;
@@ -34,6 +36,7 @@ class VenueMapView extends StatefulWidget {
   final ValueChanged<VenueSummary>? onReserveTap;
   final String styleUrl;
   final Duration debounceDuration;
+  final BookingConnectivity? connectivity;
 
   @override
   State<VenueMapView> createState() => _VenueMapViewState();
@@ -45,12 +48,29 @@ class _VenueMapViewState extends State<VenueMapView> {
   VenueViewport? _visibleViewport;
   String? _mapError;
   String? _lastFittedVenueIds;
+  StreamSubscription<bool>? _connectivitySubscription;
+  bool _isOnline = true;
 
   @override
   void initState() {
     super.initState();
     widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
     _createVenueMapController();
+    _bindConnectivity();
+  }
+
+  void _bindConnectivity() {
+    _connectivitySubscription?.cancel();
+    final connectivity = widget.connectivity;
+    if (connectivity == null) {
+      _isOnline = true;
+      return;
+    }
+    _isOnline = connectivity.isOnline;
+    _connectivitySubscription = connectivity.onStatusChanged.listen((online) {
+      if (!mounted) return;
+      setState(() => _isOnline = online);
+    });
   }
 
   void _createVenueMapController() {
@@ -89,6 +109,9 @@ class _VenueMapViewState extends State<VenueMapView> {
       widget.amenityFilterController.addListener(_onAmenityFiltersChanged);
       _lastFittedVenueIds = null;
       _fitFilteredVenues();
+    }
+    if (oldWidget.connectivity != widget.connectivity) {
+      _bindConnectivity();
     }
   }
 
@@ -213,6 +236,7 @@ class _VenueMapViewState extends State<VenueMapView> {
 
   @override
   void dispose() {
+    _connectivitySubscription?.cancel();
     _mapController = null;
     widget.amenityFilterController.removeListener(_onAmenityFiltersChanged);
     _venueMapController
@@ -282,7 +306,32 @@ class _VenueMapViewState extends State<VenueMapView> {
           top: 12,
           left: 12,
           right: 12,
-          child: _buildMapStatus(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!_isOnline)
+                Card(
+                  key: const Key('venue_map_offline_banner'),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(Icons.wifi_off, size: 18),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'You are offline. Showing cached map view.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              _buildMapStatus(),
+            ],
+          ),
         ),
         if (_venueMapController.hasPendingViewportSearch &&
             !_venueMapController.isLoading)
@@ -383,7 +432,7 @@ class _VenueMapViewState extends State<VenueMapView> {
     }
     if (_venueMapController.isLoading) {
       return const _MapStatusCard(
-        message: 'Loading venues in this area…',
+        message: 'Loading venues in this areaâ€¦',
         showProgress: true,
       );
     }
@@ -522,7 +571,7 @@ class _VenuePreviewSheet extends StatelessWidget {
                               venue.openStatusLabel,
                               venue.wifiLabel,
                               venue.noiseLabel,
-                            ].join(' · '),
+                            ].join(' Â· '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),

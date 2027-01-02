@@ -24,6 +24,7 @@ class BookingReservationScreen extends StatefulWidget {
     this.hourlyRate,
     this.currencySymbol = '\$',
     this.onEndTimeChanged,
+    this.venueName,
   }) : assert(hourlyRate == null ||
             (hourlyRate >= 0 && hourlyRate < double.infinity));
 
@@ -47,6 +48,7 @@ class BookingReservationScreen extends StatefulWidget {
 
   /// Called with the new end time when a duration is selected.
   final ValueChanged<DateTime>? onEndTimeChanged;
+  final String? venueName;
 
   @override
   State<BookingReservationScreen> createState() =>
@@ -57,6 +59,7 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
   static const _presets = <int>[1, 2, 4, 8];
   late final DateTime _defaultStart;
   int _durationHours = 1;
+  bool _confirming = false;
   late bool _isOnline;
   StreamSubscription<bool>? _subscription;
 
@@ -90,8 +93,43 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
     widget.onHoldExpired?.call();
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
     // The hold can run out between the last frame and this tap.
+    if (_isHoldExpired) {
+      setState(() {});
+      return;
+    }
+    if (_confirming) return;
+    _confirming = true;
+    final localizations = MaterialLocalizations.of(context);
+    String formatTime(DateTime time) =>
+        '${localizations.formatMediumDate(time)}, '
+        '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(time))}';
+    final rate = widget.hourlyRate;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm reservation'),
+        content: Text(
+          'Venue: ${widget.venueName ?? 'Workspace'}\n'
+          'Start: ${formatTime(widget.startTime ?? _defaultStart)}\n'
+          'End: ${formatTime(_endTime)}\n'
+          'Estimated total: ${rate == null ? 'Unavailable' : '${widget.currencySymbol}${(rate * _durationHours).toStringAsFixed(2)}'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    _confirming = false;
+    if (!mounted || confirmed != true) return;
     if (_isHoldExpired) {
       setState(() {});
       return;

@@ -1,5 +1,5 @@
 ﻿import 'package:flutter/material.dart';
-import 'dart:ui' show SemanticsAction, SemanticsFlag;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart';
@@ -24,7 +24,7 @@ void main() {
     await tester.tap(duration);
     await tester.pumpAndSettle();
     data = tester.getSemantics(duration).getSemanticsData();
-    expect(data.hasFlag(SemanticsFlag.isSelected), isTrue);
+    expect(data.flagsCollection.isSelected, Tristate.isTrue);
 
     final submit = find.byKey(const Key('booking-submit-button'));
     data = tester.getSemantics(submit).getSemanticsData();

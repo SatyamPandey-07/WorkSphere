@@ -13,18 +13,30 @@ import {
 } from "@/lib/floorplan/contourSvgExporter";
 import HardLightCrystallineBackdrop from "@/components/floorplan/HardLightCrystallineBackdrop";
 
+/**
+ * One seat on the reservation floorplan.
+ *
+ * `x`, `y`, `width` and `height` are floorplan units in a 620 x 470 plane with
+ * the origin at the top left (`SVG_WIDTH` and `SVG_HEIGHT` in
+ * `@/lib/floorPlan`). `height` is the footprint depth, not how tall the seat is.
+ */
 export type SeatProps = {
+  /** Unique key. Passed to `onSelectSeat`. */
   id: string;
+  /** Label shown to the user. */
   seatNumber: string;
   type: "HOT_DESK" | "FIXED_DESK" | "MEETING_ROOM" | "PHONE_BOOTH";
   x: number;
   y: number;
   width: number;
   height: number;
+  /** Not displayed by the viewer. */
   amenities: string[];
+  /** `false` is painted as occupied and cannot be selected. */
   available: boolean;
 };
 
+/** A checkout hold on a seat. It applies to others when `isSelf` is false and time remains. */
 type ActiveSeatHold = {
   heldBy: string;
   heldByName?: string;
@@ -33,19 +45,40 @@ type ActiveSeatHold = {
   remainingSeconds?: number;
 };
 
+/** Props for {@link FloorPlanViewer3D}. Selection is controlled by the parent. */
 export interface FloorPlanViewer3DProps {
+  /** Only used by the SVG export. Default `"venue-sf-01"`. */
   venueId?: string;
   seats: SeatProps[];
+  /** Id of the selected seat, or `null`. */
   selectedSeat: string | null;
+  /**
+   * Called with a seat id, or `null` to clear. A canvas click on empty floor or
+   * on an unavailable seat also sends `null`.
+   */
   onSelectSeat: (id: string | null) => void;
+  /** Holds keyed by seat id. Default `{}`. They are not painted on the 3D seats. */
   activeHolds?: Record<string, ActiveSeatHold>;
+  /** Called instead of `onSelectSeat` when a seat held by someone else is chosen. */
   onHeldSeatClick?: (
     seat: SeatProps,
     hold: { heldByName?: string; remainingSeconds?: number },
   ) => void;
+  /** Polygons written by "Export SVG". A built-in set is used when empty. */
   contours?: ContourPolygon[];
 }
 
+/**
+ * Reservation floorplan rendered with `FloorplanRenderer`, with a button list
+ * used instead when the renderer cannot be created.
+ *
+ * Keyboard (focus inside the viewer): arrow keys pan, `+`/`=` and `-` zoom,
+ * `0` resets the camera, Escape clears the selection. No key moves between or
+ * selects seats on the 3D canvas; seats are keyboard selectable only in the
+ * button list.
+ *
+ * @see docs/components/floorplan-seat-map.md
+ */
 export default function FloorPlanViewer3D({
   venueId = "venue-sf-01",
   seats,

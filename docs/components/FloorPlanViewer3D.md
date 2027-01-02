@@ -43,7 +43,6 @@ flowchart TD
 ```typescript
 export interface FloorPlanViewer3DProps {
   venueId?: string;
-  floorIndex?: number;
   seats: SeatProps[];
   selectedSeat: string | null;
   onSelectSeat: (id: string | null) => void;
@@ -61,7 +60,6 @@ export interface FloorPlanViewer3DProps {
 | Prop Name | Type | Default | Description |
 | :--- | :--- | :---: | :--- |
 | `venueId` | `string` | `"venue-sf-01"` | Unique identifier of the coworking venue. Used for SVG contour exports and analytics. |
-| `floorIndex` | `number` | `0` | Optional floor level index (e.g. Ground Floor `0`, Mezzanine `1`) for multi-level layouts. |
 | `seats` | `SeatProps[]` | *(Required)* | Array of desk objects defining coordinates, dimensions, availability, and amenities. |
 | `selectedSeat` | `string \| null` | *(Required)* | ID of the currently selected desk, or `null` if none selected. |
 | `onSelectSeat` | `(id: string \| null) => void` | *(Required)* | Callback fired when the user selects or deselects a desk via 3D raycast click or Escape key. |
@@ -91,27 +89,29 @@ export type SeatProps = {
 
 ### 3.1 2D SVG to 3D World Space Mapping
 
-Floor plan assets are authored in standard SVG vector space ($800\text{px} \times 480\text{px}$). The renderer maps these coordinates into a centered, right-handed 3D Cartesian world space:
+Floor plan assets are authored in standard SVG vector space ($620 \times 470$ units). The renderer maps these coordinates into a centered, right-handed 3D Cartesian world space:
 
-$$\text{SCENE\_SCALE} = 0.02$$
+$$\text{SCENE\_SCALE} = 0.05$$
 
 $$\begin{aligned}
-X_{\text{3D}} &= \left(\text{SVG}_x - \frac{\text{SVG\_WIDTH}}{2}\right) \times \text{SCENE\_SCALE} \\
+X_{\text{3D}} &= \left(\text{SVG}_x + \frac{\text{width}}{2} - \frac{\text{SVG\_WIDTH}}{2}\right) \times \text{SCENE\_SCALE} \\
 Y_{\text{3D}} &= \text{Elevation (Half Height)} \\
-Z_{\text{3D}} &= \left(\text{SVG}_y - \frac{\text{SVG\_HEIGHT}}{2}\right) \times \text{SCENE\_SCALE}
+Z_{\text{3D}} &= \left(\text{SVG}_y + \frac{\text{height}}{2} - \frac{\text{SVG\_HEIGHT}}{2}\right) \times \text{SCENE\_SCALE}
 \end{aligned}$$
 
-With $\text{SVG\_WIDTH} = 800$ and $\text{SVG\_HEIGHT} = 480$:
-- Top-Left $(0, 0)$ maps to $(-8.0, Y, -4.8)$
-- Center $(400, 240)$ maps to $(0.0, Y, 0.0)$
-- Bottom-Right $(800, 480)$ maps to $(+8.0, Y, +4.8)$
+With $\text{SVG\_WIDTH} = 620$ and $\text{SVG\_HEIGHT} = 470$, the floor plane corners are:
+- Top-Left $(0, 0)$ at $(-15.5, Y, -11.75)$
+- Center $(310, 235)$ at $(0.0, Y, 0.0)$
+- Bottom-Right $(620, 470)$ at $(+15.5, Y, +11.75)$
+
+See [Floorplan Seat Maps](./floorplan-seat-map.md) for seat states and keyboard support.
 
 ### 3.2 Seat Dimension & Height Extrusion
 
 Each desk type is extruded vertically along the $Y$-axis:
-- `HOT_DESK` / `FIXED_DESK`: Height $0.55\text{m}$ ($Y = 0.275\text{m}$)
-- `MEETING_ROOM`: Height $1.8\text{m}$ ($Y = 0.90\text{m}$)
-- `PHONE_BOOTH`: Height $2.1\text{m}$ ($Y = 1.05\text{m}$)
+- `HOT_DESK` / `FIXED_DESK`: Height $0.48$ ($Y = 0.24$)
+- `MEETING_ROOM`: Height $1.15$ ($Y = 0.575$)
+- `PHONE_BOOTH`: Height $1.55$ ($Y = 0.775$)
 
 ---
 

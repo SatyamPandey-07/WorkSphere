@@ -3,13 +3,20 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { initHardLightWebGL } from "@/lib/shaders/hardLightFacetShader";
 
+/** Props for {@link HardLightCrystallineBackdrop}. */
 export interface HardLightCrystallineBackdropProps {
   className?: string;
+  /** Shader facet scale. WebGL only. Default 6. */
   facetScale?: number;
+  /** Shader refraction strength. WebGL only. Default 1.2. */
   refractionIntensity?: number;
+  /** Follow the pointer. Default `true`. */
   interactive?: boolean;
+  /** Use the CSS/SVG layer instead of WebGL. Default `false`. */
   forceCssFallback?: boolean;
+  /** Rendered above the backdrop. */
   children?: React.ReactNode;
+  /** Default `"hard-light-crystalline-backdrop"`. */
   "data-testid"?: string;
 }
 

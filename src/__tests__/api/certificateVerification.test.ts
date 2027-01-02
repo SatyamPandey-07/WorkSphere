@@ -95,7 +95,8 @@ describe("Certificate Verification API Route (/api/certificates/verify)", () => 
   it("returns 200 VERIFIED with masked privacy fields when hash is authentic", async () => {
     (prisma.booking.findFirst as jest.Mock).mockResolvedValueOnce(mockBooking);
 
-    const checkInDate = new Date(`${mockBooking.date}T${mockBooking.time}`);
+    // 09:30 in America/New_York
+    const checkInDate = new Date("2026-11-20T14:30:00.000Z");
     const checkOutDate = new Date(checkInDate.getTime() + mockBooking.duration * 60000);
 
     const validHash = computeAttendanceCertificateHash({

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { computeAttendanceCertificateHash } from "@/lib/pdf/generateCertificate";
+import {
+  certificateStayTimes,
+  legacyCertificateStayTimes,
+} from "@/lib/certificates/stayTimes";
 
 export const dynamic = "force-dynamic";
 
@@ -96,26 +100,42 @@ export async function GET(req: NextRequest) {
     }
 
     // Derive check-in and check-out timestamps
-    const checkInDate = new Date(`${booking.date}T${booking.time}`);
-    const durationMinutes = booking.duration || 120;
-    const checkOutDate = new Date(checkInDate.getTime() + durationMinutes * 60000);
+    const stay = certificateStayTimes(booking);
+    if (!stay) {
+      return NextResponse.json(
+        {
+          valid: false,
+          status: "INVALID",
+          error: "Booking has invalid check-in date/time.",
+          certificateId,
+        },
+        { status: 400 },
+      );
+    }
 
     const nomadName = booking.user
       ? `${booking.user.firstName || ""} ${booking.user.lastName || ""}`.trim() || "WorkSphere Member"
       : "WorkSphere Member";
 
-    const expectedHash = computeAttendanceCertificateHash({
-      certificateId,
-      bookingId: booking.id,
-      nomadName,
-      venueName: booking.venue?.name || "WorkSphere Venue",
-      checkInTime: checkInDate,
-      checkOutTime: checkOutDate,
-    });
+    // Certificates issued before #11623 carry a hash of the legacy times
+    const hashMatch = [stay, legacyCertificateStayTimes(booking)].some(
+      (times) => {
+        if (!times) return false;
+        const expectedHash = computeAttendanceCertificateHash({
+          certificateId,
+          bookingId: booking.id,
+          nomadName,
+          venueName: booking.venue?.name || "WorkSphere Venue",
+          checkInTime: times.checkIn,
+          checkOutTime: times.checkOut,
+        });
 
-    const hashMatch =
-      expectedHash.startsWith(providedHash.toLowerCase()) ||
-      providedHash.toLowerCase().startsWith(expectedHash.slice(0, 32));
+        return (
+          expectedHash.startsWith(providedHash.toLowerCase()) ||
+          providedHash.toLowerCase().startsWith(expectedHash.slice(0, 32))
+        );
+      },
+    );
 
     if (!hashMatch) {
       return NextResponse.json(
@@ -141,9 +161,9 @@ export async function GET(req: NextRequest) {
       nomadName: maskedName,
       venueName: booking.venue?.name || "Verified Coworking Space",
       stayDate: booking.date,
-      durationMinutes,
-      checkInTime: checkInDate.toISOString(),
-      checkOutTime: checkOutDate.toISOString(),
+      durationMinutes: stay.durationMinutes,
+      checkInTime: stay.checkIn.toISOString(),
+      checkOutTime: stay.checkOut.toISOString(),
       timeZone: booking.timeZone || "UTC",
       verifiedAt: new Date().toISOString(),
     });

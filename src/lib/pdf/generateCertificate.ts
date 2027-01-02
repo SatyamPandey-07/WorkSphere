@@ -17,6 +17,10 @@
 
 import { PDFDocument, StandardFonts, rgb, PDFPage, PDFFont } from "pdf-lib";
 import { generateQRMatrix } from "@/lib/qr/svgQr";
+import {
+  formatToWallClock,
+  isValidTimeZone,
+} from "@/lib/booking/dateTimeAdapter";
 import crypto from "crypto";
 
 export interface AttendanceStayDetails {
@@ -272,16 +276,13 @@ function drawVectorQr(
 }
 
 /**
- * Formats a Date in a consistent, timezone-annotated format: e.g. "2026-11-20 09:30 UTC"
+ * Formats a Date as wall-clock time in `tz`, e.g. "2026-11-20 09:30 (Asia/Kolkata)".
+ * An unknown time zone is shown, and labelled, as UTC.
  */
-function formatUtcDateTime(date: Date, tz = "UTC"): string {
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  const y = date.getUTCFullYear();
-  const m = pad(date.getUTCMonth() + 1);
-  const d = pad(date.getUTCDate());
-  const hh = pad(date.getUTCHours());
-  const mm = pad(date.getUTCMinutes());
-  return `${y}-${m}-${d} ${hh}:${mm} (${tz})`;
+function formatZonedDateTime(date: Date, tz = "UTC"): string {
+  const zone = isValidTimeZone(tz) ? tz : "UTC";
+  const wallClock = formatToWallClock(date, zone);
+  return `${wallClock.date} ${wallClock.time} (${zone})`;
 }
 
 /**
@@ -402,7 +403,7 @@ export async function generateNomadAttendanceCertificate(
 
   drawSafeText(`Certificate ID: ${data.certificateId}`, margin + 12, curY - 14, 9, boldFont, darkNavy);
   drawSafeText(`Booking Ref: ${data.confirmationId}`, margin + 12, curY - 26, 8.5, font, slateGrey);
-  drawSafeText(`Issued: ${formatUtcDateTime(data.issuedAtDate, data.timeZone)}`, margin + 220, curY - 14, 8.5, font, slateGrey);
+  drawSafeText(`Issued: ${formatZonedDateTime(data.issuedAtDate, data.timeZone)}`, margin + 220, curY - 14, 8.5, font, slateGrey);
 
   // Nomad Identification Section
   curY -= 65;
@@ -457,11 +458,11 @@ export async function generateNomadAttendanceCertificate(
 
   boxY -= 20;
   drawSafeText("Verified Check-in:", margin + 16, boxY, 9, boldFont, slateGrey);
-  drawSafeText(formatUtcDateTime(data.checkInDate, data.timeZone), margin + 120, boxY, 9.5, boldFont, darkNavy);
+  drawSafeText(formatZonedDateTime(data.checkInDate, data.timeZone), margin + 120, boxY, 9.5, boldFont, darkNavy);
 
   boxY -= 20;
   drawSafeText("Verified Check-out:", margin + 16, boxY, 9, boldFont, slateGrey);
-  drawSafeText(formatUtcDateTime(data.checkOutDate, data.timeZone), margin + 120, boxY, 9.5, boldFont, darkNavy);
+  drawSafeText(formatZonedDateTime(data.checkOutDate, data.timeZone), margin + 120, boxY, 9.5, boldFont, darkNavy);
 
   boxY -= 20;
   drawSafeText("Total Stay Duration:", margin + 16, boxY, 9, boldFont, slateGrey);

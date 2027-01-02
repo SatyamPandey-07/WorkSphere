@@ -20,6 +20,7 @@ dependencies:
   sqflite: ^2.4.1
   workmanager: ^0.10.10
   share_plus: ^12.0.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

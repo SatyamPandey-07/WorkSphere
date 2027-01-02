@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:worksphere_app/features/solana_escrow/data/solana_escrow_service.dart';
 import 'package:worksphere_app/features/solana_escrow/domain/escrow_models.dart';
 
-/// Renders live escrow confirmation progress and an optional Solana Explorer
-/// action. The host supplies [onOpenExplorer] so navigation policy stays at
-/// the application boundary.
+/// Renders live escrow confirmation progress and Solana Explorer actions.
+/// The host may override navigation with [onOpenExplorer].
 class SolanaEscrowProgressView extends StatefulWidget {
   const SolanaEscrowProgressView({
     super.key,
     required this.service,
     required this.reference,
-    required this.onOpenExplorer,
+    this.onOpenExplorer,
     this.bookingId,
     this.recipientWallet,
     this.signature,
@@ -22,7 +22,7 @@ class SolanaEscrowProgressView extends StatefulWidget {
   final String reference;
   final String? signature;
   final SolanaExplorerCluster cluster;
-  final ValueChanged<Uri> onOpenExplorer;
+  final ValueChanged<Uri>? onOpenExplorer;
   final String? bookingId;
   final String? recipientWallet;
 
@@ -77,6 +77,37 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
       );
   }
 
+  Future<void> _openExplorer(Uri uri) async {
+    final open = widget.onOpenExplorer;
+    if (open != null) {
+      open(uri);
+      return;
+    }
+    bool opened;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Unable to open Solana Explorer')),
+        );
+    }
+  }
+
+  Future<void> _copyExplorerLink(Uri uri) async {
+    await Clipboard.setData(ClipboardData(text: uri.toString()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(content: Text('Explorer link copied')),
+      );
+  }
+
   Future<void> _releaseEscrow() async {
     final bookingId = widget.bookingId?.trim();
     if (bookingId == null || bookingId.isEmpty || _isReleasing) return;
@@ -126,7 +157,7 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                     null => 'Checking transaction status…',
                   };
             final signature = _validSignature(status?.signature);
-            final link = signature == null
+            final link = signature == null || status?.isConfirmed != true
                 ? null
                 : widget.service.explorerLinkForSignature(
                     signature: signature,
@@ -155,9 +186,15 @@ class _SolanaEscrowProgressViewState extends State<SolanaEscrowProgressView> {
                     children: [
                       TextButton.icon(
                         key: const Key('solana_escrow_explorer_link'),
-                        onPressed: () => widget.onOpenExplorer(link.uri),
+                        onPressed: () => _openExplorer(link.uri),
                         icon: const Icon(Icons.open_in_new),
                         label: const Text('View on Solana Explorer'),
+                      ),
+                      TextButton.icon(
+                        key: const Key('solana_escrow_copy_explorer_link'),
+                        onPressed: () => _copyExplorerLink(link.uri),
+                        icon: const Icon(Icons.link),
+                        label: const Text('Copy explorer link'),
                       ),
                       TextButton.icon(
                         key: const Key('solana_escrow_copy_signature'),

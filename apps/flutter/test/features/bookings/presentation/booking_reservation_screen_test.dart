@@ -6,6 +6,37 @@ import 'package:worksphere_app/features/bookings/data/booking_connectivity.dart'
 import 'package:worksphere_app/features/bookings/presentation/booking_reservation_screen.dart';
 
 void main() {
+  testWidgets('confirms or cancels the booking summary', (tester) async {
+    final connectivity = StaticBookingConnectivity();
+    addTearDown(connectivity.dispose);
+    var submissions = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BookingReservationScreen(
+          connectivity: connectivity,
+          venueName: 'Bandra Hub',
+          startTime: DateTime(2027, 1, 1, 9),
+          hourlyRate: 15,
+          onSubmit: (_) => submissions++,
+        ),
+      ),
+    );
+    final submit = find.byKey(const Key('booking-submit-button'));
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm reservation'), findsOneWidget);
+    expect(find.textContaining('Venue: Bandra Hub'), findsOneWidget);
+    expect(find.textContaining('Estimated total: \$15.00'), findsWidgets);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(submissions, 0);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(submissions, 1);
+  });
+
   testWidgets('exposes duration and submit labels, hints, and actions',
       (tester) async {
     final semantics = tester.ensureSemantics();
@@ -147,6 +178,9 @@ void main() {
     expect(find.text('Queue Offline Draft'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('booking-submit-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
     expect(submittedOnlineState, isFalse);
   });
 

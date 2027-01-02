@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:worksphere_app/core/widgets/network_status_pill.dart';
 
 import '../data/booking_connectivity.dart';
 import 'seat_hold_countdown_badge.dart';
@@ -171,7 +172,10 @@ class _BookingReservationScreenState extends State<BookingReservationScreen> {
         : 'Queue Offline Draft';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reserve Desk')),
+      appBar: AppBar(
+        title: const Text('Reserve Desk'),
+        actions: [NetworkStatusPill(connectivity: widget.connectivity)],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
